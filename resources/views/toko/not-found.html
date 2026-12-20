@@ -1,0 +1,7 @@
+<div class="flex min-h-[60vh] items-center justify-center bg-page">
+  <div class="p-6 text-center">
+    <h1 class="mb-2 text-lg font-normal text-white">Service tidak ditemukan</h1>
+    {{with .Message}}<p class="max-w-md text-sm text-gray-400">{{.}}</p>{{end}}
+    <a href="{{route "home"}}" class="mt-4 inline-block rounded-lg bg-blue-600 px-6 py-2 text-sm text-white no-underline hover:bg-blue-700">Kembali ke Beranda</a>
+  </div>
+</div>

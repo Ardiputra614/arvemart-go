@@ -1,0 +1,376 @@
+package controllers
+
+import (
+	"bytes"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/foundation"
+	"github.com/Ardiputra614/arves-go/seo"
+	"github.com/Ardiputra614/arves-go/validate"
+	"github.com/Ardiputra614/arves-go/web"
+	qrcode "github.com/skip2/go-qrcode"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// TokoPages merender halaman pembeli: layanan, pascabayar, cek transaksi,
+// riwayat dan detail transaksi.
+type TokoPages struct {
+	App *foundation.App
+	Svc *toko.Service
+	API TokoAPI
+}
+
+// ProductGroup adalah satu tab produk (kategori produk).
+type ProductGroup struct {
+	Name, Key string
+	Products  []ProductView
+}
+
+// ProductView adalah satu kartu produk.
+type ProductView struct {
+	ID        int64
+	Name      string
+	Price     int64
+	Type      string
+	Min, Max  int
+	Available bool
+}
+
+// MethodGroup adalah satu jenis metode pembayaran (akordion).
+type MethodGroup struct {
+	Type, Label string
+	Methods     []models.PaymentMethod
+}
+
+// methodLabel sama dengan formatType di halaman layanan Next.
+func methodLabel(t string) string {
+	switch strings.ToLower(t) {
+	case "bank_transfer":
+		return "Virtual Account"
+	case "cc":
+		return "Credit Card"
+	case "ewallet":
+		return "E-Wallet"
+	case "cstore":
+		return "Retail Outlet"
+	case "qris":
+		return "QRIS"
+	}
+	return t
+}
+
+func groupMethods(ms []models.PaymentMethod) []MethodGroup {
+	var out []MethodGroup
+	idx := map[string]int{}
+	for _, m := range ms {
+		t := m.Type
+		if t == "" {
+			t = "Lainnya"
+		}
+		i, ok := idx[t]
+		if !ok {
+			i = len(out)
+			idx[t] = i
+			out = append(out, MethodGroup{Type: t, Label: methodLabel(t)})
+		}
+		out[i].Methods = append(out[i].Methods, m)
+	}
+	return out
+}
+
+func groupProducts(ps []models.Product) []ProductGroup {
+	var out []ProductGroup
+	idx := map[string]int{}
+	for _, p := range ps {
+		cat := p.Category
+		if cat == "" {
+			cat = "lainnya"
+		}
+		i, ok := idx[cat]
+		if !ok {
+			i = len(out)
+			idx[cat] = i
+			out = append(out, ProductGroup{Name: strings.ToUpper(cat), Key: "tab-" + strconv.Itoa(i)})
+		}
+		out[i].Products = append(out[i].Products, ProductView{
+			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType,
+			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
+		})
+	}
+	return out
+}
+
+// isPLN sama dengan isPlnProduct di Next: kategori layanan bernama "pln".
+func isPLN(cat *models.Category) bool { return cat != nil && strings.EqualFold(cat.Name, "pln") }
+
+// servicePage merender halaman layanan (dan versi pascabayar).
+func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
+	ctx := c.Context()
+	slug := c.Param("slug")
+	svc, cat, err := FindService(ctx, slug)
+	if err != nil {
+		if !database.IsNotFound(err) {
+			return err
+		}
+		c.Status(http.StatusNotFound)
+		return page(c, "toko/not-found", seo.Meta{Title: "Layanan tidak ditemukan", NoIndex: true}, web.Map{"Message": ""})
+	}
+	products, err := ServiceProducts(ctx, slug)
+	if err != nil {
+		return err
+	}
+	methods, err := ActivePaymentMethods(ctx)
+	if err != nil {
+		return err
+	}
+	profil := models.Profil(ctx)
+	path := "/" + svc.Slug
+	if pasca {
+		path += "/pascabayar"
+	}
+	catName := ""
+	if cat != nil {
+		catName = cat.Name
+	}
+	desc := strings.TrimSpace(deref(svc.Description))
+	if desc == "" {
+		if isPLN(cat) {
+			desc = "Bayar tagihan listrik"
+		} else {
+			desc = "Top up cepat & aman"
+		}
+	}
+	meta := seo.Meta{
+		Title:       svc.Name + " - Top Up Murah, Cepat & Aman",
+		Description: "Top up " + svc.Name + " di " + profil.ApplicationName + ". " + desc,
+		Canonical:   h.App.Config.URL + path,
+		Image:       deref(svc.Logo),
+	}
+	if pasca {
+		meta.Title = svc.Name + " - Bayar Tagihan"
+		meta.Description = "Bayar tagihan " + svc.Name + " di " + profil.ApplicationName + ". " + desc
+	}
+	user := currentUser(c)
+	defName, defWA, defEmail := "", "", ""
+	if user != nil {
+		defName, defWA, defEmail = user.Name, user.NoHp, user.Email
+	}
+	return page(c, "toko/service", meta, web.Map{
+		"Service": svc, "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
+		"Groups": groupProducts(products), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
+		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
+		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
+		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
+		"DualInput": svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat),
+		"DefName": defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": productJSONLD(h.App.Config.URL+path, svc, products),
+	})
+}
+
+// productJSONLD membuat data terstruktur Product + AggregateOffer untuk SEO.
+func productJSONLD(url string, s models.Service, ps []models.Product) map[string]any {
+	ld := map[string]any{"@context": "https://schema.org", "@type": "Product", "name": s.Name, "url": url}
+	if logo := deref(s.Logo); logo != "" {
+		ld["image"] = logo
+	}
+	if d := deref(s.Description); d != "" {
+		ld["description"] = d
+	}
+	var low, high int64
+	n := 0
+	for _, p := range ps {
+		if !toko.Sellable(p) || p.SellingPrice <= 0 {
+			continue
+		}
+		if n == 0 || p.SellingPrice < low {
+			low = p.SellingPrice
+		}
+		if p.SellingPrice > high {
+			high = p.SellingPrice
+		}
+		n++
+	}
+	if n > 0 {
+		ld["offers"] = map[string]any{"@type": "AggregateOffer", "priceCurrency": "IDR",
+			"lowPrice": low, "highPrice": high, "offerCount": n, "availability": "https://schema.org/InStock"}
+	}
+	return ld
+}
+
+// Service: GET /{slug}.
+func (h TokoPages) Service(c *web.Context) error { return h.servicePage(c, false) }
+
+// Pasca: GET /{slug}/pascabayar.
+func (h TokoPages) Pasca(c *web.Context) error { return h.servicePage(c, true) }
+
+// orderForm adalah isian form pesanan di halaman layanan.
+type orderForm struct {
+	ProductID   int64  `form:"product_id"`
+	MethodID    int64  `form:"payment_method_id"`
+	Field1      string `form:"field1" validate:"max=100"`
+	Field2      string `form:"field2" validate:"max=100"`
+	Quantity    int64  `form:"quantity"`
+	Name        string `form:"customer_name" validate:"max=255"`
+	WA          string `form:"wa_pembeli" validate:"max=20"`
+	Email       string `form:"email" validate:"omitempty,email,max=255"`
+	Voucher     string `form:"voucher_code" validate:"max=50"`
+	Agreed      string `form:"agreed"`
+	CustomerRef string `form:"pln_name" validate:"max=255"`
+}
+
+// Order: POST /{slug} dan /{slug}/pascabayar. Membuat transaksi lewat
+// checkout yang sama dengan /api/create-transaction, lalu membuka detail.
+func (h TokoPages) Order(c *web.Context) error {
+	ctx := c.Context()
+	slug := c.Param("slug")
+	back := "/" + slug
+	if strings.HasSuffix(c.Request.URL.Path, "/pascabayar") {
+		back += "/pascabayar"
+	}
+	var f orderForm
+	if err := c.Validate(&f); err != nil {
+		if ve, ok := err.(validate.Errors); ok {
+			return backWith(c, back, ve)
+		}
+		return err
+	}
+	svc, cat, err := FindService(ctx, slug)
+	if err != nil {
+		return err
+	}
+	field1 := strings.Join(strings.Fields(f.Field1), "")
+	field2 := strings.Join(strings.Fields(f.Field2), "")
+	e := validate.Errors{}
+	customerNo := field1
+	if svc.CustomerNoFormat == "dua_input" && !isPLN(cat) && deref(svc.Field2Label) != "" {
+		if field2 == "" {
+			e.Add("field2", "Wajib diisi")
+		}
+		customerNo = field1 + field2
+	}
+	if field1 == "" {
+		e.Add("field1", "Wajib diisi")
+	}
+	if f.ProductID <= 0 {
+		e.Add("product_id", "Pilih produk terlebih dahulu")
+	}
+	if f.MethodID <= 0 {
+		e.Add("payment_method_id", "Pilih metode pembayaran")
+	}
+	if strings.TrimSpace(f.WA) == "" {
+		e.Add("wa_pembeli", "Nomor WhatsApp wajib diisi")
+	}
+	if f.Agreed == "" {
+		e.Add("agreed", "Setujui syarat dan ketentuan")
+	}
+	name := strings.TrimSpace(f.Name)
+	if isPLN(cat) && field1 != "" && len(e) == 0 {
+		// Nama pelanggan PLN selalu dari cek nomor ke provider.
+		r := h.API.InquiryPLN(ctx, field1, "")
+		if !r.Success {
+			e.Add("field1", r.Message)
+		} else if s, ok := r.Name.(string); ok {
+			name = s
+		}
+	} else if !isPLN(cat) && name == "" {
+		e.Add("customer_name", "Nama pelanggan wajib diisi")
+	}
+	if len(e) > 0 {
+		return backWith(c, back, e)
+	}
+	p, err := database.For[models.Product](h.Svc.DB).Find(ctx, f.ProductID)
+	if err != nil || p.Slug != svc.Slug {
+		return backWith(c, back, oneError("product_id", "Produk tidak ditemukan"))
+	}
+	m, err := database.For[models.PaymentMethod](h.Svc.DB).Find(ctx, f.MethodID)
+	if err != nil {
+		return backWith(c, back, oneError("payment_method_id", "Metode pembayaran tidak tersedia"))
+	}
+	b := toko.Body{
+		"product_id": float64(p.ID), "product_name": p.ProductName, "buyer_sku_code": p.BuyerSKUCode,
+		"customer_no": customerNo, "payment_method_id": float64(m.ID), "payment_method_name": m.Name,
+		"payment_type": m.Type, "payment_method_code": m.Code, "quantity": float64(f.Quantity),
+		"customer_name": name, "wa_pembeli": strings.TrimSpace(f.WA), "email": strings.TrimSpace(f.Email),
+	}
+	if cat != nil {
+		b["category_id"], b["category_name"] = float64(cat.ID), cat.Name
+	}
+	if v := strings.ToUpper(strings.TrimSpace(f.Voucher)); v != "" {
+		b["voucher_code"], b["voucher_discount"] = v, float64(1)
+	}
+	var uid int64
+	if u := currentUser(c); u != nil {
+		uid = u.ID
+	}
+	o, err := h.Svc.Checkout(ctx, b, uid, h.App.Config.URL)
+	if err != nil {
+		ce, ok := toko.IsCheckoutError(err)
+		if !ok {
+			c.Logger().Error("checkout gagal", "error", err)
+			return backWith(c, back, oneError("form", "Gagal membuat transaksi, coba lagi."))
+		}
+		field := "form"
+		if strings.Contains(strings.ToLower(ce.Message), "voucher") {
+			field = "voucher_code"
+		}
+		return backWith(c, back, oneError(field, ce.Message))
+	}
+	rememberOrder(c, o.Transaction.OrderID)
+	c.Session().Flash("status", "Berhasil membuat transaksi")
+	return c.Redirect("/history/" + o.Transaction.OrderID)
+}
+
+func oneError(field, msg string) validate.Errors {
+	e := validate.Errors{}
+	e.Add(field, msg)
+	return e
+}
+
+// backWith mengembalikan pembeli ke form dengan pesan error dan isian
+// lama, seperti validasi ARVES GO tetapi selalu ke halaman layanan.
+func backWith(c *web.Context, path string, e validate.Errors) error {
+	if s := web.SessionFrom(c.Context()); s != nil {
+		old := map[string]any{}
+		for k, v := range c.Request.PostForm {
+			if len(v) > 0 && k != "_token" {
+				old[k] = v[0]
+			}
+		}
+		s.Flash("_errors", e)
+		s.Flash("_old", old)
+	}
+	return c.Redirect(path + "#pesan")
+}
+
+// QR: GET /history/{orderid}/qr.png, gambar QRIS untuk dipindai/diunduh.
+func (h TokoPages) QR(c *web.Context) error {
+	t, err := h.Svc.LoadOrder(c.Context(), c.Param("orderid"))
+	if err != nil || deref(t.IpaymuQRString) == "" {
+		return c.Text(404, "QR tidak ditemukan")
+	}
+	png, err := qrcode.Encode(deref(t.IpaymuQRString), qrcode.High, 512)
+	if err != nil {
+		return err
+	}
+	c.SetHeader("Content-Type", "image/png")
+	c.SetHeader("Cache-Control", "private, max-age=300")
+	if c.Query("download") == "1" {
+		c.SetHeader("Content-Disposition", `attachment; filename="QRIS-`+safeName(t.OrderID)+`.png"`)
+	}
+	c.Response.WriteHeader(200)
+	_, err = bytes.NewReader(png).WriteTo(c.Response)
+	return err
+}
+
+func safeName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '-' || r == '_' || (r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') {
+			return r
+		}
+		return -1
+	}, s)
+}

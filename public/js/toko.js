@@ -1,0 +1,411 @@
+/* ARVEMART: perilaku kecil halaman toko tanpa library. Semua halaman tetap
+   jalan tanpa JavaScript; file ini menambah pencarian langsung, hitung total,
+   cek voucher/PLN, carousel, status realtime (SSE) dan hitung mundur. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var csrf = function () { var m = $('meta[name="csrf-token"]'); return m ? m.content : ""; };
+  var rupiah = function (n) { return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID"); };
+
+  function toast(msg, kind) {
+    var box = $("#toast");
+    if (!box || !msg) return;
+    var el = document.createElement("div");
+    el.className = "toast " + (kind === "err" ? "toast-err" : kind === "info" ? "toast-info" : "toast-ok");
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3000);
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": csrf() },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.__status = r.status; return j; }); });
+  }
+
+  // ---- pencarian layanan di header ----
+  function setupSearch(root) {
+    var input = $("[data-search-input]", root), box = $("[data-search-results]", root);
+    if (!input || !box) return;
+    var timer, last = "";
+    function render(items, q) {
+      box.innerHTML = "";
+      if (!q) { box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      if (!items.length) { box.innerHTML = '<div class="p-4 text-sm text-gray-400">Tidak ditemukan</div>'; return; }
+      items.forEach(function (it) {
+        var a = document.createElement("a");
+        a.className = "search-item";
+        a.href = "/" + encodeURIComponent(it.slug) + (String(it.category_name || "").toLowerCase() === "pascabayar" ? "/pascabayar" : "");
+        if (it.logo) { var img = document.createElement("img"); img.src = it.logo; img.alt = ""; img.className = "h-10 w-10 rounded object-cover"; a.appendChild(img); }
+        var s = document.createElement("span"); s.textContent = it.name; a.appendChild(s);
+        box.appendChild(a);
+      });
+    }
+    input.addEventListener("input", function () {
+      var q = input.value.trim();
+      clearTimeout(timer);
+      if (!q) { render([], ""); return; }
+      timer = setTimeout(function () {
+        last = q;
+        box.classList.remove("hidden");
+        box.innerHTML = '<div class="p-4 text-sm text-gray-400">Loading...</div>';
+        fetch("/api/services/search?q=" + encodeURIComponent(q)).then(function (r) { return r.json(); })
+          .then(function (j) { if (q === last) render(j.data || [], q); }).catch(function () { render([], q); });
+      }, 300);
+    });
+    document.addEventListener("click", function (e) { if (!root.contains(e.target) && root.id !== "mobile-search") box.classList.add("hidden"); });
+  }
+
+  // ---- carousel banner ----
+  function setupCarousel(el) {
+    var slides = $$("[data-slide]", el), dots = $$("[data-dot]", el), i = 0;
+    if (slides.length < 2) return;
+    function show(n) {
+      i = n;
+      slides.forEach(function (s, k) { s.classList.toggle("opacity-100", k === i); s.classList.toggle("z-10", k === i); s.classList.toggle("opacity-0", k !== i); s.classList.toggle("z-0", k !== i); });
+      dots.forEach(function (d, k) { d.classList.toggle("w-4", k === i); d.classList.toggle("bg-white", k === i); d.classList.toggle("w-2", k !== i); d.classList.toggle("bg-white/50", k !== i); });
+    }
+    dots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); }); });
+    setInterval(function () { show((i + 1) % slides.length); }, 5000);
+  }
+
+  // ---- halaman layanan ----
+  function setupService(page) {
+    var form = $("[data-order-form]", page);
+    if (!form) return;
+    var appFee = Number(page.dataset.appFee) || 0, isPasca = page.dataset.pasca === "1", isPLN = page.dataset.pln === "1", dual = page.dataset.dual === "1";
+    var f1 = $('[data-field="1"]', form), f2 = $('[data-field="2"]', form);
+    var qtyBox = $("[data-quantity]", form), qtyInput = $("[data-qty-input]", form);
+    var vInput = $("[data-voucher-input]", form), vApply = $("[data-voucher-apply]", form), vRemove = $("[data-voucher-remove]", form);
+    var discount = 0, plnName = "", minQ = 1, maxQ = 1;
+    var scrollTo = function (el) { if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" }); };
+
+    // tombol Topup/Keterangan di HP
+    var toggle = $("[data-view-toggle]", page);
+    if (toggle) {
+      toggle.hidden = false;
+      var view = function (v) {
+        $$("[data-view-panel]", page).forEach(function (p) { p.classList.toggle("hidden", p.dataset.viewPanel !== v); if (p.dataset.viewPanel === "topup") p.classList.toggle("md:block", true); if (p.dataset.viewPanel === "info") p.classList.add("md:hidden"); });
+        $$("[data-view]", toggle).forEach(function (b) { b.classList.toggle("bg-gray-600", b.dataset.view !== v); b.classList.toggle("bg-gray-800", b.dataset.view === v); });
+      };
+      $$("[data-view]", toggle).forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });
+      view("topup");
+    }
+
+    // tab kategori produk
+    var tabs = $$("[data-tab]", form);
+    var showTab = function (key) {
+      tabs.forEach(function (t) { t.classList.toggle("chip-on", t.dataset.tab === key); t.classList.toggle("chip-off", t.dataset.tab !== key); });
+      $$("[data-tab-panel]", form).forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
+    };
+    tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
+    var checkedP = $('input[name="product_id"]:checked', form);
+    if (tabs.length) showTab(checkedP ? checkedP.closest("[data-tab-panel]").dataset.tabPanel : tabs[0].dataset.tab);
+
+    var product = function () { return $('input[name="product_id"]:checked', form); };
+    var method = function () { return $('input[name="payment_method_id"]:checked', form); };
+    var qty = function () { var p = product(); return p && p.dataset.type === "socialmedia" ? Math.min(maxQ, Math.max(minQ, Math.floor(Number(qtyInput.value) || minQ))) : 1; };
+    var feeOf = function (m, price) {
+      if (!m) return 0;
+      var nom = Number(m.dataset.nominal) || 0, pct = Number(m.dataset.percent) || 0;
+      switch (m.dataset.feeType) {
+        case "flat": return nom;
+        case "percentage": return pct > 0 ? price * pct / 100 : 0;
+        case "mixed": return nom + (pct > 0 ? price * pct / 100 : 0);
+      }
+      return 0;
+    };
+    var customerNo = function () {
+      var a = f1 ? f1.value.replace(/\s+/g, "") : "", b = f2 ? f2.value.replace(/\s+/g, "") : "";
+      return dual ? (a && b ? a + b : a || b) : a;
+    };
+    var accountOk = function () { return !!(f1 && f1.value.trim()) && (!dual || !!(f2 && f2.value.trim())); };
+    var nameInput = $("[data-name-input]", form), waInput = $("[data-wa-input]", form), agree = $("[data-agree]", form);
+
+    function update() {
+      var p = product(), m = method(), q = qty();
+      var price = p ? Number(p.dataset.price) * q : 0, fee = p ? feeOf(m, price) : 0;
+      var total = price + fee + appFee - discount;
+      $("[data-empty]", form).hidden = !!p;
+      $("[data-summary]", form).hidden = !p;
+      $("[data-sum-product]", form).textContent = p ? p.dataset.name : "-";
+      $("[data-sum-price]", form).textContent = rupiah(p ? p.dataset.price : 0);
+      $("[data-sum-fee-row]", form).hidden = !(m && fee > 0);
+      $("[data-sum-fee]", form).textContent = rupiah(fee);
+      $("[data-sum-discount-row]", form).hidden = !(discount > 0);
+      $("[data-sum-discount]", form).textContent = "-" + rupiah(discount);
+      $("[data-sum-total]", form).textContent = rupiah(total);
+      $("[data-sum-method]", form).hidden = !m;
+      if (m) $("[data-sum-method-text]", form).textContent = m.dataset.name;
+      var acc = isPLN ? !!plnName : accountOk();
+      $("[data-sum-account]", form).hidden = !acc;
+      $("[data-sum-account-text]", form).textContent = customerNo();
+      var nm = isPLN ? plnName : (nameInput ? nameInput.value.trim() : "");
+      $("[data-sum-name]", form).hidden = !nm;
+      $("[data-sum-name-text]", form).textContent = nm;
+      if (isPLN) { var pn = $("[data-sum-pln-name]", form); if (pn) pn.textContent = plnName; var w = $("[data-pln-warning]", form); if (w) w.hidden = !!plnName; }
+      var prev = $("[data-preview]", form);
+      if (prev) { prev.hidden = !accountOk(); $("[data-preview-text]", form).textContent = customerNo(); }
+      $$("[data-method-total]", form).forEach(function (el) {
+        var mi = el.closest("label").querySelector("input"), base = p ? Number(p.dataset.price) : 0;
+        el.textContent = "Total Rp" + Math.round(base + feeOf(mi, base)).toLocaleString("id-ID");
+      });
+      var ok = accountOk() && (!isPLN || !!plnName) && (isPLN || !nameInput || nameInput.value.trim() !== "") && !!p && !!m && waInput && waInput.value.trim() !== "" && agree && agree.checked;
+      $("[data-submit]", form).disabled = !ok;
+    }
+
+    function setQtyRange() {
+      var p = product();
+      var social = p && p.dataset.type === "socialmedia";
+      qtyBox.hidden = !social;
+      minQ = social ? Math.max(1, Number(p.dataset.min) || 1) : 1;
+      maxQ = social ? Math.max(minQ, Number(p.dataset.max) || minQ) : 1;
+      qtyInput.min = minQ; qtyInput.max = maxQ;
+      if (social) {
+        $("[data-quantity-name]", form).textContent = p.dataset.name;
+        $("[data-qty-range]", form).textContent = "Min " + minQ.toLocaleString("id-ID") + " - Max " + maxQ.toLocaleString("id-ID");
+      }
+      qtyInput.value = social ? Math.min(maxQ, Math.max(minQ, Number(qtyInput.value) || minQ)) : 1;
+    }
+
+    $$('input[name="product_id"]', form).forEach(function (r) {
+      r.addEventListener("change", function () { setQtyRange(); if (discount) removeVoucher(); update(); setTimeout(function () { scrollTo($("#pembayaran")); }, 150); });
+    });
+    $$('input[name="payment_method_id"]', form).forEach(function (r) {
+      r.addEventListener("change", function () { if (discount) removeVoucher(); update(); setTimeout(function () { scrollTo($("#pembeli")); }, 150); });
+    });
+    $$("[data-qty]", form).forEach(function (b) {
+      b.addEventListener("click", function () { qtyInput.value = Math.min(maxQ, Math.max(minQ, (Number(qtyInput.value) || minQ) + Number(b.dataset.qty))); if (discount) removeVoucher(); update(); });
+    });
+    qtyInput.addEventListener("change", function () { qtyInput.value = qty(); if (discount) removeVoucher(); update(); });
+
+    var scrolled = false;
+    [f1, f2].forEach(function (inp) {
+      if (!inp) return;
+      inp.addEventListener("input", function () {
+        inp.value = inp.value.replace(/\s+/g, "");
+        if (isPLN) { plnName = ""; renderPLN(null, null); }
+        update();
+        if (!isPLN && accountOk() && !scrolled) { scrolled = true; setTimeout(function () { scrollTo($("#nominal")); }, 200); }
+      });
+    });
+    [nameInput, waInput, agree].forEach(function (el) { if (el) el.addEventListener(el === agree ? "change" : "input", update); });
+
+    // voucher
+    function removeVoucher() {
+      discount = 0;
+      if (vApply) vApply.hidden = false;
+      if (vRemove) vRemove.hidden = true;
+      update();
+    }
+    if (vApply) {
+      vApply.addEventListener("click", function () {
+        var code = vInput.value.trim().toUpperCase();
+        if (!code) { toast("Masukkan kode voucher", "err"); return; }
+        vInput.value = code;
+        var p = product(), price = p ? Number(p.dataset.price) * qty() : 0;
+        vApply.disabled = true; vApply.textContent = "...";
+        post("/api/vouchers/validate", { code: code, total_amount: price + feeOf(method(), price) + appFee }).then(function (j) {
+          if (j.valid) {
+            discount = Number(j.data.discount) || 0;
+            vApply.hidden = true; vRemove.hidden = false;
+            toast("Diskon " + (j.data.discount_type === "percentage" ? j.data.discount_value + "%" : "Rp " + Number(j.data.discount_value).toLocaleString("id-ID")) + " berhasil diterapkan!");
+          } else { discount = 0; toast(j.message || "Kode voucher tidak valid", "err"); }
+          update();
+        }).catch(function () { toast("Kode voucher tidak valid", "err"); })
+          .then(function () { vApply.disabled = false; vApply.textContent = "Pakai"; });
+      });
+      vRemove.addEventListener("click", removeVoucher);
+      vInput.addEventListener("input", function () { if (discount) removeVoucher(); });
+    }
+
+    // cek nama pelanggan PLN
+    var plnBox = $("[data-pln-result]", form), plnBtn = $("[data-pln-check]", form);
+    function renderPLN(data, err) {
+      if (!plnBox) return;
+      plnBox.innerHTML = "";
+      var buyer = $("[data-pln-buyer]", form);
+      if (buyer) buyer.hidden = !data;
+      if (data) {
+        $("[data-pln-name]", form).textContent = data.name || "";
+        plnBox.innerHTML = '<div class="mt-3 rounded-xl border border-green-500/40 bg-green-500/10 p-4"><div class="flex items-start justify-between"><div>' +
+          '<p class="m-0 mb-1 text-xs font-semibold tracking-wide text-green-400 uppercase">Data Pelanggan Ditemukan</p>' +
+          '<p class="m-0 text-lg font-bold text-white" data-v="name"></p><p class="m-0 text-sm text-gray-300">No. Pelanggan: <span class="font-mono text-gray-100" data-v="no"></span></p>' +
+          '<p class="m-0 text-sm text-gray-300">No. Meter: <span class="font-mono text-gray-100" data-v="meter"></span></p><p class="m-0 text-sm text-gray-300">Daya: <span class="font-semibold text-yellow-400" data-v="daya"></span></p></div>' +
+          '<button type="button" class="ml-2 cursor-pointer border-0 bg-transparent text-xs text-gray-400 hover:text-white" data-pln-reset>Ubah</button></div></div>';
+        $('[data-v="name"]', plnBox).textContent = data.name || "";
+        $('[data-v="no"]', plnBox).textContent = data.customer_no || "";
+        $('[data-v="meter"]', plnBox).textContent = data.meter_no || "";
+        $('[data-v="daya"]', plnBox).textContent = data.segment_power || "";
+        $("[data-pln-reset]", plnBox).addEventListener("click", function () { plnName = ""; f1.value = ""; f1.disabled = false; renderPLN(null, null); update(); });
+        f1.readOnly = true;
+        if (plnBtn) plnBtn.hidden = true;
+      } else {
+        f1.readOnly = false;
+        if (plnBtn) plnBtn.hidden = false;
+        if (err) {
+          plnBox.innerHTML = '<div class="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4"><p class="m-0 text-xs font-semibold tracking-wide text-red-400 uppercase">Tidak Ditemukan</p><p class="m-0 mt-0.5 text-sm text-gray-300" data-v="err"></p></div>';
+          $('[data-v="err"]', plnBox).textContent = err;
+        }
+      }
+    }
+    if (plnBtn) {
+      plnBtn.addEventListener("click", function () {
+        var no = f1.value.trim();
+        if (!no) return;
+        plnBtn.disabled = true; plnBtn.textContent = "Cek...";
+        post("/api/inquiry-pln", { customer_no: no }).then(function (j) {
+          if (j.success) { plnName = j.name || ""; renderPLN(j, null); toast("Pelanggan ditemukan: " + plnName); setTimeout(function () { scrollTo($("#nominal")); }, 200); }
+          else { plnName = ""; renderPLN(null, j.message || "Nomor tidak ditemukan"); if (j.__status >= 500) toast(j.message || "Gagal menghubungi server", "err"); }
+          update();
+        }).catch(function () { renderPLN(null, "Gagal menghubungi server"); toast("Gagal menghubungi server", "err"); })
+          .then(function () { plnBtn.disabled = false; plnBtn.textContent = "Cek PLN"; });
+      });
+    }
+
+    form.addEventListener("submit", function (e) {
+      if ($("[data-submit]", form).disabled) { e.preventDefault(); toast("Mohon lengkapi semua data terlebih dahulu.", "err"); return; }
+      var b = $("[data-submit]", form);
+      setTimeout(function () { b.disabled = true; b.textContent = "Memproses..."; }, 0);
+    });
+
+    if (qtyInput) setQtyRange();
+    update();
+  }
+
+  // ---- salin teks ----
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]");
+    if (b) {
+      var label = b.querySelector("span"), old = label ? label.textContent : "";
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        toast(b.dataset.toast || "Berhasil disalin");
+        if (label) { label.textContent = b.dataset.copied || "Tersalin"; setTimeout(function () { label.textContent = old; }, 2000); }
+      }, function () { toast("Gagal menyalin", "err"); });
+    }
+    var o = e.target.closest("[data-open]");
+    if (o) { var t = document.getElementById(o.dataset.open); t.classList.remove("hidden"); t.classList.add("flex"); var i = $("input", t); if (i) i.focus(); }
+    var c = e.target.closest("[data-close]");
+    if (c) { var u = document.getElementById(c.dataset.close); u.classList.add("hidden"); u.classList.remove("flex"); }
+    if (e.target.closest("[data-print]")) window.print();
+  });
+
+  // ---- realtime (Server-Sent Events) ----
+  function listen(channel, event, fn, onState) {
+    if (!window.EventSource) { if (onState) onState(false); return null; }
+    var es = new EventSource("/realtime?channel=" + encodeURIComponent(channel));
+    es.addEventListener("open", function () { if (onState) onState(true); });
+    es.addEventListener("error", function () { if (onState) onState(false); });
+    es.addEventListener(event, function (ev) { try { fn(JSON.parse(ev.data)); } catch (err) { /* abaikan */ } });
+    return es;
+  }
+
+  // ---- detail transaksi ----
+  function setupDetail(box) {
+    var id = box.dataset.orderId, live = false, timer = null, es = null, poll = null, prevStatus = box.dataset.status, prevDigi = box.dataset.digi;
+    function setLive(on) {
+      live = on;
+      var a = $("[data-live-on]", box), b = $("[data-live-off]", box), t = $("[data-live-text]", box);
+      if (a) { a.classList.toggle("hidden", !on); a.classList.toggle("flex", on); }
+      if (b) { b.classList.toggle("hidden", on); b.classList.toggle("flex", !on); }
+      if (t) t.textContent = on ? "Live Update" : "Polling Mode";
+    }
+    function refresh(showToast) {
+      return fetch("/history/" + encodeURIComponent(id) + "?partial=1", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
+        if (!html) return;
+        var tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        box.innerHTML = tmp.innerHTML;
+        setLive(live);
+        countdown();
+        var st = statusOf(), dg = digiOf();
+        if (showToast) {
+          if (st !== prevStatus) { if (st === "success") toast("✅ Pembayaran berhasil!"); else if (st === "failed") toast("❌ Pembayaran gagal", "err"); }
+          if (dg !== prevDigi) { if (dg === "success" || dg === "Sukses") toast("✅ Produk berhasil dikirim!"); else if (dg === "failed" || dg === "Gagal") toast("❌ Pengiriman produk gagal", "err"); }
+        }
+        prevStatus = st; prevDigi = dg;
+        if (isTerminal()) stop();
+      });
+    }
+    function state(k) { var m = $("[data-state]", box); return m ? m.getAttribute(k) || "" : ""; }
+    function statusOf() { return state("data-state"); }
+    function digiOf() { return state("data-digi-state"); }
+    function isTerminal() { return state("data-terminal-state") === "1" || (statusOf() === "success" && (digiOf() === "success" || digiOf() === "Sukses")); }
+    function stop() { if (es) { es.close(); es = null; } if (poll) { clearInterval(poll); poll = null; } }
+    function countdown() {
+      if (timer) { clearInterval(timer); timer = null; }
+      var el = $("[data-countdown]", box);
+      if (!el) return;
+      var end = Number(el.dataset.countdown) * 1000, text = $("[data-countdown-text]", el), done = false;
+      var tick = function () {
+        var s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+        var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+        text.textContent = (h > 0 ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+        if (s <= 0 && !done) {
+          done = true; clearInterval(timer); timer = null;
+          var go = el.dataset.owner === "1" ? post(el.dataset.expireUrl, {}) : Promise.resolve();
+          go.then(function () { toast("⏰ Waktu pembayaran telah habis", "info"); return refresh(false); });
+        }
+      };
+      tick();
+      timer = setInterval(tick, 1000);
+    }
+    countdown();
+    if (box.dataset.terminal === "1") { setLive(false); return; }
+    es = listen("order." + id, "order_update", function () { refresh(true); }, setLive);
+    poll = setInterval(function () { if (!live) refresh(true); }, 7000);
+  }
+
+  // ---- transaksi terbaru (cek-transaksi) ----
+  function setupRecent(box) {
+    var body = $("[data-recent-body]", box);
+    var badge = function (s) {
+      var ok = s === "settlement" || s === "success";
+      return ok ? ["bg-green-500/20 text-green-400", "Berhasil"] : s === "pending" ? ["bg-yellow-500/20 text-yellow-400", "Pending"] :
+        s === "expired" ? ["bg-gray-500/20 text-gray-400", "Kadaluarsa"] : s === "failed" ? ["bg-red-500/20 text-red-400", "Gagal"] : ["bg-gray-500/20 text-gray-400", s];
+    };
+    function row(t) {
+      var tr = document.createElement("tr");
+      tr.className = "border-b border-gray-700/50 text-white transition hover:bg-white/5";
+      tr.dataset.order = t.order_id;
+      var b = badge(t.payment_status);
+      [["py-3 pr-6 font-mono text-xs whitespace-nowrap text-gray-400", t.created_at], ["py-3 pr-6", null],
+        ["py-3 pr-6 font-mono text-xs tracking-wider text-gray-300", t.order_id], ["py-3 pr-6 font-mono text-xs tracking-wider text-gray-400", t.customer_no],
+        ["py-3 font-mono text-xs text-gray-300", t.gross_amount]].forEach(function (c) {
+        var td = document.createElement("td"); td.className = c[0];
+        if (c[1] === null) { var sp = document.createElement("span"); sp.className = "badge " + b[0]; sp.textContent = b[1]; td.appendChild(sp); } else td.textContent = c[1];
+        tr.appendChild(td);
+      });
+      return tr;
+    }
+    function show(list) {
+      body.innerHTML = "";
+      list.slice(0, 20).forEach(function (t) { body.appendChild(row(t)); });
+      $("[data-recent-empty]", box).hidden = list.length > 0;
+      $("[data-recent-table]", box).hidden = list.length === 0;
+    }
+    function load() { fetch("/api/transactions/recent").then(function (r) { return r.json(); }).then(function (j) { if (j.code === 200) show(j.data || []); }); }
+    $("[data-recent-refresh]", box).addEventListener("click", load);
+    listen("transactions", "public_update", function (t) {
+      var old = $('tr[data-order="' + (window.CSS && CSS.escape ? CSS.escape(t.order_id) : t.order_id) + '"]', body);
+      if (old) old.replaceWith(row(t)); else { body.insertBefore(row(t), body.firstChild); while (body.children.length > 20) body.lastChild.remove(); }
+      $("[data-recent-empty]", box).hidden = true;
+      $("[data-recent-table]", box).hidden = false;
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    $$("[data-search]").forEach(setupSearch);
+    $$("[data-carousel]").forEach(setupCarousel);
+    $$("[data-service]").forEach(setupService);
+    var d = $("#order-detail");
+    if (d) setupDetail(d);
+    var r = $("[data-recent]");
+    if (r) setupRecent(r);
+    $$("[data-autosubmit] select").forEach(function (s) { s.addEventListener("change", function () { s.form.submit(); }); });
+  });
+})();

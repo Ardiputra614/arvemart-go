@@ -1,9 +1,181 @@
 package routes
 
-import "github.com/Ardiputra614/arves-go/foundation"
+import (
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Ardiputra614/arves-go/auth"
+	"github.com/Ardiputra614/arves-go/foundation"
+	"github.com/Ardiputra614/arves-go/middleware"
+	"github.com/Ardiputra614/arves-go/realtime"
+	"github.com/Ardiputra614/arves-go/router"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/controllers"
+	"arvemart-go/app/services/toko"
+)
 
 // Toko mendaftarkan halaman dan API pembeli: katalog, checkout, transaksi,
-// riwayat dan webhook pembayaran/provider (tahap 2).
+// riwayat, webhook pembayaran/provider dan status realtime (tahap 2).
+// URL dan bentuk JSON sama dengan arvemart-nextjs.
 func Toko(app *foundation.App) {
-	_ = app
+	r := app.Router
+	svc := toko.Setup(app)
+	api := controllers.TokoAPI{App: app, Svc: svc}
+	pages := controllers.TokoPages{App: app, Svc: svc, API: api}
+	f := frontFor(app)
+
+	strict := middleware.RateLimit(20, time.Minute, nil) // inquiry, checkout, voucher
+	normal := middleware.RateLimit(120, time.Minute, nil)
+
+	// Webhook selalu tanpa CSRF (dipanggil server iPaymu dan VIP Reseller).
+	r.Post("/api/webhook/ipaymu", api.WebhookIpaymu).Name("webhook.ipaymu")
+	r.Post("/api/webhook/vipreseller", api.WebhookVIP).Name("webhook.vipreseller")
+	f.always("/api/webhook/ipaymu", app.Kernel.Serve(api.WebhookIpaymu))
+	f.always("/api/webhook/vipreseller", app.Kernel.Serve(api.WebhookVIP))
+
+	// API publik. POST dari klien lain (tanpa cookie sesi) tidak butuh
+	// token CSRF; dari halaman toko sendiri token dikirim lewat header.
+	r.Group("/api", func(g *router.Router) {
+		g.Use(normal)
+		g.Get("/categories", api.Categories).Name("api.categories")
+		g.Get("/services", api.Services).Name("api.services")
+		g.Get("/services/search", api.Search).Name("api.services.search")
+		g.Get("/services/popular", api.Popular).Name("api.services.popular")
+		g.Get("/service/{slug}", api.Service).Name("api.service")
+		g.Get("/products/{slug}", api.Products).Name("api.products")
+		g.Get("/pasca/{slug}", api.Pasca).Name("api.pasca")
+		g.Get("/payment-method", api.PaymentMethods).Name("api.payment-method")
+		g.Get("/payment-status/{order_id}", api.PaymentStatus).Name("api.payment-status")
+		g.Post("/payment-status/update", api.UpdatePaymentStatus).Name("api.payment-status.update")
+		g.Get("/transactions/recent", api.RecentTransactions).Name("api.transactions.recent")
+		g.Get("/history", api.History).Name("api.history")
+		g.Get("/history/{order_id}", api.HistoryDetail).Name("api.history.show")
+		g.Post("/transaction/{order_id}/retry-with-number", api.RetryWithNumber).Name("api.transaction.retry")
+		g.Get("/me", api.Me).Name("api.me")
+		g.Put("/me", api.UpdateMe).Name("api.me.update")
+		g.Group("", func(s *router.Router) {
+			s.Use(strict)
+			s.Post("/inquiry", api.Inquiry).Name("api.inquiry")
+			s.Post("/inquiry-pln", api.InquiryPLNAPI).Name("api.inquiry-pln")
+			s.Post("/create-transaction", api.CreateTransaction).Name("api.create-transaction")
+			s.Post("/vouchers/validate", api.ValidateVoucher).Name("api.vouchers.validate")
+		})
+	})
+	for path, h := range map[string]web.Handler{
+		"/api/inquiry":            api.Inquiry,
+		"/api/inquiry-pln":        api.InquiryPLNAPI,
+		"/api/create-transaction": api.CreateTransaction,
+		"/api/vouchers/validate":  api.ValidateVoucher,
+	} {
+		f.withoutCookie(path, strict(app.Kernel.Serve(h)))
+	}
+
+	// Status realtime lewat Server-Sent Events: channel "order.{order_id}"
+	// (status satu transaksi) dan "transactions" (transaksi terbaru yang
+	// disamarkan). Isinya hanya status, tanpa data pribadi.
+	allow := realtime.Channels{
+		"order.{id}":       realtime.Public,
+		toko.ChannelPublic: realtime.Public,
+	}.Allow
+	r.Get("/realtime", app.Hub.Handler(allow)).Name("realtime")
+
+	// Halaman pembeli.
+	r.Get("/cek-transaksi", pages.CekTransaksi).Name("cek-transaksi")
+	r.Get("/history/{orderid}", pages.Detail).Name("history.show")
+	r.Get("/history/{orderid}/qr.png", pages.QR).Name("history.qr")
+	r.Get("/history/{orderid}/invoice", pages.Invoice).Name("history.invoice")
+	r.Group("", func(g *router.Router) {
+		g.Use(auth.Required("/login"))
+		g.Get("/history", pages.History).Name("history")
+	})
+	r.Group("", func(g *router.Router) {
+		g.Use(strict)
+		g.Post("/history/{orderid}/retry", pages.Retry).Name("history.retry")
+		g.Post("/transaction/{orderid}/expire", api.Expire).Name("transaction.expire")
+		g.Post("/{slug}", pages.Order).Name("service.order")
+		g.Post("/{slug}/pascabayar", pages.Order).Name("service.pasca.order")
+	})
+	r.Get("/{slug}", pages.Service).Name("service.show")
+	r.Get("/{slug}/pascabayar", pages.Pasca).Name("service.pasca")
+}
+
+// front menyalurkan beberapa POST langsung ke handler-nya tanpa sesi dan
+// CSRF: webhook, dan API publik yang dipanggil tanpa cookie sesi (klien
+// lain). ARVES GO memasang CSRF untuk semua rute, jadi jalur ini dibuat di
+// depan app.Router. Rute lain tetap lewat app.Router seperti biasa.
+type front struct {
+	hooks  map[string]http.Handler // selalu
+	public map[string]http.Handler // hanya tanpa cookie sesi
+}
+
+var (
+	frontsMu sync.Mutex
+	fronts   = map[*foundation.App]*front{}
+)
+
+func frontFor(app *foundation.App) *front {
+	frontsMu.Lock()
+	defer frontsMu.Unlock()
+	f := fronts[app]
+	if f == nil {
+		f = &front{hooks: map[string]http.Handler{}, public: map[string]http.Handler{}}
+		fronts[app] = f
+	}
+	return f
+}
+
+func (f *front) always(path string, h http.Handler)        { f.hooks[path] = h }
+func (f *front) withoutCookie(path string, h http.Handler) { f.public[path] = h }
+
+// trustedProxies sama dengan bawaan ARVES GO: TRUSTED_PROXIES, atau proxy
+// di mesin yang sama.
+func trustedProxies() []string {
+	v, ok := os.LookupEnv("TRUSTED_PROXIES")
+	if !ok {
+		v = "127.0.0.1/8,::1/128"
+	}
+	return strings.Split(v, ",")
+}
+
+// Handler adalah http.Handler aplikasi, dipakai main.go dan tes: app.Router
+// ditambah jalur tanpa CSRF di atas (dengan IP asli, request id, log dan
+// batas body yang sama).
+func Handler(app *foundation.App) http.Handler {
+	f := frontFor(app)
+	wrap := func(h http.Handler) http.Handler {
+		h = middleware.BodyLimit(1 << 20)(h)
+		h = middleware.Logger(app.Logger)(h)
+		h = middleware.RequestID(h)
+		return middleware.TrustProxies(trustedProxies()...)(h)
+	}
+	hooks := map[string]http.Handler{}
+	for p, h := range f.hooks {
+		hooks[p] = wrap(h)
+	}
+	public := map[string]http.Handler{}
+	for p, h := range f.public {
+		public[p] = wrap(h)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			if h, ok := hooks[r.URL.Path]; ok {
+				h.ServeHTTP(w, r)
+				return
+			}
+			if h, ok := public[r.URL.Path]; ok && !hasSessionCookie(r) {
+				h.ServeHTTP(w, r)
+				return
+			}
+		}
+		app.Router.ServeHTTP(w, r)
+	})
+}
+
+func hasSessionCookie(r *http.Request) bool {
+	_, err := r.Cookie("arves_session")
+	return err == nil
 }

@@ -1,0 +1,288 @@
+// Package wa mengirim notifikasi WhatsApp lewat wa-gateway milik toko
+// (github.com/Ardiputra614/wa-gateway) dan notifikasi Telegram untuk admin.
+// Isi pesan sama dengan lib/wa.ts di arvemart-nextjs. Jika WA_GATEWAY_URL
+// atau WA_GATEWAY_KEY kosong, pesan dilewati dan dicatat di log.
+package wa
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// Client mengirim pesan ke wa-gateway: POST {URL}/api/messages dengan
+// header Authorization: Bearer {Key} dan body {to, text, ref}.
+type Client struct {
+	URL  string
+	Key  string
+	HTTP *http.Client
+	Log  *slog.Logger
+}
+
+// FromEnv membuat klien dari WA_GATEWAY_URL dan WA_GATEWAY_KEY.
+func FromEnv(log *slog.Logger) *Client {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Client{
+		URL:  strings.TrimRight(strings.TrimSpace(os.Getenv("WA_GATEWAY_URL")), "/"),
+		Key:  strings.TrimSpace(os.Getenv("WA_GATEWAY_KEY")),
+		HTTP: &http.Client{Timeout: 15 * time.Second},
+		Log:  log,
+	}
+}
+
+// CleanPhone menormalkan nomor pembeli ke 62xxx seperti cleanWaPembeli.
+func CleanPhone(phone string) string {
+	var b strings.Builder
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	p := b.String()
+	switch {
+	case p == "":
+		return ""
+	case strings.HasPrefix(p, "0"):
+		return "62" + p[1:]
+	case strings.HasPrefix(p, "62"):
+		return p
+	}
+	return "62" + p
+}
+
+// Send memasukkan pesan ke antrean wa-gateway. ref membuat pesan yang sama
+// tidak terkirim dua kali walau dipanggil ulang (job aman diulang).
+// Gagal kirim hanya dicatat, tidak menggagalkan proses transaksi.
+func (c *Client) Send(ctx context.Context, to, text, ref string) error {
+	if c.URL == "" || c.Key == "" {
+		c.Log.Info("[WA] WA_GATEWAY_URL atau WA_GATEWAY_KEY kosong, notifikasi dilewati", "ref", ref)
+		return nil
+	}
+	target := CleanPhone(to)
+	if target == "" {
+		return nil
+	}
+	body := map[string]string{"to": target, "text": text}
+	if ref != "" {
+		if len(ref) > 128 {
+			ref = ref[:128]
+		}
+		body["ref"] = ref
+	}
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/api/messages", bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.Key)
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		c.Log.Warn("[WA] gagal kirim notifikasi", "ref", ref, "error", err)
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		msg, _ := io.ReadAll(io.LimitReader(res.Body, 512))
+		err := fmt.Errorf("wa-gateway menjawab %d: %s", res.StatusCode, strings.TrimSpace(string(msg)))
+		c.Log.Warn("[WA] notifikasi ditolak", "ref", ref, "error", err)
+		return err
+	}
+	return nil
+}
+
+// Tx adalah data transaksi yang dipakai di pesan.
+type Tx struct {
+	OrderID      string
+	ProductName  string
+	CustomerNo   string
+	CustomerName string
+	WaPembeli    string
+	GrossAmount  float64
+}
+
+func name(t Tx) string {
+	if t.CustomerName == "" {
+		return "Pelanggan"
+	}
+	return t.CustomerName
+}
+
+func dash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+// Rupiah memformat angka seperti Intl.NumberFormat("id-ID"): 15.000.
+func Rupiah(n float64) string {
+	v := int64(n + 0.5)
+	if n < 0 {
+		v = int64(n - 0.5)
+	}
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	s := fmt.Sprint(v)
+	var out []byte
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, '.')
+		}
+		out = append(out, s[i])
+	}
+	if neg {
+		return "-" + string(out)
+	}
+	return string(out)
+}
+
+// SuccessText adalah pesan "TOPUP BERHASIL" untuk pembeli.
+func SuccessText(t Tx, sn string) string {
+	if sn == "" {
+		sn = "N/A"
+	}
+	return strings.Join([]string{
+		"✅ *TOPUP BERHASIL*",
+		"",
+		"Halo *" + name(t) + "*!",
+		"",
+		"📋 *Detail Transaksi:*",
+		"Order ID: " + t.OrderID,
+		"Produk: " + dash(t.ProductName),
+		"Target: " + t.CustomerNo,
+		"Total: Rp " + Rupiah(t.GrossAmount),
+		"",
+		"🔑 *SN / Voucher:* " + sn,
+		"",
+		"Terima kasih telah menggunakan layanan kami.",
+	}, "\n")
+}
+
+// FailedAdminText adalah pesan internal untuk admin saat topup gagal.
+func FailedAdminText(t Tx, rc, msg string) string {
+	return strings.Join([]string{
+		"⚠️ *[INTERNAL] ERROR TOPUP - " + rc + "*",
+		"",
+		"Detail Transaksi:",
+		"Order ID: " + t.OrderID,
+		"Produk: " + dash(t.ProductName),
+		"Target: " + t.CustomerNo,
+		"Total: Rp " + Rupiah(t.GrossAmount),
+		"",
+		"Kode Error: " + rc,
+		"Pesan: " + msg,
+		"",
+		"Customer tetap melihat status pending.",
+	}, "\n")
+}
+
+// PartialText adalah pesan Sosmed yang baru terisi sebagian.
+func PartialText(t Tx, count, remain, quantity int64) string {
+	q := count + remain
+	if quantity > q {
+		q = quantity
+	}
+	if q < 1 {
+		q = 1
+	}
+	return strings.Join([]string{
+		"⚠️ *PESANAN SEBAGIAN SELESAI*",
+		"",
+		"Halo *" + name(t) + "*!",
+		"",
+		"Pesanan Anda belum tuntas diproses provider. Mohon lihat detail di bawah:",
+		"",
+		"📋 *Detail Transaksi:*",
+		"Order ID: " + t.OrderID,
+		"Produk: " + dash(t.ProductName),
+		"Target: " + t.CustomerNo,
+		fmt.Sprintf("Diminta: %d", q),
+		fmt.Sprintf("Sudah terisi: %d", count),
+		fmt.Sprintf("Sisa diproses: %d", remain),
+		"Total: Rp " + Rupiah(t.GrossAmount),
+		"",
+		"Pesanan Anda tetap diproses hingga tuntas. Mohon maaf atas ketidaknyamanannya.",
+	}, "\n")
+}
+
+// PendingText adalah pesan "PEMBAYARAN PENDING" setelah pesanan dibuat.
+// expiry sudah diformat waktu Indonesia, atau kosong.
+func PendingText(t Tx, paymentURL, expiry string) string {
+	lines := []string{
+		"💳 *PEMBAYARAN PENDING*",
+		"",
+		"Halo *" + name(t) + "*!",
+		"",
+		"Pesanan Anda dengan Order ID *" + t.OrderID + "* menunggu pembayaran.",
+		"",
+		"Total: Rp " + Rupiah(t.GrossAmount),
+	}
+	if paymentURL != "" {
+		lines = append(lines, "\nLink pembayaran: "+paymentURL)
+	} else {
+		lines = append(lines, "")
+	}
+	if expiry != "" {
+		lines = append(lines, "\nBerlaku sampai: "+expiry)
+	} else {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// AdminPhone adalah nomor WA admin (WA_ADMIN).
+func AdminPhone() string { return strings.TrimSpace(os.Getenv("WA_ADMIN")) }
+
+// Telegram mengirim pesan ke chat admin. chatEnv adalah nama env chat id,
+// misalnya TELEGRAM_CHAT_GAGAL atau TELEGRAM_CHAT_GANGGUAN. Dilewati jika
+// TELEGRAM_BOT_TOKEN atau chat id kosong.
+func Telegram(ctx context.Context, chatEnv, text string, markdown bool) error {
+	token := strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN"))
+	chat := strings.TrimSpace(os.Getenv(chatEnv))
+	if token == "" || chat == "" {
+		return nil
+	}
+	base := strings.TrimRight(os.Getenv("TELEGRAM_API_URL"), "/")
+	if base == "" {
+		base = "https://api.telegram.org"
+	}
+	body := map[string]string{"chat_id": chat, "text": text}
+	if markdown {
+		body["parse_mode"] = "Markdown"
+	}
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+token+"/sendMessage", bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		slog.Warn("[TG] gagal kirim", "error", strings.ReplaceAll(err.Error(), token, "***"))
+		return err
+	}
+	res.Body.Close()
+	return nil
+}
+
+// OrderFailedTelegram memberi tahu admin di Telegram bahwa pesanan gagal.
+func OrderFailedTelegram(ctx context.Context, orderID, message string) error {
+	return Telegram(ctx, "TELEGRAM_CHAT_GAGAL", "⚠️ Pesanan gagal: "+orderID+"\n"+message, false)
+}
+
+// ProductDownTelegram memberi tahu admin bahwa produk gangguan.
+func ProductDownTelegram(ctx context.Context, productName, reason string) error {
+	return Telegram(ctx, "TELEGRAM_CHAT_GANGGUAN", "⚠️ Produk gangguan: *"+productName+"*\n"+reason, true)
+}
