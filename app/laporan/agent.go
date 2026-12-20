@@ -101,9 +101,9 @@ func Handler(db *database.DB) web.Handler {
 		if benar == "" {
 			return galat(c, 404, "laporan untuk ARVE Agent tidak aktif")
 		}
-		h := c.Header("Authorization")
-		tok, ok := strings.CutPrefix(h, "Bearer ")
-		if !ok || !tokenSama(strings.TrimSpace(tok), benar) {
+		h := strings.TrimSpace(c.Header("Authorization"))
+		ok := len(h) > 7 && strings.EqualFold(h[:7], "bearer ")
+		if !ok || !tokenSama(strings.TrimSpace(h[7:]), benar) {
 			c.SetHeader("WWW-Authenticate", `Bearer realm="arvemart-agent"`)
 			return galat(c, 401, "token salah")
 		}
