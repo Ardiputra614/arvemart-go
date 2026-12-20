@@ -35,3 +35,4 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Render halaman lewat `page()` di app/controllers/page.go supaya layout selalu mendapat `User`, `Profil` dan `SEO`.
 - Tidak ada atribusi alat AI di commit, branch atau PR.
 - Setiap perubahan ikut memperbarui README dan docs terkait.
+- HTML dari admin (artikel, cerita, kebijakan) wajib lewat `konten.BersihkanHTML` sebelum ditampilkan; jangan pakai `template.HTML` untuk teks lain.

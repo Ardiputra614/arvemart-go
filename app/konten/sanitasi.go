@@ -90,7 +90,11 @@ func bersihkanNode(n *xhtml.Node) []*xhtml.Node {
 	if !ok {
 		return anak // tag tak dikenal: buka, isinya tetap
 	}
-	el := &xhtml.Node{Type: xhtml.ElementNode, Data: n.DataAtom.String(), DataAtom: n.DataAtom}
+	tag := n.DataAtom
+	if tag == atom.H1 {
+		tag = atom.H2 // halaman sudah punya satu <h1> (judul); isi mulai dari h2
+	}
+	el := &xhtml.Node{Type: xhtml.ElementNode, Data: tag.String(), DataAtom: tag}
 	el.Attr = atributAman(n, izin)
 	if n.DataAtom == atom.Img && attr(el, "src") == "" {
 		return nil
