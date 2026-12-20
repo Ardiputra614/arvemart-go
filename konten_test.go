@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,11 +24,31 @@ func knPtr[T any](v T) *T { return &v }
 
 // setupKonten seperti setup, tetapi IP pengunjung boleh dipilih lewat
 // X-Forwarded-For (httptest memakai RemoteAddr 192.0.2.1 sebagai "proxy").
+// Dengan KONTEN_TEST_DB dan KONTEN_TEST_DSN (misalnya postgres dan DSN
+// database kosong khusus tes) tes konten berjalan di database asli:
+//
+//	KONTEN_TEST_DB=postgres KONTEN_TEST_DSN=postgres://... go test -run 'Blog|Komentar|Rating|View|API|Kebijakan|Sitemap|Laporan' .
 func setupKonten(t *testing.T) (*foundation.App, *arvestest.Client) {
 	t.Helper()
 	t.Setenv("TRUSTED_PROXIES", "192.0.2.1")
 	t.Setenv("APP_URL", "https://arvemart.test")
-	return setup(t)
+	db, dsn := os.Getenv("KONTEN_TEST_DB"), os.Getenv("KONTEN_TEST_DSN")
+	if db == "" || dsn == "" {
+		return setup(t)
+	}
+	t.Setenv("DB_CONNECTION", db)
+	t.Setenv("DB_DSN", dsn)
+	t.Setenv("APP_KEY", "base64:"+strings.Repeat("A", 43)+"=")
+	t.Setenv("APP_ENV", "testing")
+	t.Setenv("MAIL_DRIVER", "log")
+	t.Setenv("LOG_LEVEL", "error")
+	app, err := newApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	arvestest.RefreshDatabase(t, app.DB)
+	t.Cleanup(func() { app.DB.Close() })
+	return app, arvestest.New(t, app.Handler())
 }
 
 // knKlien membuat browser baru dengan IP tertentu.

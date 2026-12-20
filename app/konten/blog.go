@@ -330,11 +330,11 @@ func CatatView(ctx context.Context, db *database.DB, t Target, ip, userAgent, re
 	if err := database.For[models.BlogView](db).Create(ctx, &v); err != nil {
 		return false, err
 	}
-	tabel, id := "blog_articles", t.ArticleID
+	perintah, id := "UPDATE blog_articles SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?", t.ArticleID
 	if t.ArticleID == nil {
-		tabel, id = "blog_stories", t.StoryID
+		perintah, id = "UPDATE blog_stories SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?", t.StoryID
 	}
-	_, err := db.Exec(ctx, SQL(db, "UPDATE "+tabel+" SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?"), *id)
+	_, err := db.Exec(ctx, SQL(db, perintah), *id)
 	return err == nil, err
 }
 
@@ -348,10 +348,14 @@ type Rating struct {
 
 // RingkasanRating menghitung rata-rata dan jumlah rating.
 func RingkasanRating(ctx context.Context, db *database.DB, t Target) (Rating, error) {
-	kolom, id := kolomTarget(t)
+	q := "SELECT COALESCE(AVG(rating), 0), COUNT(*) FROM blog_ratings WHERE article_id = ? AND deleted_at IS NULL"
+	if t.ArticleID == nil {
+		q = "SELECT COALESCE(AVG(rating), 0), COUNT(*) FROM blog_ratings WHERE story_id = ? AND deleted_at IS NULL"
+	}
+	_, id := kolomTarget(t)
 	var r Rating
 	var avg float64
-	rows, err := db.Query(ctx, SQL(db, "SELECT COALESCE(AVG(rating), 0), COUNT(*) FROM blog_ratings WHERE "+kolom+" = ? AND deleted_at IS NULL"), id)
+	rows, err := db.Query(ctx, SQL(db, q), id)
 	if err != nil {
 		return r, err
 	}
@@ -443,7 +447,7 @@ func KomentarDisetujui(ctx context.Context, db *database.DB, f KomentarFilter) (
 	switch {
 	case f.StoryPageID != nil && f.TanpaHalaman && f.StoryID != nil:
 		q = q.Where("story_id", *f.StoryID).
-			WhereRaw(db.Dialect.Quote("story_page_id")+" = ? OR "+db.Dialect.Quote("story_page_id")+" IS NULL", *f.StoryPageID)
+			WhereRaw("story_page_id = ? OR story_page_id IS NULL", *f.StoryPageID)
 	case f.StoryPageID != nil:
 		q = q.Where("story_page_id", *f.StoryPageID)
 	case f.StoryID != nil:
