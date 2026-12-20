@@ -1,0 +1,41 @@
+/* Sumber Tailwind CSS. arves serve dan arves build membuat public/app.css
+   dari file ini; jangan ubah public/app.css langsung. */
+@import "tailwindcss";
+@source "../views";
+
+@theme {
+  --color-brand: #2563eb;
+  --color-ink: #0f172a;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-card: 16px;
+}
+
+@layer base {
+  body { @apply m-0 bg-slate-50 font-sans text-ink antialiased; }
+  a { @apply text-brand; }
+  h1 { @apply mb-3 text-2xl font-bold leading-tight; }
+  h2 { @apply mt-4 mb-1 text-lg font-semibold; }
+}
+
+@layer components {
+  .topbar { @apply border-b border-slate-200 bg-white; }
+  .topbar-in { @apply mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3; }
+  .brand { @apply flex items-center gap-2 font-bold text-ink no-underline; }
+  .brand img { @apply rounded-lg; }
+  .nav { @apply flex items-center gap-3 text-sm; }
+  .nav a { @apply no-underline; }
+  .link { @apply cursor-pointer border-0 bg-transparent p-0 text-sm text-brand; }
+  .wrap { @apply mx-auto max-w-5xl px-4 py-8; }
+  .hero p { @apply text-slate-600; }
+  .auth { @apply mx-auto max-w-md; }
+  .card { @apply my-4 rounded-(--radius-card) bg-white px-6 py-5 shadow-lg shadow-slate-900/5; }
+  .form { @apply flex flex-col gap-1; }
+  .form label { @apply flex flex-col gap-1 text-sm font-medium; }
+  .form label.check { @apply flex-row items-center gap-2; }
+  .form input:not([type=checkbox]) { @apply rounded-xl border border-slate-300 px-3 py-2.5 text-base; }
+  .err { @apply min-h-4 text-xs text-red-600; }
+  .muted { @apply text-sm text-slate-500; }
+  .notice { @apply rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800; }
+  .btn { @apply mt-2 inline-block cursor-pointer rounded-xl border-0 bg-brand px-4 py-2.5 text-center font-semibold text-white no-underline hover:opacity-90; }
+  .foot { @apply mx-auto max-w-5xl px-4 py-8 text-sm text-slate-500; }
+}

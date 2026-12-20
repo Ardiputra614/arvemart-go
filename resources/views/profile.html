@@ -1,0 +1,19 @@
+<div class="auth">
+  <h1>Profil</h1>
+  {{template "components/flash" .}}
+  <form method="post" action="/profile" class="card form">
+    {{csrf_field .}}
+    <label>Email <input value="{{.User.Email}}" disabled></label>
+    <label>Nama <input name="name" value="{{with old . "name"}}{{.}}{{else}}{{.User.Name}}{{end}}" required maxlength="100"></label>
+    <small class="err">{{error . "name"}}</small>
+    <label>Nomor HP / WhatsApp <input type="tel" name="no_hp" value="{{with old . "no_hp"}}{{.}}{{else}}{{.User.NoHp}}{{end}}" required maxlength="20"></label>
+    <small class="err">{{error . "no_hp"}}</small>
+    <h2>Ganti password</h2>
+    <p class="muted">Kosongkan jika tidak ingin mengganti password.</p>
+    <label>Password lama <input type="password" name="current_password" autocomplete="current-password"></label>
+    <small class="err">{{error . "current_password"}}</small>
+    <label>Password baru <input type="password" name="new_password" minlength="6" autocomplete="new-password"></label>
+    <small class="err">{{error . "new_password"}}</small>
+    <button class="btn">Simpan</button>
+  </form>
+</div>

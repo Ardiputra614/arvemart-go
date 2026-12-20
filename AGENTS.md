@@ -1,0 +1,37 @@
+# AGENTS.md
+
+Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
+
+<!-- arves:start (bagian ini diperbarui oleh `arves agents:update`; tulis catatanmu di bawah) -->
+## Perintah
+- `arves serve` menjalankan app dan restart otomatis saat file berubah.
+- Generator: `arves make:controller Nama`, `make:model Nama -m`, `make:migration nama`, `make:seeder`, `make:middleware`, `make:request`, `make:job`, `make:mail`, `make:notification`, `make:event`, `make:channel`, `make:view folder/nama`, `make:component`, `make:auth`.
+- Database: `arves migrate`, `migrate:rollback`, `migrate:status`, `migrate:fresh --seed` (hanya lokal), `db:seed`, `model:prune`.
+- Lainnya: `arves route:list`, `queue:work`, `queue:failed`, `queue:retry all`, `schedule:list`, `log:tail`, `explain ARV-...`, `context`, `check`.
+- `arves test` (atau `go test ./...`) sebelum commit.
+- File bawaan terhapus? `arves doctor --fix` atau `arves file:restore AGENTS.md`.
+
+## Struktur
+- `routes/` daftar rute; `Web(app)` atau `API(app)` menerima app supaya controller bisa memakai `app.DB`, `app.Mailer`, `app.Hub`. Beri nama dengan `.Name("products.show")` dan buat link dengan `route` di view.
+- `app/controllers/` handler `func(c *web.Context) error`.
+- `app/models/` model database (`database.Model`, tag `db` dan `rel`).
+- `resources/views/` halaman, `layouts/`, `components/`.
+- `public/` CSS, JS dan gambar di `/assets`.
+- `resources/css/app.css` sumber Tailwind CSS (warna dan font merek di blok `@theme`); `arves serve` dan `arves build` menulis `public/app.css` darinya, jadi jangan ubah `public/app.css` langsung. Pakai kelas utilitas Tailwind di view.
+- `database/migrations/` dan `database/seeders/`.
+
+## Aturan kode
+- Kode sederhana: nama jelas, fungsi pendek.
+- Jangan menulis SQL dengan menggabung teks dari input pengguna; pakai `database.For[T](db).Where(...)`.
+- Muat relasi dengan `.With(...)`, jangan query di dalam loop.
+- Error yang dibalikkan handler otomatis tampil rapi (3 baris saat debug). Arti kode error: `arves explain ARV-DB-004`.
+- Dokumen tambahan opsional: `docs/PRD.md` dan `docs/DESIGN.md` jika ada, baca dulu sebelum mengubah fitur atau tampilan.
+<!-- arves:end -->
+
+## Catatan proyek
+- Ini ARVEMART versi ARVES GO, pengganti repo `arvemart-nextjs`. Peta fitur dan tahapan ada di docs/MIGRASI.md.
+- Tabel dan kolom harus tetap sama dengan database lama. Jangan pakai `s.Create` untuk tabel lama; tambah kolom dengan pengecekan seperti `addColumns` di migrasi skema dasar.
+- Pertahankan URL lama (halaman, `/api/...`, webhook). Halaman publik wajib punya `seo.Meta` lengkap; halaman akun dan admin `NoIndex`.
+- Render halaman lewat `page()` di app/controllers/page.go supaya layout selalu mendapat `User`, `Profil` dan `SEO`.
+- Tidak ada atribusi alat AI di commit, branch atau PR.
+- Setiap perubahan ikut memperbarui README dan docs terkait.

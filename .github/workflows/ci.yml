@@ -1,0 +1,55 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)"
+      - run: go test -race ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Skema dasar harus jalan di database asli, juga di database lama yang
+  # tabelnya sudah ada (migrasi dijalankan ulang setelah catatannya dihapus).
+  schema:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: mysql
+            dsn: "root:root@tcp(127.0.0.1:3306)/arvemart?parseTime=true"
+            sql: mysql -h127.0.0.1 -uroot -proot arvemart -N -e
+          - db: postgres
+            dsn: "postgres://postgres:postgres@127.0.0.1:5432/arvemart?sslmode=disable"
+            sql: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d arvemart -tA -c
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: arvemart }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: arvemart }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -proot" --health-interval 5s --health-retries 20
+    env:
+      DB_CONNECTION: ${{ matrix.db }}
+      DB_DSN: ${{ matrix.dsn }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - run: go run . migrate
+      - name: database lama (tabel sudah ada)
+        run: |
+          ${{ matrix.sql }} "DELETE FROM migrations"
+          go run . migrate
+          test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM providers")" = "1"
+          test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM profil_aplikasis")" = "1"

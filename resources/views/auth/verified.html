@@ -1,0 +1,11 @@
+<div class="auth">
+  {{if .OK}}
+    <h1>Email terverifikasi</h1>
+    <p class="card">Akun kamu sudah aktif. Silakan masuk.</p>
+    <a class="btn" href="{{route "login"}}">Masuk</a>
+  {{else}}
+    <h1>Link tidak berlaku</h1>
+    <p class="card">Link verifikasi salah atau sudah kedaluwarsa. Minta link baru di bawah.</p>
+    <a class="btn" href="{{route "verification.notice"}}">Kirim ulang link</a>
+  {{end}}
+</div>

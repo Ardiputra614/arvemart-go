@@ -1,0 +1,11 @@
+<div class="auth">
+  <h1>Password baru</h1>
+  <form method="post" action="/reset-password" class="card form">
+    {{csrf_field .}}
+    <input type="hidden" name="token" value="{{.Token}}">
+    <label>Password baru <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+    <small class="err">{{error . "password"}}</small>
+    <label>Ulangi password <input type="password" name="password_confirmation" required autocomplete="new-password"></label>
+    <button class="btn">Simpan password</button>
+  </form>
+</div>
