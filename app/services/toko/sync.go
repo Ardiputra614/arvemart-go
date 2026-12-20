@@ -523,8 +523,9 @@ func (s *Service) RefreshProviderCategories(ctx context.Context, provider string
 		rows = append(rows, models.ProviderCategory{Provider: provider, Category: c, ProductCount: n, IsActive: true, LastSyncAt: &now})
 	}
 	if len(rows) > 0 {
+		// updated_at ditambahkan Upsert sendiri (ditulis dua kali ditolak PostgreSQL).
 		if _, err := database.For[models.ProviderCategory](s.DB).Upsert(ctx, rows,
-			[]string{"provider", "category"}, []string{"product_count", "is_active", "last_sync_at", "updated_at"}); err != nil {
+			[]string{"provider", "category"}, []string{"product_count", "is_active", "last_sync_at"}); err != nil {
 			return err
 		}
 	}

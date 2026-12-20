@@ -2,7 +2,6 @@ package toko
 
 import (
 	"context"
-	"errors"
 	"sort"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -18,6 +17,13 @@ type CategoryRefresh struct {
 	Total      int `json:"total"`
 }
 
+// ProviderError adalah kesalahan dari sisi provider (belum didukung atau
+// belum dikonfigurasi) yang aman ditampilkan ke admin. Kesalahan lain dari
+// RefreshCategoriesFromProvider berasal dari database.
+type ProviderError string
+
+func (e ProviderError) Error() string { return string(e) }
+
 // RefreshCategoriesFromProvider menarik daftar kategori dari katalog VIP
 // (prabayar, sosmed, game & streaming), menyimpannya ke provider_categories
 // lalu melengkapinya dari kategori produk. Satu katalog yang gagal tidak
@@ -26,11 +32,11 @@ func (s *Service) RefreshCategoriesFromProvider(ctx context.Context, provider st
 	provider = NormalizeProvider(provider)
 	var out CategoryRefresh
 	if provider != "vipreseller" {
-		return out, errors.New(`Provider "` + provider + `" belum didukung`)
+		return out, ProviderError(`Provider "` + provider + `" belum didukung`)
 	}
 	c := s.VIP()
 	if !c.Configured() {
-		return out, errors.New("VIP-Reseller belum dikonfigurasi")
+		return out, ProviderError("VIP-Reseller belum dikonfigurasi")
 	}
 	sources := []struct {
 		t     string
@@ -70,8 +76,9 @@ func (s *Service) RefreshCategoriesFromProvider(ctx context.Context, provider st
 		rows = append(rows, models.ProviderCategory{Provider: provider, Category: c, ProductCount: counts[c], IsActive: true, LastSyncAt: &now})
 	}
 	if len(rows) > 0 {
+		// updated_at ditambahkan Upsert sendiri (ditulis dua kali ditolak PostgreSQL).
 		if _, err := database.For[models.ProviderCategory](s.DB).Upsert(ctx, rows,
-			[]string{"provider", "category"}, []string{"product_count", "is_active", "last_sync_at", "updated_at"}); err != nil {
+			[]string{"provider", "category"}, []string{"product_count", "is_active", "last_sync_at"}); err != nil {
 			return out, err
 		}
 	}

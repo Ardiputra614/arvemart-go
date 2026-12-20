@@ -297,7 +297,11 @@ func (a *Admin) createProviderCat(c *web.Context, in *Input) (Out, error) {
 func (a *Admin) refreshProviderCats(c *web.Context, in *Input) (Out, error) {
 	res, err := a.Svc.RefreshCategoriesFromProvider(c.Context(), in.Str("provider"))
 	if err != nil {
-		return Out{}, fail(http.StatusBadGateway, "Gagal mengambil kategori dari provider: "+err.Error())
+		var pe toko.ProviderError
+		if errors.As(err, &pe) {
+			return Out{}, fail(http.StatusBadGateway, "Gagal mengambil kategori dari provider: "+pe.Error())
+		}
+		return Out{}, err
 	}
 	return Out{Message: fmt.Sprintf("Kategori provider diperbarui: %d dari katalog, %d dari data produk", res.Synced, res.Backfilled), Data: res}, nil
 }

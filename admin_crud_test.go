@@ -202,7 +202,7 @@ func TestAdminUsersAndAuditLog(t *testing.T) {
 	if strings.Join(actions, ",") != "user.create,user.update,user.delete,user.create,user.update" {
 		t.Fatalf("audit = %v", actions)
 	}
-	if logs[0].Metadata == nil || !strings.Contains(*logs[0].Metadata, "createdByRole") || !strings.Contains(deref(logs[1].OldData), `"role":"reseller"`) {
+	if logs[0].Metadata == nil || !strings.Contains(*logs[0].Metadata, "createdByRole") || !strings.Contains(strings.ReplaceAll(deref(logs[1].OldData), " ", ""), `"role":"reseller"`) {
 		t.Fatalf("isi audit = %+v", logs[:2])
 	}
 }

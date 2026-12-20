@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,12 @@ func setup(t *testing.T, env ...string) (*foundation.App, *arvestest.Client) {
 	t.Helper()
 	t.Setenv("DB_CONNECTION", "sqlite")
 	t.Setenv("DB_DSN", "file:"+t.Name()+"?mode=memory&cache=shared")
+	// TEST_DB_CONNECTION dan TEST_DB_DSN menjalankan tes di database asli
+	// (MySQL/MariaDB/PostgreSQL kosong khusus tes: semua tabel dihapus).
+	if conn := os.Getenv("TEST_DB_CONNECTION"); conn != "" {
+		t.Setenv("DB_CONNECTION", conn)
+		t.Setenv("DB_DSN", os.Getenv("TEST_DB_DSN"))
+	}
 	t.Setenv("APP_KEY", "base64:"+strings.Repeat("A", 43)+"=")
 	t.Setenv("APP_ENV", "testing")
 	t.Setenv("MAIL_DRIVER", "log")
