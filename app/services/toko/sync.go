@@ -101,7 +101,11 @@ var maintenanceRe = regexp.MustCompile(`^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$`
 func parseMaintenance(v any) (string, string) {
 	m := maintenanceRe.FindStringSubmatch(strings.TrimSpace(vip.Str(v)))
 	if m == nil {
-		return "00:00", "23:59"
+		// Next memakai 00:00-23:59 di sini, padahal InCutoff (sama dengan
+		// isWithinCutoff) menganggap 00:00-23:59 cut off seharian, sehingga
+		// produk tanpa jadwal maintenance (katalog Sosmed/Game) tidak pernah
+		// diproses. 00:00-00:00 = tidak ada cut off, sama dengan nilai VIP.
+		return "00:00", "00:00"
 	}
 	pad := func(t string) string {
 		if len(t) < 5 {
@@ -163,6 +167,13 @@ func skuFor(t string, it item) string {
 
 var tagRe = regexp.MustCompile(`<[^>]*>`)
 
+func clip255(v string) string {
+	if r := []rune(v); len(r) > 255 {
+		return string(r[:255])
+	}
+	return v
+}
+
 // productFromItem menyusun baris produk dari item katalog. Kolom yang
 // tidak ada di katalog diisi nilai bawaan tabel.
 func productFromItem(t string, it item, rules MarginRules) models.Product {
@@ -188,6 +199,9 @@ func productFromItem(t string, it item, rules MarginRules) models.Product {
 	if slug == "" {
 		slug = Slug(sku)
 	}
+	// Kolom lama VARCHAR(255): nama katalog yang terlalu panjang dipotong
+	// supaya PostgreSQL/MySQL strict tidak menolak seluruh sync.
+	name, category, brand, typ, slug = clip255(name), clip255(category), clip255(brand), clip255(typ), clip255(slug)
 	price := pickPrice(it)
 	active := activeStatus(it["status"])
 	start, end := parseMaintenance(it["maintenace"])

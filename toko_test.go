@@ -809,6 +809,9 @@ func TestProductSyncAndSaldo(t *testing.T) {
 		t.Fatalf("produk lama setelah sync = %+v", p)
 	}
 	ts, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "TSEL5").First(ctx)
+	if ts.StartCutOff != "00:00" || ts.EndCutOff != "00:00" {
+		t.Fatalf("tanpa jadwal maintenance harus tanpa cut off: %s-%s", ts.StartCutOff, ts.EndCutOff)
+	}
 	if err != nil || ts.Price != 5200 || ts.BuyerProductStatus || !ts.IsActive || ts.Slug != "telkomsel-5rb" || ts.LastSyncAt == nil || ts.SellingPrice != 5300 {
 		t.Fatalf("produk baru = %+v %v", ts, err)
 	}
