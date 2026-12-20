@@ -19,7 +19,9 @@ import (
 	"arvemart-go/routes"
 )
 
-func setup(t *testing.T) (*foundation.App, *arvestest.Client) {
+// setup membuat app dengan SQLite di memori. env berisi pasangan nama dan
+// nilai yang menimpa bawaan tes (mis. "APP_ENV", "production").
+func setup(t *testing.T, env ...string) (*foundation.App, *arvestest.Client) {
 	t.Helper()
 	t.Setenv("DB_CONNECTION", "sqlite")
 	t.Setenv("DB_DSN", "file:"+t.Name()+"?mode=memory&cache=shared")
@@ -27,6 +29,9 @@ func setup(t *testing.T) (*foundation.App, *arvestest.Client) {
 	t.Setenv("APP_ENV", "testing")
 	t.Setenv("MAIL_DRIVER", "log")
 	t.Setenv("LOG_LEVEL", "error")
+	for i := 0; i+1 < len(env); i += 2 {
+		t.Setenv(env[i], env[i+1])
+	}
 	app, err := newApp()
 	if err != nil {
 		t.Fatal(err)

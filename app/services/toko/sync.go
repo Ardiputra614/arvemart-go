@@ -379,9 +379,12 @@ func (s *Service) SyncProducts(ctx context.Context, t, provider string) SyncResu
 }
 
 // syncedValues adalah kolom yang ditimpa dari katalog saat produk sudah ada.
+// Selain kolom yang juga dijaga Next (is_active, gangguan, gangguan_reason,
+// description, stock), slug tidak ditimpa: slug produk menghubungkannya ke
+// halaman layanan (/api/products/{slug}) dan diatur admin.
 func syncedValues(p models.Product) map[string]any {
 	return map[string]any{
-		"product_name": p.ProductName, "slug": p.Slug, "category": p.Category, "brand": p.Brand, "type": p.Type,
+		"product_name": p.ProductName, "category": p.Category, "brand": p.Brand, "type": p.Type,
 		"product_type": p.ProductType, "seller_name": p.SellerName, "price": p.Price, "selling_price": p.SellingPrice,
 		"admin": int64(0), "commission": int64(0), "buyer_sku_code": p.BuyerSKUCode,
 		"buyer_product_status": p.BuyerProductStatus, "seller_product_status": p.SellerProductStatus,
@@ -391,7 +394,7 @@ func syncedValues(p models.Product) map[string]any {
 }
 
 func sameProduct(a, b models.Product) bool {
-	return a.ProductName == b.ProductName && a.Slug == b.Slug && a.Category == b.Category && a.Brand == b.Brand &&
+	return a.ProductName == b.ProductName && a.Category == b.Category && a.Brand == b.Brand &&
 		a.Type == b.Type && a.ProductType == b.ProductType && a.SellerName == b.SellerName && a.Price == b.Price &&
 		a.SellingPrice == b.SellingPrice && a.Admin == 0 && a.Commission == 0 &&
 		a.BuyerProductStatus == b.BuyerProductStatus && a.SellerProductStatus == b.SellerProductStatus &&
@@ -470,12 +473,13 @@ func (s *Service) savePasca(ctx context.Context, fresh []models.Product, d *Sync
 			continue
 		}
 		vals := map[string]any{
-			"product_name": row.ProductName, "slug": row.Slug, "category": row.Category, "brand": row.Brand, "type": row.Type,
+			"product_name": row.ProductName, "category": row.Category, "brand": row.Brand, "type": row.Type,
 			"product_type": row.ProductType, "seller_name": row.SellerName, "price": row.Price, "selling_price": row.SellingPrice,
 			"admin": int64(0), "commission": int64(0), "buyer_product_status": row.BuyerProductStatus,
 			"seller_product_status": row.SellerProductStatus, "start_cut_off": row.StartCutOff, "end_cut_off": row.EndCutOff, "desc": row.Desc,
 		}
-		row.ID, row.CreatedAt, row.UpdatedAt = old.ID, old.CreatedAt, old.UpdatedAt
+		// slug dijaga (lihat syncedValues).
+		row.ID, row.CreatedAt, row.UpdatedAt, row.Slug = old.ID, old.CreatedAt, old.UpdatedAt, old.Slug
 		if row == old {
 			continue
 		}

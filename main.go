@@ -26,6 +26,7 @@ import (
 	"arvemart-go/app/console"
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/providers"
+	"arvemart-go/app/services/toko"
 	_ "arvemart-go/database/migrations"
 	_ "arvemart-go/database/seeders"
 	"arvemart-go/routes"
@@ -61,7 +62,7 @@ func newApp() (*foundation.App, error) {
 	viewFS, _ := fs.Sub(views, "resources/views")
 	publicFS, _ := fs.Sub(public, "public")
 	app, err := foundation.New(cfg, foundation.Options{Views: viewFS, Public: publicFS, CSP: csp,
-		Funcs: controllers.Funcs(cfg.Location())})
+		Funcs: controllers.Funcs(toko.Jakarta)})
 	if err != nil {
 		return nil, err
 	}

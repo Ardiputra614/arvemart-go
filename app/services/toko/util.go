@@ -22,6 +22,17 @@ func TruncateErrorCode(code string) *string {
 	return &code
 }
 
+// Jakarta adalah zona waktu bisnis toko (WIB). iPaymu mengirim waktu
+// kedaluwarsa dalam WIB, jam cut off VIP Reseller juga WIB, dan waktu
+// ditampilkan ke pembeli dalam WIB, apa pun APP_TIMEZONE server. Database
+// tetap menyimpan UTC.
+var Jakarta = func() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Jakarta"); err == nil {
+		return loc
+	}
+	return time.FixedZone("WIB", 7*60*60)
+}()
+
 // TruncateStatusMessage memotong pesan supaya muat di VARCHAR(255).
 func TruncateStatusMessage(msg string) string {
 	r := []rune(msg)

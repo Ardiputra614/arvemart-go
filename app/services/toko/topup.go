@@ -113,6 +113,12 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	if t.ProviderTrxID != nil && deref(t.LastErrorCode) == "VIP_PENDING" {
 		return nil
 	}
+	// Sudah menyerah setelah batas retry (saldo sudah dikembalikan): hanya
+	// diproses lagi jika admin menjadwalkan ulang (ForceRetry mengisi
+	// next_retry_at) atau nomor diperbaiki (retry_count kembali 0).
+	if t.RetryCount >= MaxRetries && t.NextRetryAt == nil {
+		return nil
+	}
 
 	if t.ProductID != nil {
 		if p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID); err == nil {

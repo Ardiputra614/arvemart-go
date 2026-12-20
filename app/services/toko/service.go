@@ -32,7 +32,8 @@ const JobTopup = "toko:topup"
 type Service struct {
 	DB  *database.DB
 	Log *slog.Logger
-	// Loc adalah zona waktu toko (APP_TIMEZONE), dipakai untuk cut off.
+	// Loc adalah zona waktu toko (WIB), dipakai untuk cut off, kedaluwarsa
+	// iPaymu dan tampilan waktu.
 	Loc *time.Location
 	Hub *realtime.Hub
 	WA  *wa.Client
@@ -64,7 +65,7 @@ func Of(app *foundation.App) *Service {
 // New membuat Service untuk app tanpa mendaftarkan job dan jadwal.
 func New(app *foundation.App) *Service {
 	s := &Service{
-		DB: app.DB, Log: app.Logger, Loc: app.Config.Location(), Hub: app.Hub,
+		DB: app.DB, Log: app.Logger, Loc: Jakarta, Hub: app.Hub,
 		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymu.FromEnv,
 		Now: time.Now,
 	}
