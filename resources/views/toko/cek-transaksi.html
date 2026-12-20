@@ -1,0 +1,52 @@
+<div class="mx-auto min-h-[70vh] max-w-5xl space-y-8 px-4 py-8">
+  <div class="mx-auto w-full max-w-lg rounded-3xl border border-gray-500 bg-page p-8 shadow-xl">
+    <div class="mb-6 flex items-center gap-3">
+      <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-page text-white shadow-lg">{{template "components/icon" dict "N" "search" "C" "h-6 w-6"}}</div>
+      <div>
+        <h1 class="m-0 text-xl font-bold text-white">Cek Status Transaksi</h1>
+        <p class="m-0 text-gray-300">Lacak pesanan Anda dengan mudah</p>
+      </div>
+    </div>
+    <form method="get" action="{{route "cek-transaksi"}}" class="space-y-4">
+      <div>
+        <label for="order_id" class="mb-2 block text-sm font-medium text-gray-300">Masukkan ID Transaksi</label>
+        <div class="relative">
+          <input type="text" id="order_id" name="order_id" required maxlength="100" placeholder="Contoh: TRX-123456789"
+            class="w-full rounded-xl border border-gray-700 bg-[#44444E] px-4 py-4 pl-12 text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:outline-none">
+          <span class="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400">{{template "components/icon" dict "N" "card" "C" "h-5 w-5"}}</span>
+        </div>
+      </div>
+      <button class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-black px-6 py-4 font-semibold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl">
+        Cek Status Transaksi {{template "components/icon" dict "N" "arrow-right" "C" "h-[18px] w-[18px]"}}
+      </button>
+    </form>
+  </div>
+
+  <div class="rounded-3xl border border-gray-500 bg-page p-6 shadow-xl sm:p-8" data-recent>
+    <div class="mb-6 flex items-center justify-between">
+      <h2 class="m-0 text-xl font-bold text-white">Transaksi Terbaru</h2>
+      <button type="button" class="cursor-pointer rounded-xl border-0 bg-[#44444E] p-2 text-gray-300 transition hover:bg-[#55555E] hover:text-white" data-recent-refresh aria-label="Muat ulang">{{template "components/icon" dict "N" "refresh" "C" "h-[18px] w-[18px]"}}</button>
+    </div>
+    <p class="py-12 text-center text-gray-400" data-recent-empty {{if .Rows}}hidden{{end}}>Belum ada transaksi</p>
+    <div class="overflow-x-auto" {{if not .Rows}}hidden{{end}} data-recent-table>
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="border-b border-gray-600 text-xs tracking-wider text-gray-400 uppercase">
+            <th class="pr-6 pb-3">Tanggal</th><th class="pr-6 pb-3">Status</th><th class="pr-6 pb-3">Referensi</th><th class="pr-6 pb-3">Pelanggan</th><th class="pb-3">Jumlah</th>
+          </tr>
+        </thead>
+        <tbody data-recent-body>
+          {{range .Rows}}
+          <tr class="border-b border-gray-700/50 text-white transition hover:bg-white/5" data-order="{{.OrderID}}">
+            <td class="py-3 pr-6 font-mono text-xs whitespace-nowrap text-gray-400">{{.CreatedAt}}</td>
+            <td class="py-3 pr-6"><span class="badge {{if or (eq .PaymentStatus "settlement") (eq .PaymentStatus "success")}}bg-green-500/20 text-green-400{{else if eq .PaymentStatus "pending"}}bg-yellow-500/20 text-yellow-400{{else if eq .PaymentStatus "failed"}}bg-red-500/20 text-red-400{{else}}bg-gray-500/20 text-gray-400{{end}}">{{if or (eq .PaymentStatus "settlement") (eq .PaymentStatus "success")}}Berhasil{{else if eq .PaymentStatus "pending"}}Pending{{else if eq .PaymentStatus "expired"}}Kadaluarsa{{else if eq .PaymentStatus "failed"}}Gagal{{else}}{{.PaymentStatus}}{{end}}</span></td>
+            <td class="py-3 pr-6 font-mono text-xs tracking-wider text-gray-300">{{.OrderID}}</td>
+            <td class="py-3 pr-6 font-mono text-xs tracking-wider text-gray-400">{{.CustomerNo}}</td>
+            <td class="py-3 font-mono text-xs text-gray-300">{{.GrossAmount}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,75 @@
+package wa
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestSendSkipsWithoutEnv(t *testing.T) {
+	t.Setenv("WA_GATEWAY_URL", "")
+	t.Setenv("WA_GATEWAY_KEY", "")
+	if err := FromEnv(nil).Send(context.Background(), "0812", "hai", "r"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSend(t *testing.T) {
+	var got map[string]string
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		if r.URL.Path != "/api/messages" {
+			w.WriteHeader(404)
+			return
+		}
+		w.WriteHeader(202)
+	}))
+	defer srv.Close()
+	t.Setenv("WA_GATEWAY_URL", srv.URL+"/")
+	t.Setenv("WA_GATEWAY_KEY", "K")
+	c := FromEnv(nil)
+	if err := c.Send(context.Background(), "0812-3456", "halo", strings.Repeat("r", 200)); err != nil {
+		t.Fatal(err)
+	}
+	if auth != "Bearer K" || got["to"] != "628123456" || got["text"] != "halo" || len(got["ref"]) != 128 {
+		t.Fatalf("permintaan = %v %s", got, auth)
+	}
+	if err := c.Send(context.Background(), "abc", "x", ""); err != nil {
+		t.Fatal("nomor kosong harus dilewati tanpa error")
+	}
+	c.URL = srv.URL + "/salah"
+	if err := c.Send(context.Background(), "0812", "x", ""); err == nil {
+		t.Fatal("status 404 harus error")
+	}
+}
+
+func TestFormatting(t *testing.T) {
+	for in, want := range map[float64]string{0: "0", 999: "999", 1000: "1.000", 21140: "21.140", 1234567.6: "1.234.568", -1500: "-1.500"} {
+		if got := Rupiah(in); got != want {
+			t.Errorf("Rupiah(%v) = %q", in, got)
+		}
+	}
+	for in, want := range map[string]string{"+62 812": "62812", "0812": "62812", "812": "62812", "": ""} {
+		if got := CleanPhone(in); got != want {
+			t.Errorf("CleanPhone(%q) = %q", in, got)
+		}
+	}
+	tx := Tx{OrderID: "ORD-1", ProductName: "86 Diamonds", CustomerNo: "123", GrossAmount: 21140}
+	if s := SuccessText(tx, ""); !strings.Contains(s, "*SN / Voucher:* N/A") || !strings.Contains(s, "Halo *Pelanggan*!") || !strings.Contains(s, "Total: Rp 21.140") {
+		t.Fatalf("SuccessText:\n%s", s)
+	}
+	if s := PartialText(tx, 60, 40, 1); !strings.Contains(s, "Diminta: 100") || !strings.Contains(s, "Sisa diproses: 40") {
+		t.Fatalf("PartialText:\n%s", s)
+	}
+	if s := PendingText(tx, "https://bayar", ""); !strings.Contains(s, "Link pembayaran: https://bayar") {
+		t.Fatalf("PendingText:\n%s", s)
+	}
+	if s := FailedAdminText(tx, "VIP_ERR", "x"); !strings.Contains(s, "[INTERNAL] ERROR TOPUP - VIP_ERR") {
+		t.Fatalf("FailedAdminText:\n%s", s)
+	}
+}

@@ -1,0 +1,323 @@
+package admin
+
+import (
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// Layanan (app/api/admin/services). Logo dan ikon ke folder "services".
+
+var (
+	serviceText = []string{"name", "description", "how_to_topup", "notes", "customer_no_format", "example_format",
+		"field1_label", "field1_placeholder", "field2_label", "field2_placeholder"}
+	serviceLogo = imgCols{field: "logo", remove: "remove_logo", folder: "services", url: "logo", pid: "logo_public_id"}
+	serviceIcon = imgCols{field: "icon", remove: "remove_icon", folder: "services", url: "icon", pid: "icon_public_id"}
+	// reservedSlugs adalah awal URL milik halaman lain; layanan /{slug}
+	// tidak boleh menutupinya.
+	reservedSlugs = []string{"admin", "api", "login", "register", "logout", "profile", "history", "cek-transaksi", "verify",
+		"verify-email", "forgot-password", "reset-password", "transaction", "realtime", "uploads", "assets", "blog",
+		"faq", "sitemap.xml", "robots.txt", "healthz", "privacy-policy", "terms-condition", "refund-policy"}
+)
+
+func (a *Admin) services() *database.Query[models.Service] {
+	return database.For[models.Service](a.App.DB)
+}
+
+// serviceRows memuat layanan dengan category_name (LEFT JOIN di Next).
+func (a *Admin) serviceRows(c *web.Context, search string, categoryID int64) ([]map[string]any, []models.Service, error) {
+	q := a.services().OrderBy("name")
+	if search != "" {
+		q = q.WhereContains(search, "name")
+	}
+	if categoryID > 0 {
+		q = q.Where("category_id", categoryID)
+	}
+	rows, err := q.Get(c.Context())
+	if err != nil {
+		return nil, nil, err
+	}
+	cats, err := database.For[models.Category](a.App.DB).WithTrashed().Get(c.Context())
+	if err != nil {
+		return nil, nil, err
+	}
+	names := map[int64]string{}
+	for _, ct := range cats {
+		names[ct.ID] = ct.Name
+	}
+	out := make([]map[string]any, 0, len(rows))
+	for _, s := range rows {
+		m := toMap(s)
+		if n, ok := names[s.CategoryID]; ok {
+			m["category_name"] = n
+		} else {
+			m["category_name"] = nil
+		}
+		out = append(out, m)
+	}
+	return out, rows, nil
+}
+
+func (a *Admin) listServices(c *web.Context) (Out, error) {
+	cat, _ := strconv.ParseInt(c.Query("category_id"), 10, 64)
+	data, _, err := a.serviceRows(c, c.Query("search"), cat)
+	if err != nil {
+		return Out{}, err
+	}
+	return Out{Message: "Berhasil", Data: data}, nil
+}
+
+func serviceTextValues(in *Input, vals map[string]any) *Err {
+	for _, k := range serviceText {
+		if in.Has(k) {
+			vals[k] = in.StrOrNil(k)
+		}
+	}
+	if v, ok := vals["customer_no_format"]; ok {
+		if v == nil {
+			vals["customer_no_format"] = "satu_input"
+		} else if !slices.Contains([]string{"satu_input", "dua_input"}, v.(string)) {
+			return invalid1("customer_no_format", "customer_no_format harus satu_input atau dua_input")
+		}
+	}
+	for _, k := range []string{"name", "field1_label", "field1_placeholder", "field2_label", "field2_placeholder"} {
+		if s, ok := vals[k].(string); ok && len(s) > 255 {
+			return invalid1(k, "Maksimal 255 karakter")
+		}
+	}
+	return nil
+}
+
+func (a *Admin) uniqueServiceSlug(c *web.Context, name string) string {
+	slug := toko.Slug(name)
+	if slug == "" {
+		slug = "layanan"
+	}
+	taken, _ := a.services().WithTrashed().Where("slug", slug).Count(c.Context())
+	if taken > 0 || slices.Contains(reservedSlugs, slug) {
+		suffix := strconv.FormatInt(time.Now().UnixMilli(), 36)
+		slug += "-" + suffix[len(suffix)-4:]
+	}
+	return slug
+}
+
+func (a *Admin) createService(c *web.Context, in *Input) (Out, error) {
+	errs := map[string]string{}
+	if in.Str("name") == "" {
+		errs["name"] = "Nama service wajib diisi"
+	}
+	if in.Int("category_id") <= 0 {
+		errs["category_id"] = "Kategori wajib dipilih"
+	}
+	if in.Str("field1_label") == "" {
+		errs["field1_label"] = "Label field 1 wajib diisi"
+	}
+	if in.Str("field1_placeholder") == "" {
+		errs["field1_placeholder"] = "Placeholder field 1 wajib diisi"
+	}
+	if len(errs) > 0 {
+		return Out{}, invalid(errs)
+	}
+	vals := map[string]any{}
+	if e := serviceTextValues(in, vals); e != nil {
+		return Out{}, e
+	}
+	logo, _, err := a.changeImage(c, in, serviceLogo, "", "", vals)
+	if err != nil {
+		return Out{}, err
+	}
+	icon, _, err := a.changeImage(c, in, serviceIcon, "", "", vals)
+	if err != nil {
+		a.drop(c, logo)
+		return Out{}, err
+	}
+	s := models.Service{Name: in.Str("name"), Slug: a.uniqueServiceSlug(c, in.Str("name")), CategoryID: in.Int("category_id"),
+		CustomerNoFormat: "satu_input", Field1Label: in.Str("field1_label"), Field1Placeholder: in.Str("field1_placeholder"),
+		IsActive: !in.IsFalse("is_active"), IsPopular: in.Has("is_popular") && in.Truthy("is_popular", false)}
+	if f, ok := vals["customer_no_format"].(string); ok {
+		s.CustomerNoFormat = f
+	}
+	str := func(k string) *string {
+		if v, ok := vals[k].(string); ok {
+			return &v
+		}
+		return nil
+	}
+	s.Description, s.HowToTopup, s.Notes, s.ExampleFormat = str("description"), str("how_to_topup"), str("notes"), str("example_format")
+	s.Field2Label, s.Field2Placeholder = str("field2_label"), str("field2_placeholder")
+	s.Logo, s.LogoPublicID, s.Icon, s.IconPublicID = str("logo"), str("logo_public_id"), str("icon"), str("icon_public_id")
+	if err := a.services().Create(c.Context(), &s); err != nil {
+		a.drop(c, logo)
+		a.drop(c, icon)
+		return Out{}, err
+	}
+	return Out{Status: http.StatusCreated, Message: "Service berhasil ditambahkan", Data: s}, nil
+}
+
+func (a *Admin) updateService(c *web.Context, in *Input) (Out, error) {
+	s, err := find(c.Context(), a.services(), idParam(c, "id"), "Service tidak ditemukan")
+	if err != nil {
+		return Out{}, err
+	}
+	vals := map[string]any{}
+	if in.Has("category_id") && in.Int("category_id") > 0 {
+		vals["category_id"] = in.Int("category_id")
+	}
+	if in.Has("is_active") {
+		vals["is_active"] = !in.IsFalse("is_active")
+	}
+	if in.Has("is_popular") {
+		vals["is_popular"] = in.Truthy("is_popular", false)
+	}
+	if e := serviceTextValues(in, vals); e != nil {
+		return Out{}, e
+	}
+	for _, k := range []string{"name", "field1_label", "field1_placeholder"} {
+		if v, ok := vals[k]; ok && v == nil {
+			return Out{}, invalid1(k, "Wajib diisi")
+		}
+	}
+	logo, staleLogo, err := a.changeImage(c, in, serviceLogo, deref(s.Logo), deref(s.LogoPublicID), vals)
+	if err != nil {
+		return Out{}, err
+	}
+	icon, staleIcon, err := a.changeImage(c, in, serviceIcon, deref(s.Icon), deref(s.IconPublicID), vals)
+	if err != nil {
+		a.drop(c, logo)
+		return Out{}, err
+	}
+	if len(vals) == 0 {
+		return Out{}, fail(http.StatusBadRequest, "Tidak ada data untuk diperbarui")
+	}
+	if _, err := a.services().Where("id", s.ID).Update(c.Context(), vals); err != nil {
+		a.drop(c, logo)
+		a.drop(c, icon)
+		return Out{}, err
+	}
+	a.drop(c, staleLogo)
+	a.drop(c, staleIcon)
+	fresh, err := a.services().Find(c.Context(), s.ID)
+	return Out{Message: "Service berhasil diperbarui", Data: fresh}, err
+}
+
+func (a *Admin) deleteService(c *web.Context, _ *Input) (Out, error) {
+	s, err := find(c.Context(), a.services(), idParam(c, "id"), "Service tidak ditemukan")
+	if err != nil {
+		return Out{}, err
+	}
+	if _, err := a.services().Where("id", s.ID).Delete(c.Context()); err != nil {
+		return Out{}, err
+	}
+	return Out{Message: "Service berhasil dihapus", NoData: true}, nil
+}
+
+func (a *Admin) categoryOptions(c *web.Context, all string) ([]Opt, error) {
+	cats, err := a.categories().OrderBy("name").Get(c.Context())
+	if err != nil {
+		return nil, err
+	}
+	out := []Opt{}
+	if all != "" {
+		out = append(out, Opt{"", all})
+	}
+	for _, ct := range cats {
+		out = append(out, Opt{i64(ct.ID), ct.Name})
+	}
+	return out, nil
+}
+
+func (a *Admin) ServicesPage(c *web.Context) error {
+	cat, _ := strconv.ParseInt(c.Query("category_id"), 10, 64)
+	data, rows, err := a.serviceRows(c, c.Query("search"), cat)
+	if err != nil {
+		return err
+	}
+	catOpts, err := a.categoryOptions(c, "")
+	if err != nil {
+		return err
+	}
+	status := c.Query("status")
+	l := List{Title: "Service Management", Subtitle: "Layanan yang tampil di toko (halaman /{slug})",
+		Buttons:      []Action{{Label: "+ Tambah Service", URL: "/admin/services/new", Tone: "dark"}},
+		Filters:      []Filter{{Name: "search", Label: "Cari service...", Value: c.Query("search")}, {Name: "category_id", Label: "Semua Kategori", Type: "select", Value: c.Query("category_id"), Options: catOpts}, {Name: "status", Label: "Semua Status", Type: "select", Value: status, Options: []Opt{{"active", "Aktif"}, {"inactive", "Nonaktif"}}}},
+		FilterAction: "/admin/services",
+		Heads:        []string{"Service", "Kategori", "Format", "Status", "Dilihat", "Aksi"}}
+	for i, s := range rows {
+		if status == "active" && !s.IsActive || status == "inactive" && s.IsActive {
+			continue
+		}
+		st := yesNo(s.IsActive, "Aktif", "Nonaktif")
+		cell := Cell{Text: s.Name, Sub: "/" + s.Slug, Img: deref(s.Logo), Link: "/" + s.Slug}
+		if s.IsPopular {
+			cell.Extra = []Badge{{"Populer", "amber"}}
+		}
+		format := "Satu input"
+		if s.CustomerNoFormat == "dua_input" {
+			format = "Dua input"
+		}
+		catName, _ := data[i]["category_name"].(string)
+		l.Rows = append(l.Rows, Row{
+			Cells: []Cell{cell, {Text: catName}, {Text: format, Sub: s.Field1Label}, {Badge: st.Text, Tone: st.Tone}, {Text: itoa(s.ViewCount)}},
+			Actions: []Action{
+				{Label: "Edit", URL: editURL("/admin/services", s.ID), Tone: "warn"},
+				{Label: "Delete", URL: "/admin/services/" + i64(s.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus service " + s.Name + "?"},
+			},
+		})
+	}
+	return a.render(c, "admin/list", "Service", web.Map{"List": l})
+}
+
+func (a *Admin) serviceForm(c *web.Context) (Form, error) {
+	catOpts, err := a.categoryOptions(c, "Pilih Kategori")
+	if err != nil {
+		return Form{}, err
+	}
+	f := Form{Title: "Tambah Service", Action: "/admin/services", Back: "/admin/services", Multipart: true, Fields: []Field{
+		{Name: "name", Label: "Nama service", Type: "text", Required: true},
+		{Name: "category_id", Label: "Kategori", Type: "select", Options: catOpts, Required: true},
+		{Name: "customer_no_format", Label: "Format nomor tujuan", Type: "select", Options: []Opt{{"satu_input", "Satu input"}, {"dua_input", "Dua input (misalnya User ID + Zone ID)"}}, Value: "satu_input"},
+		{Name: "example_format", Label: "Contoh format", Type: "text"},
+		{Name: "field1_label", Label: "Label field 1", Type: "text", Required: true, Value: "User ID"},
+		{Name: "field1_placeholder", Label: "Placeholder field 1", Type: "text", Required: true, Value: "Masukkan User ID"},
+		{Name: "field2_label", Label: "Label field 2", Type: "text", Help: "Hanya untuk format dua input"},
+		{Name: "field2_placeholder", Label: "Placeholder field 2", Type: "text"},
+		{Name: "description", Label: "Deskripsi", Type: "textarea", Rows: 3},
+		{Name: "how_to_topup", Label: "Cara top up", Type: "textarea", Rows: 4},
+		{Name: "notes", Label: "Catatan", Type: "textarea", Rows: 3},
+		{Name: "logo", Label: "Logo (maks. 5MB)", Type: "file", Remove: "remove_logo"},
+		{Name: "icon", Label: "Ikon (maks. 5MB)", Type: "file", Remove: "remove_icon"},
+		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
+		{Name: "is_popular", Label: "Populer", Type: "checkbox"},
+	}}
+	if id := idParam(c, "id"); id > 0 {
+		s, err := find(c.Context(), a.services(), id, "Service tidak ditemukan")
+		if err != nil {
+			return f, web.Abort(http.StatusNotFound, "Service tidak ditemukan")
+		}
+		f.Title, f.Action = "Edit Service", "/admin/services/"+i64(s.ID)
+		f.Subtitle = "URL: /" + s.Slug
+		vals := []string{s.Name, i64(s.CategoryID), s.CustomerNoFormat, deref(s.ExampleFormat), s.Field1Label, s.Field1Placeholder,
+			deref(s.Field2Label), deref(s.Field2Placeholder), deref(s.Description), deref(s.HowToTopup), deref(s.Notes)}
+		for i, v := range vals {
+			f.Fields[i].Value = v
+		}
+		f.Fields[11].Img, f.Fields[12].Img = deref(s.Logo), deref(s.Icon)
+		f.Fields[13].Checked, f.Fields[14].Checked = s.IsActive, s.IsPopular
+	}
+	return f, nil
+}
+
+func (a *Admin) ServiceForm(c *web.Context) error {
+	f, err := a.serviceForm(c)
+	if err != nil {
+		return err
+	}
+	return a.showForm(c, f, nil, nil)
+}

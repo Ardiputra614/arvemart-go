@@ -1,0 +1,84 @@
+{{/* layout: admin */}}
+{{$root := .}}
+{{with .T}}
+<div class="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+  <div>
+    <h1 class="font-mono">{{.OrderID}}</h1>
+    <p class="m-0 text-sm text-gray-500">Dibuat {{tgl .CreatedAt}} · diperbarui {{tgl .UpdatedAt}}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/history/{{.OrderID}}" target="_blank" rel="noopener" class="adm-btn adm-btn-plain">Lihat di History Customer</a>
+    <a href="/admin/transaction" class="adm-btn adm-btn-plain">Kembali</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+  <div class="adm-card lg:col-span-2">
+    <h2>Detail Transaksi</h2>
+    <dl class="adm-dl">
+      <dt>Produk</dt><dd>{{str .ProductName}}</dd>
+      <dt>Tipe</dt><dd>{{str .ProductType}}</dd>
+      <dt>SKU</dt><dd class="font-mono">{{.BuyerSKUCode}}</dd>
+      <dt>Customer No</dt><dd class="font-mono">{{.CustomerNo}}</dd>
+      <dt>Nama Pelanggan</dt><dd>{{or (str .CustomerName) "-"}}</dd>
+      <dt>WA Pembeli</dt><dd>{{or .WaPembeli "-"}}</dd>
+      <dt>Email</dt><dd>{{or (str .Email) "-"}}</dd>
+      <dt>Jumlah</dt><dd>{{.Quantity}}</dd>
+      <dt>Kategori</dt><dd>{{or (str .CategoryName) "-"}}</dd>
+      <dt>Serial Number</dt><dd class="font-mono">{{or (str .SerialNumber) "-"}}</dd>
+      <dt>Ref ID</dt><dd class="font-mono">{{or (str .RefID) "-"}}</dd>
+      <dt>Trx ID provider</dt><dd class="font-mono">{{or (str .ProviderTrxID) "-"}}</dd>
+      <dt>Kode Voucher</dt><dd>{{or (str .VoucherCode) "-"}}{{if gt .VoucherDiscount 0.0}} (-{{rp .VoucherDiscount}}){{end}}</dd>
+      {{if .IsAdmin}}<dt>Dibuat admin</dt><dd>Ya{{with str .AdminNote}} · {{.}}{{end}}</dd>{{end}}
+    </dl>
+  </div>
+  <div class="adm-card">
+    <h2>Pembayaran</h2>
+    <dl class="adm-dl sm:grid-cols-1">
+      <dt>Total</dt><dd class="text-lg">{{rp .GrossAmount}}</dd>
+      <dt>Harga jual / modal</dt><dd>{{rp .SellingPrice}} / {{rp .PurchasePrice}}</dd>
+      <dt>Biaya bayar / aplikasi</dt><dd>{{rp .Fee}} / {{rp .ApplicationFee}}</dd>
+      <dt>Profit</dt><dd>{{with .Profit}}{{rp .}}{{else}}-{{end}}</dd>
+      <dt>Metode</dt><dd>{{or (str .PaymentMethodName) "-"}} ({{or (str .PaymentType) "-"}})</dd>
+      <dt>Status bayar</dt><dd>{{template "components/admin-status" .PaymentStatus}}</dd>
+      <dt>Lunas</dt><dd>{{tgl .PaidAt}}</dd>
+    </dl>
+  </div>
+  <div class="adm-card lg:col-span-3">
+    <h2>Status Provider</h2>
+    <dl class="adm-dl">
+      <dt>Provider</dt><dd>{{.Provider}} {{with str .ProviderName}}({{.}}){{end}}</dd>
+      <dt>Status</dt><dd>{{template "components/admin-status" .DigiflazzStatus}}</dd>
+      <dt>Pesan</dt><dd>{{or (str .StatusMessage) "-"}}</dd>
+      <dt>Flag</dt><dd>{{or (str .DigiflazzFlag) "-"}}</dd>
+      <dt>Kode error</dt><dd>{{if $root.RC}}{{$root.RC}} · {{$root.RCText}}{{else}}-{{end}}</dd>
+      <dt>Retry Count</dt><dd>{{.RetryCount}} / 5{{if $root.Meta.WillRetry}} · retry berikutnya {{tgl .NextRetryAt}}{{end}}</dd>
+    </dl>
+
+    {{if $root.CanFixNumber}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/retry-with-number" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+      {{csrf_field $root}}
+      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">{{if eq $root.RC "54"}}Perbaiki Nomor Tujuan (RC 54){{else}}Coba Provider Lain (RC 02){{end}}</h3>
+      <p class="mt-0 mb-2 text-xs text-gray-600">{{if eq $root.RC "54"}}Nomor {{.CustomerNo}} tidak valid. Masukkan nomor baru.{{else}}Transaksi gagal (RC 02). Coba dengan provider lain atau perbaiki nomor.{{end}}</p>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <input name="customer_no" value="{{.CustomerNo}}" class="adm-input" placeholder="Nomor baru..." required maxlength="100">
+        <select name="provider" class="adm-input sm:w-48"><option value="">Provider Default</option><option value="vipreseller">VIP-Reseller</option></select>
+        <button class="adm-btn adm-btn-warn">Kirim</button>
+      </div>
+    </form>
+    {{end}}
+    {{if $root.CanForce}}
+    <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4" data-confirm="Paksa proses ulang {{.OrderID}} sekarang?">
+      {{csrf_field $root}}<input type="hidden" name="back" value="/admin/transaction/{{.OrderID}}">
+      <button class="adm-btn adm-btn-primary">Force Retry</button>
+    </form>
+    {{end}}
+  </div>
+  {{range $root.JSON}}
+  <div class="adm-card lg:col-span-3">
+    <h2>{{.Label}}</h2>
+    <pre class="m-0 max-h-80 overflow-auto rounded-lg bg-gray-900 p-4 text-xs text-gray-100">{{.Text}}</pre>
+  </div>
+  {{end}}
+</div>
+{{end}}

@@ -5,28 +5,156 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {{seo_tags .}}
   <meta name="csrf-token" content="{{csrf_token .}}">
+  <meta name="theme-color" content="#1a191d">
   <link rel="stylesheet" href="{{asset "app.css"}}">
-  <script src="{{asset "js/arves.js"}}" defer></script>
+  <script src="{{asset "js/toko.js"}}" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-in">
-      <a class="brand" href="{{route "home"}}">
-        {{with .Profil.Logo}}<img src="{{.}}" alt="" width="32" height="32">{{end}}
-        <span>{{.Profil.ApplicationName}}</span>
-      </a>
-      <nav class="nav">
-        {{with .User}}
-          <a href="{{route "profile"}}">{{.Name}}</a>
-          <form method="post" action="{{route "logout"}}">{{csrf_field $}}<button class="link">Keluar</button></form>
-        {{else}}
-          <a href="{{route "login"}}">Masuk</a>
-          <a class="btn" href="{{route "register"}}">Daftar</a>
-        {{end}}
-      </nav>
+  <nav class="topnav" id="top">
+    <div class="mx-auto max-w-7xl px-4">
+      <div class="flex h-16 items-center justify-between gap-4">
+        <a href="{{route "home"}}" class="flex items-center gap-2 no-underline">
+          {{if .Profil.Logo}}<img src="{{.Profil.Logo}}" alt="{{.Profil.ApplicationName}}" class="h-8 w-auto object-contain" height="32">
+          {{else}}<span class="text-lg font-bold text-white">{{.Profil.ApplicationName}}</span>{{end}}
+        </a>
+
+        <form action="{{route "home"}}" method="get" class="relative hidden max-w-2xl flex-1 md:block" role="search" data-search>
+          <input type="search" name="q" placeholder="Cari Game dan lainnya" autocomplete="off" aria-label="Cari layanan"
+            class="w-full rounded-full border border-gray-700 bg-[#2a2a2e] px-5 py-2.5 text-white outline-none focus:border-blue-500" data-search-input>
+          <div class="search-results hidden" data-search-results></div>
+        </form>
+
+        <div class="flex items-center gap-4">
+          <button type="button" class="cursor-pointer border-0 bg-transparent text-white md:hidden" data-open="mobile-search" aria-label="Cari">
+            {{template "components/icon" dict "N" "search" "C" "h-5 w-5"}}
+          </button>
+          {{with .User}}
+          <details class="dropdown relative">
+            <summary class="flex cursor-pointer list-none items-center gap-3 rounded-lg bg-gray-700 px-3 py-2 text-white">
+              <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-bold">{{$.Initials}}</span>
+              <span class="hidden md:block">{{.Name}}</span>
+              {{template "components/icon" dict "N" "chevron-down" "C" "h-4 w-4"}}
+            </summary>
+            <div class="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-700 bg-[#222] shadow-lg">
+              <a href="{{route "history"}}" class="menu-item">History</a>
+              <a href="{{route "profile"}}" class="menu-item">Profile</a>
+              <form method="post" action="{{route "logout"}}">{{csrf_field $}}<button class="menu-item w-full cursor-pointer border-0 bg-transparent text-left text-red-400">Logout</button></form>
+            </div>
+          </details>
+          {{else}}
+          <a href="{{route "login"}}" class="text-gray-300 no-underline hover:text-white">Login</a>
+          {{end}}
+          <details class="md:hidden">
+            <summary class="list-none text-white" aria-label="Menu">{{template "components/icon" dict "N" "menu" "C" "h-6 w-6"}}</summary>
+            <div class="absolute inset-x-0 top-16 z-40 space-y-4 border-t border-gray-800 bg-[#1a191d] px-4 py-4">
+              <a href="{{route "home"}}" class="block text-gray-300 no-underline">Topup</a>
+              <a href="{{route "cek-transaksi"}}" class="block text-gray-300 no-underline">Cek Transaksi</a>
+              {{if .User}}
+              <a href="{{route "history"}}" class="block text-gray-300 no-underline">History</a>
+              <a href="{{route "profile"}}" class="block text-gray-300 no-underline">Profile</a>
+              <form method="post" action="{{route "logout"}}">{{csrf_field .}}<button class="block cursor-pointer border-0 bg-transparent p-0 text-red-400">Logout</button></form>
+              {{else}}
+              <a href="{{route "login"}}" class="block text-gray-300 no-underline">Login</a>
+              {{end}}
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="hidden h-12 items-center gap-8 border-t border-gray-800 text-sm md:flex">
+        <a href="{{route "home"}}" class="{{if eq .Shell.Path "/"}}menu-on{{else}}menu-off{{end}}">Topup</a>
+        <a href="{{route "cek-transaksi"}}" class="{{if eq .Shell.Path "/cek-transaksi"}}menu-on{{else}}menu-off{{end}}">Cek Transaksi</a>
+      </div>
     </div>
-  </header>
-  <main class="wrap">{{template "content" .}}</main>
-  <footer class="foot">© {{.Profil.ApplicationName}}</footer>
+  </nav>
+
+  <div class="fixed inset-0 z-[999] hidden flex-col bg-[#1a191d]" id="mobile-search" data-search>
+    <div class="flex items-center gap-3 border-b border-gray-700 p-4">
+      <button type="button" class="cursor-pointer border-0 bg-transparent text-white" data-close="mobile-search" aria-label="Tutup">{{template "components/icon" dict "N" "x" "C" "h-6 w-6"}}</button>
+      <form action="{{route "home"}}" method="get" class="flex-1" role="search">
+        <input type="search" name="q" placeholder="Cari Game..." autocomplete="off" aria-label="Cari layanan"
+          class="w-full rounded-lg bg-[#2a2a2e] px-4 py-2 text-white outline-none" data-search-input>
+      </form>
+    </div>
+    <div class="flex-1 overflow-y-auto" data-search-results></div>
+  </div>
+
+  <div class="container mx-auto">
+    {{template "content" .}}
+  </div>
+
+  {{with .Shell.Contacts}}
+  <details class="chat-cs">
+    <summary class="flex h-14 w-14 cursor-pointer list-none items-center justify-center rounded-full bg-green-500 text-white shadow-lg hover:bg-green-600" aria-label="Hubungi kami">
+      {{template "components/icon" dict "N" "message" "C" "h-5 w-5"}}
+    </summary>
+    <div class="fixed right-6 bottom-24 z-50 w-80 max-w-[90vw] overflow-hidden rounded-2xl bg-[#2F2F37] shadow-xl">
+      <div class="bg-[#44444E] p-4 text-white"><p class="m-0 font-bold">Hubungi Kami</p></div>
+      <div class="space-y-3 p-3">
+        {{range .}}
+        <a href="{{.Link}}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl bg-[#3A3A42] p-3 no-underline transition hover:bg-[#4A4A52]">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-gray-700 text-white">💬</span>
+          <span><span class="block text-sm font-semibold text-white">{{.Name}}</span><span class="block text-xs text-gray-400">{{.Desc}}</span></span>
+        </a>
+        {{end}}
+      </div>
+    </div>
+  </details>
+  {{end}}
+
+  <footer class="mt-16 border-t border-gray-700/50 bg-[#44444E]">
+    <div class="mx-auto max-w-7xl px-4 py-12">
+      <div class="mb-10 grid grid-cols-1 gap-8 md:grid-cols-3">
+        <div class="space-y-6">
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#44444E] text-white">{{template "components/icon" dict "N" "zap" "C" "h-5 w-5"}}</div>
+            <p class="m-0 text-sm text-gray-400">Top Up &amp; Payment</p>
+          </div>
+          <p class="text-gray-300">Platform top up terpercaya dengan layanan lengkap dan proses instan.</p>
+          <div class="space-y-3 text-gray-300">
+            <p class="m-0 flex items-center gap-3">{{template "components/icon" dict "N" "phone" "C" "h-3.5 w-3.5 text-gray-400"}}{{.Shell.Phone}}</p>
+            <p class="m-0 flex items-center gap-3">{{template "components/icon" dict "N" "mail" "C" "h-3.5 w-3.5 text-gray-400"}}{{.Shell.Email}}</p>
+            <p class="m-0 flex items-center gap-3">{{template "components/icon" dict "N" "map-pin" "C" "h-3.5 w-3.5 text-gray-400"}}{{.Shell.Address}}</p>
+          </div>
+        </div>
+        <div class="space-y-6">
+          <p class="flex items-center gap-2 text-lg font-semibold text-[#D3DAD9]">{{template "components/icon" dict "N" "shield" "C" "h-[18px] w-[18px] text-teal-400"}} Informasi</p>
+          <ul class="m-0 list-none space-y-3 p-0">
+            <li><a href="/term-condition" class="foot-link">Syarat &amp; Ketentuan</a></li>
+            <li><a href="/privacy-policy" class="foot-link">Kebijakan Privasi</a></li>
+            <li><a href="/refund-policy" class="foot-link">Kebijakan Refund</a></li>
+            <li><a href="/blog" class="foot-link">Blog</a></li>
+            <li><a href="/faq" class="foot-link">FAQ</a></li>
+            <li><a href="/contact" class="foot-link">Kontak</a></li>
+          </ul>
+          {{with .Shell.WA}}
+          <a href="https://wa.me/{{.}}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm text-white no-underline transition hover:bg-green-700">
+            {{template "components/icon" dict "N" "message" "C" "h-4 w-4"}} Hubungi WhatsApp</a>
+          {{end}}
+        </div>
+        <div class="space-y-6">
+          <p class="flex items-center gap-2 text-lg font-semibold text-[#D3DAD9]">{{template "components/icon" dict "N" "users" "C" "h-[18px] w-[18px] text-cyan-400"}} Terhubung Dengan Kami</p>
+          <div class="flex gap-3">
+            {{range .Shell.Socials}}
+            <a href="{{.Link}}" target="_blank" rel="noopener noreferrer" aria-label="{{.Name}}" class="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:opacity-80 {{.Class}}">{{template "components/icon" dict "N" .Icon "C" "h-[18px] w-[18px]"}}</a>
+            {{end}}
+          </div>
+          <div class="border-t border-gray-700/50 pt-6">
+            <p class="mb-3 text-sm text-gray-400">Metode Pembayaran</p>
+            <div class="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6">
+              {{range .Shell.Methods}}
+              <div class="flex items-center justify-center rounded-lg bg-white p-2" title="{{.Name}}">
+                {{if str .Logo}}<img src="{{str .Logo}}" alt="{{.Name}}" class="h-6 object-contain" loading="lazy" height="24">{{else}}<span class="text-[10px] text-gray-400">N/A</span>{{end}}
+              </div>
+              {{end}}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="border-t border-gray-700/50 pt-6 text-center">
+        <p class="text-sm text-gray-400">&copy; {{.Shell.Year}} <span class="font-semibold text-purple-400">ARFENAZ</span>. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+  <div id="toast" class="toast-box" aria-live="polite"></div>
 </body>
 </html>

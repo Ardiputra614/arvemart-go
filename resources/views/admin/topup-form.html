@@ -1,0 +1,44 @@
+{{/* layout: admin */}}
+{{$root := .}}
+{{with .V}}
+<div class="mb-5 flex items-center justify-between gap-3">
+  <div class="flex items-center gap-3">
+    {{with str .Service.Logo}}<img src="{{.}}" alt="" class="h-12 w-12 rounded-xl object-contain" width="48" height="48">{{end}}
+    <div><h1>Top up {{.Service.Name}}</h1><p class="m-0 text-sm text-gray-500">{{.Category.Name}} · transaksi cash admin</p></div>
+  </div>
+  <a href="/admin/topup" class="adm-btn adm-btn-plain">Kembali</a>
+</div>
+{{with $root.Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
+<form method="post" action="/admin/topup/{{.Service.Slug}}" class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+  {{csrf_field $root}}
+  <div class="adm-card lg:col-span-2">
+    <h2>1. Data akun</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <label><span class="adm-label">{{.Service.Field1Label}}</span><input name="field1" value="{{index $root.Old "field1"}}" placeholder="{{.Service.Field1Placeholder}}" class="adm-input" required maxlength="60"></label>
+      {{if eq .Service.CustomerNoFormat "dua_input"}}<label><span class="adm-label">{{str .Service.Field2Label}}</span><input name="field2" value="{{index $root.Old "field2"}}" placeholder="{{str .Service.Field2Placeholder}}" class="adm-input" required maxlength="40"></label>{{end}}
+    </div>
+    <h2 class="mt-6">2. Pilih produk</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {{range .Products}}
+      <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 hover:border-indigo-400 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+        <input type="radio" name="product_id" value="{{.ID}}" class="mt-1" required{{if eq (printf "%d" .ID) (index $root.Old "product_id")}} checked{{end}}>
+        <span><span class="block text-sm font-medium text-gray-900">{{.ProductName}}</span><span class="block text-sm text-indigo-700">{{rp .SellingPrice}}</span>{{if eq .ProductType "socialmedia"}}<span class="block text-xs text-gray-500">per 1, min {{.MinQuantity}} maks {{.MaxQuantity}}</span>{{end}}</span>
+      </label>
+      {{else}}
+      <p class="col-span-full text-sm text-gray-500">Belum ada produk aktif untuk layanan ini.</p>
+      {{end}}
+    </div>
+    {{range .Products}}{{if eq .ProductType "socialmedia"}}<label class="mt-3 block"><span class="adm-label">Jumlah (khusus sosmed)</span><input type="number" name="quantity" min="1" class="adm-input" placeholder="Jumlah"></label>{{break}}{{end}}{{end}}
+  </div>
+  <div class="adm-card">
+    <h2>3. Pembeli</h2>
+    <label class="mb-3 block"><span class="adm-label">Nama pelanggan <span class="text-red-500">*</span></span><input name="customer_name" value="{{index $root.Old "customer_name"}}" class="adm-input" required maxlength="100"></label>
+    <label class="mb-3 block"><span class="adm-label">No WA pembeli</span><input name="wa_pembeli" value="{{index $root.Old "wa_pembeli"}}" class="adm-input" maxlength="20" placeholder="08xxx (opsional, untuk notifikasi)"></label>
+    <label class="mb-3 block"><span class="adm-label">Catatan</span><textarea name="customer_note" rows="2" class="adm-input" maxlength="500">{{index $root.Old "customer_note"}}</textarea></label>
+    <label class="mb-3 block"><span class="adm-label">Kode voucher</span><input name="voucher_code" value="{{index $root.Old "voucher_code"}}" class="adm-input uppercase" maxlength="50"></label>
+    <p class="text-sm text-gray-600">Biaya aplikasi: <b>{{rp .Fee}}</b>. Total = harga produk + biaya aplikasi − voucher, dihitung ulang di server.</p>
+    <label class="mb-4 flex items-start gap-2 text-sm"><input type="checkbox" name="agree" value="1" required class="mt-1"> Saya sudah menerima pembayaran cash dari pelanggan</label>
+    <button class="adm-btn adm-btn-primary w-full">Proses Top up</button>
+  </div>
+</form>
+{{end}}

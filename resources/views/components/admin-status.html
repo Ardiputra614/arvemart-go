@@ -1,0 +1,5 @@
+{{- $s := lower .}}
+{{- if or (eq $s "settlement") (eq $s "success") (eq $s "sukses")}}<span class="adm-badge tone-green">{{.}}</span>
+{{- else if or (eq $s "pending") (eq $s "processing") (eq $s "waiting")}}<span class="adm-badge tone-amber">{{.}}</span>
+{{- else if or (eq $s "failed") (eq $s "gagal") (eq $s "cancelled") (eq $s "deny")}}<span class="adm-badge tone-red">{{.}}</span>
+{{- else}}<span class="adm-badge tone-gray">{{.}}</span>{{end}}

@@ -1,0 +1,22 @@
+{{/* layout: admin */}}
+{{$root := .}}
+{{with .Form}}
+<div class="mb-5 flex items-center justify-between gap-4">
+  <div>
+    <h1>{{.Title}}</h1>
+    {{if .Subtitle}}<p class="m-0 text-sm text-gray-500">{{.Subtitle}}</p>{{end}}
+  </div>
+  {{if .Back}}<a href="{{.Back}}" class="adm-btn adm-btn-plain">Kembali</a>{{end}}
+</div>
+{{with $root.Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
+{{if .Note}}<p class="mb-4 text-sm text-gray-500">{{.Note}}</p>{{end}}
+{{$errs := .Errors}}
+<form method="post" action="{{.Action}}" class="adm-card grid grid-cols-1 gap-4 md:grid-cols-2"{{if .Multipart}} enctype="multipart/form-data"{{end}}>
+  {{csrf_field $root}}
+  {{template "components/admin-fields" dict "Root" $root "Fields" .Fields "Errors" $errs}}
+  <div class="flex gap-2 md:col-span-2">
+    <button class="adm-btn adm-btn-primary">{{or .Submit "Simpan"}}</button>
+    {{if .Back}}<a href="{{.Back}}" class="adm-btn adm-btn-plain">Batal</a>{{end}}
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,636 @@
+package controllers
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"net/mail"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Ardiputra614/arves-go/auth"
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// ---- kepemilikan transaksi ----
+
+// sessionOrders menyimpan order id yang dibuat tamu di sesi browser ini,
+// supaya tamu tetap bisa melihat detail lengkap (nomor seri) pesanannya.
+const sessionOrders = "toko_orders"
+
+func rememberOrder(c *web.Context, orderID string) {
+	s := web.SessionFrom(c.Context())
+	if s == nil {
+		return
+	}
+	list := sessionOrderList(c)
+	list = append(slices.DeleteFunc(list, func(v string) bool { return v == orderID }), orderID)
+	if len(list) > 20 {
+		list = list[len(list)-20:]
+	}
+	s.Put(sessionOrders, list)
+}
+
+func sessionOrderList(c *web.Context) []string {
+	s := web.SessionFrom(c.Context())
+	if s == nil {
+		return nil
+	}
+	var out []string
+	switch v := s.Get(sessionOrders).(type) {
+	case []any:
+		for _, x := range v {
+			if str, ok := x.(string); ok {
+				out = append(out, str)
+			}
+		}
+	case []string:
+		out = append(out, v...)
+	}
+	return out
+}
+
+// owns memberi tahu apakah pengunjung boleh melihat data lengkap transaksi:
+// pemiliknya, admin, atau tamu yang membuatnya dari browser ini.
+func owns(c *web.Context, u *models.User, t models.Transaction) bool {
+	if u != nil && u.IsAdmin() {
+		return true
+	}
+	if t.UserID != nil {
+		return u != nil && u.ID == *t.UserID
+	}
+	return slices.Contains(sessionOrderList(c), t.OrderID)
+}
+
+// privateFields tidak dikirim ke pengunjung yang bukan pemilik transaksi.
+var privateFields = []string{
+	"user_id", "wa_pembeli", "email", "customer_name", "purchase_price", "profit", "profit_margin",
+	"serial_number", "ref_id", "provider_trx_id", "transaction_id", "signature", "admin_note",
+	"created_by", "created_by_role", "digiflazz_request", "digiflazz_response", "digiflazz_callback",
+	"ipaymu_response", "ipaymu_session_id", "midtrans_transaction_id", "midtrans_order_id", "midtrans_payment_type",
+	"midtrans_payment_url", "midtrans_snap_token", "midtrans_va", "midtrans_qr_string", "midtrans_expiry",
+	"midtrans_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
+}
+
+// publicTx adalah transaksi untuk pengunjung yang hanya tahu order id:
+// status, nominal dan cara bayar, tanpa data pribadi; nomor tujuan disamarkan.
+func publicTx(t models.Transaction) map[string]any {
+	m := txMap(t)
+	for _, k := range privateFields {
+		delete(m, k)
+	}
+	m["customer_no"] = toko.MaskCustomerNo(t.CustomerNo)
+	return m
+}
+
+// ---- API transaksi ----
+
+// CreateTransaction: POST /api/create-transaction. Harga dihitung ulang
+// di server; payment_type "cash" atau is_admin hanya untuk superadmin.
+func (h TokoAPI) CreateTransaction(c *web.Context) error {
+	b := readBody(c)
+	u := currentUser(c)
+	failTx := func(status int, msg string) error {
+		return c.JSON(status, web.Map{"error": msg, "message": msg})
+	}
+	if b.Str("payment_type") == "cash" || b.Bool("is_admin") {
+		if u == nil || !u.IsAdmin() {
+			return failTx(403, "Forbidden")
+		}
+		t, err := h.Svc.CheckoutCash(c.Context(), b, u.ID)
+		if err != nil {
+			return failTx(statusOf(err, 500), err.Error())
+		}
+		return c.JSON(200, web.Map{"message": "Admin topup successful", "data": web.Map{
+			"transaction": web.Map{"id": t.ID, "order_id": t.OrderID, "payment_status": "settlement"}}})
+	}
+	var uid int64
+	if u != nil {
+		uid = u.ID
+	}
+	o, err := h.Svc.Checkout(c.Context(), b, uid, h.App.Config.URL)
+	if err != nil {
+		c.Logger().Warn("create-transaction gagal", "error", err)
+		return failTx(statusOf(err, 500), err.Error())
+	}
+	rememberOrder(c, o.Transaction.OrderID)
+	return c.JSON(200, web.Map{"payment_url": o.PaymentURL, "order_id": o.Transaction.OrderID})
+}
+
+// ValidateVoucher: POST /api/vouchers/validate {code, total_amount}.
+func (h TokoAPI) ValidateVoucher(c *web.Context) error {
+	b := readBody(c)
+	code := b.Str("code")
+	if code == "" {
+		return c.JSON(400, web.Map{"message": "Data tidak valid"})
+	}
+	total := b.Num("total_amount")
+	v, err := toko.FindVoucher(c.Context(), h.Svc.DB, code)
+	if err != nil {
+		if toko.IsVoucherError(err) {
+			return c.JSON(404, web.Map{"code": 404, "message": err.Error(), "valid": false})
+		}
+		return err
+	}
+	discount, err := toko.CheckVoucher(v, total, h.Svc.Now().UTC())
+	if err != nil {
+		return c.JSON(200, web.Map{"code": 400, "message": err.Error(), "valid": false})
+	}
+	return c.JSON(200, web.Map{"code": 200, "valid": true, "message": "Voucher valid", "data": web.Map{
+		"id": v.ID, "code": v.Code, "discount_type": v.DiscountType, "discount_value": v.DiscountValue,
+		"discount": discount, "min_purchase": v.MinPurchase,
+	}})
+}
+
+// Inquiry: POST /api/inquiry {customer_no, buyer_sku_code} (tagihan pascabayar).
+func (h TokoAPI) Inquiry(c *web.Context) error {
+	b := readBody(c)
+	no, sku := b.Str("customer_no"), b.Str("buyer_sku_code")
+	if no == "" || sku == "" || len(no) > 100 || len(sku) > 255 {
+		return c.JSON(400, web.Map{"success": false, "message": "customer_no dan buyer_sku_code wajib diisi"})
+	}
+	client := h.Svc.VIP()
+	if !client.Configured() {
+		return c.JSON(500, web.Map{"success": false, "message": "VIP-Reseller credentials not configured"})
+	}
+	res, err := client.InquiryPostpaid(c.Context(), sku, no)
+	if err != nil && len(res.Raw) == 0 {
+		return c.JSON(500, web.Map{"success": false, "message": err.Error()})
+	}
+	if !res.Result {
+		data := toMapRaw(res.Data)
+		return c.JSON(200, web.Map{"success": false, "message": res.Message, "rc": data["rc"]})
+	}
+	return c.JSON(200, web.Map{"success": true, "data": jsonValue(res.Data)})
+}
+
+// PLNInquiry adalah hasil cek nama pelanggan PLN.
+type PLNInquiry struct {
+	Success      bool   `json:"success"`
+	Message      string `json:"message"`
+	Name         any    `json:"name,omitempty"`
+	CustomerNo   any    `json:"customer_no,omitempty"`
+	MeterNo      any    `json:"meter_no,omitempty"`
+	SubscriberID any    `json:"subscriber_id,omitempty"`
+	SegmentPower any    `json:"segment_power,omitempty"`
+	Bill         any    `json:"bill,omitempty"`
+	Admin        any    `json:"admin,omitempty"`
+	Total        any    `json:"total,omitempty"`
+	Desc         any    `json:"desc,omitempty"`
+	Raw          any    `json:"raw,omitempty"`
+	status       int
+}
+
+// plnSKU mencari kode layanan PLN pascabayar aktif yang termurah, di tabel
+// products (seperti Next) lalu product_pascas (tempat sync menyimpannya).
+func plnSKU(ctx context.Context) string {
+	p, err := database.For[models.Product](database.Default()).
+		WhereContains("pln", "category", "product_name", "brand").Where("product_type", "postpaid").
+		Where("buyer_product_status", true).Where("seller_product_status", true).OrderBy("selling_price").First(ctx)
+	if err == nil {
+		return p.BuyerSKUCode
+	}
+	pp, err := database.For[models.ProductPasca](database.Default()).
+		WhereContains("pln", "category", "product_name", "brand").
+		Where("buyer_product_status", true).Where("seller_product_status", true).OrderBy("selling_price").First(ctx)
+	if err == nil {
+		return pp.BuyerSKUCode
+	}
+	return ""
+}
+
+// InquiryPLN memeriksa nomor pelanggan PLN ke VIP Reseller.
+func (h TokoAPI) InquiryPLN(ctx context.Context, customerNo, sku string) PLNInquiry {
+	if customerNo == "" {
+		return PLNInquiry{Message: "customer_no wajib diisi", status: 400}
+	}
+	client := h.Svc.VIP()
+	if !client.Configured() {
+		return PLNInquiry{Message: "Konfigurasi server tidak lengkap", status: 500}
+	}
+	if sku == "" {
+		sku = plnSKU(ctx)
+	}
+	if sku == "" {
+		return PLNInquiry{Message: "Layanan PLN tidak ditemukan", status: 500}
+	}
+	res, err := client.InquiryPostpaid(ctx, sku, customerNo)
+	if err != nil && len(res.Raw) == 0 {
+		return PLNInquiry{Message: "Gagal menghubungi server provider", status: 502}
+	}
+	if !res.Result {
+		return PLNInquiry{Message: "Nomor PLN tidak ditemukan. Periksa kembali nomor meter/ID pelanggan.", status: 200}
+	}
+	data := toMapRaw(res.Data)
+	account, _ := data["account"].(map[string]any)
+	price, _ := data["price"].(map[string]any)
+	name := firstNonEmpty(account["name"], data["customer_name"], "")
+	no := firstNonEmpty(account["no"], customerNo)
+	return PLNInquiry{
+		Success: true, Message: "Data pelanggan ditemukan", Name: name, CustomerNo: no, MeterNo: no,
+		SubscriberID: firstNonEmpty(data["subscriber_id"], ""), SegmentPower: firstNonEmpty(data["segment_power"], price["admin"], 0),
+		Bill: firstNonEmpty(price["bill"], 0), Admin: firstNonEmpty(price["admin"], 0), Total: firstNonEmpty(price["total"], 0),
+		Desc: firstNonEmpty(data["desc"], ""), Raw: data, status: 200,
+	}
+}
+
+// InquiryPLNAPI: POST /api/inquiry-pln {customer_no, buyer_sku_code?}.
+func (h TokoAPI) InquiryPLNAPI(c *web.Context) error {
+	b := readBody(c)
+	no := b.Str("customer_no")
+	if len(no) > 50 {
+		no = ""
+	}
+	r := h.InquiryPLN(c.Context(), no, b.Str("buyer_sku_code"))
+	if !r.Success {
+		return c.JSON(r.status, web.Map{"success": false, "message": r.Message})
+	}
+	return c.JSON(200, r)
+}
+
+func firstNonEmpty(vals ...any) any {
+	for _, v := range vals {
+		switch x := v.(type) {
+		case nil:
+			continue
+		case string:
+			if x == "" {
+				continue
+			}
+		case float64:
+			if x == 0 {
+				continue
+			}
+		}
+		return v
+	}
+	if len(vals) > 0 {
+		return vals[len(vals)-1]
+	}
+	return nil
+}
+
+// PaymentStatus: GET /api/payment-status/{order_id}. Hanya status, aman publik.
+func (h TokoAPI) PaymentStatus(c *web.Context) error {
+	t, err := h.Svc.LoadOrder(c.Context(), c.Param("order_id"))
+	if err != nil {
+		return c.JSON(404, web.Map{"message": "data tidak ditemukan"})
+	}
+	resp := web.Map{
+		"order_id": t.OrderID, "payment_status": t.PaymentStatus, "digiflazz_status": t.DigiflazzStatus,
+		"gross_amount": t.GrossAmount, "payment_type": t.PaymentType, "updated_at": t.UpdatedAt,
+	}
+	if deref(t.LastErrorCode) == "CUTOFF" && t.NextRetryAt != nil {
+		resp["cut_off"] = web.Map{"status": "ditunda", "next_retry": t.NextRetryAt, "message": deref(t.StatusMessage)}
+	}
+	if t.NextRetryAt != nil && t.NextRetryAt.After(h.Svc.Now()) {
+		resp["next_retry"] = t.NextRetryAt
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": resp})
+}
+
+var (
+	allowedPayment = []string{"pending", "settlement", "failed", "expired", "deny"}
+	allowedTopup   = []string{"pending", "success", "processing", "failed", "Gagal"}
+)
+
+// UpdatePaymentStatus: POST /api/payment-status/update. Hanya superadmin;
+// di arvemart-nextjs pembeli bisa menandai transaksinya sendiri lunas.
+func (h TokoAPI) UpdatePaymentStatus(c *web.Context) error {
+	u := currentUser(c)
+	if u == nil {
+		return fail(c, 401, "Unauthorized")
+	}
+	if !u.IsAdmin() {
+		return fail(c, 403, "Forbidden")
+	}
+	b := readBody(c)
+	orderID, ps, ds := b.Str("order_id"), b.Str("payment_status"), b.Str("digiflazz_status")
+	if orderID == "" {
+		return fail(c, 400, "order_id is required")
+	}
+	if !slices.Contains(allowedPayment, ps) {
+		return fail(c, 400, "payment_status tidak valid: "+ps)
+	}
+	if !slices.Contains(allowedTopup, ds) {
+		return fail(c, 400, "digiflazz_status tidak valid: "+ds)
+	}
+	t, err := h.Svc.LoadOrder(c.Context(), orderID)
+	if err != nil {
+		return fail(c, 404, "Transaction not found")
+	}
+	if _, err := h.Svc.Transactions().Where("id", t.ID).Update(c.Context(), map[string]any{"payment_status": ps, "digiflazz_status": ds}); err != nil {
+		return err
+	}
+	h.Svc.PublishID(c.Context(), t.ID)
+	return c.JSON(200, web.Map{"message": "Status updated and broadcasted"})
+}
+
+// History: GET /api/history. Hanya transaksi milik pengguna yang login.
+func (h TokoAPI) History(c *web.Context) error {
+	u := currentUser(c)
+	if u == nil {
+		return fail(c, 401, "Unauthorized")
+	}
+	f := historyFilter{
+		Page: max(atoiDefault(c.Query("page"), 1), 1), Limit: min(max(atoiDefault(c.Query("limit"), 10), 1), 100),
+		Search: c.Query("search"), PaymentStatus: c.Query("payment_status"), ProductType: c.Query("product_type"),
+	}
+	rows, total, err := h.history(c.Context(), u.ID, f)
+	if err != nil {
+		return fail(c, 500, "Gagal mengambil riwayat: "+err.Error())
+	}
+	data := make([]map[string]any, 0, len(rows))
+	for _, t := range rows {
+		data = append(data, historyRow(t))
+	}
+	return c.JSON(200, web.Map{
+		"message": "Berhasil", "data": data, "total": total,
+		"total_pages": max(1, int(math.Ceil(float64(total)/float64(f.Limit)))), "page": f.Page, "limit": f.Limit,
+	})
+}
+
+type historyFilter struct {
+	Page, Limit                        int
+	Search, PaymentStatus, ProductType string
+}
+
+func (h TokoAPI) history(ctx context.Context, userID int64, f historyFilter) ([]models.Transaction, int64, error) {
+	q := h.Svc.Transactions().Where("user_id", userID)
+	if s := strings.TrimSpace(f.PaymentStatus); s != "" {
+		q = q.Where("payment_status", s)
+	}
+	if s := strings.TrimSpace(f.ProductType); s != "" {
+		q = q.Where("product_type", s)
+	}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		if len(s) > 100 {
+			s = s[:100]
+		}
+		q = q.WhereContains(s, "order_id", "product_name", "customer_no", "buyer_sku_code")
+	}
+	total, err := q.Count(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := q.OrderBy("-created_at").OrderBy("-id").Limit(f.Limit).Offset((f.Page - 1) * f.Limit).Get(ctx)
+	return rows, total, err
+}
+
+// historyRow memakai kolom yang sama dengan SELECT di /api/history Next.
+func historyRow(t models.Transaction) map[string]any {
+	m := txMap(t)
+	keep := map[string]bool{"id": true, "order_id": true, "product_name": true, "product_type": true, "customer_no": true,
+		"buyer_sku_code": true, "gross_amount": true, "selling_price": true, "fee": true, "application_fee": true,
+		"voucher_code": true, "voucher_discount": true, "payment_status": true, "digiflazz_status": true,
+		"status_message": true, "payment_type": true, "payment_method_name": true, "provider": true,
+		"created_at": true, "updated_at": true}
+	for k := range m {
+		if !keep[k] {
+			delete(m, k)
+		}
+	}
+	return m
+}
+
+// serviceForTx mencari layanan transaksi lewat kategorinya (produk tidak
+// punya relasi langsung ke layanan), seperti /api/history/[order_id].
+func serviceForTx(ctx context.Context, t models.Transaction) *models.Service {
+	q := database.For[models.Service](database.Default())
+	if t.CategoryID != nil {
+		if s, err := q.Where("category_id", *t.CategoryID).OrderBy("id").First(ctx); err == nil {
+			return &s
+		}
+	}
+	if t.ProductID != nil {
+		if p, err := database.For[models.Product](database.Default()).Find(ctx, *t.ProductID); err == nil {
+			if s, err := q.Where("slug", p.Slug).First(ctx); err == nil {
+				return &s
+			}
+		}
+	}
+	return nil
+}
+
+// HistoryDetail: GET /api/history/{order_id}. Pemilik mendapat data lengkap;
+// pengunjung lain hanya status dan cara bayar tanpa data pribadi.
+func (h TokoAPI) HistoryDetail(c *web.Context) error {
+	t, err := h.Svc.LoadOrder(c.Context(), c.Param("order_id"))
+	if err != nil {
+		if database.IsNotFound(err) {
+			return fail(c, 404, "data tidak ditemukan")
+		}
+		return fail(c, 500, "Gagal mengambil detail transaksi")
+	}
+	var data map[string]any
+	if owns(c, currentUser(c), t) {
+		data = txMap(t)
+	} else {
+		data = publicTx(t)
+	}
+	var svc any = web.Map{}
+	if s := serviceForTx(c.Context(), t); s != nil {
+		svc = s
+	}
+	resp := web.Map{"message": "Berhasil", "data": data, "service": svc}
+	if code := deref(t.LastErrorCode); code != "" {
+		resp["error_description"] = toko.ErrorDescription(code)
+	}
+	return c.JSON(200, resp)
+}
+
+// retryAllowed adalah kode error yang boleh diproses ulang dengan nomor baru.
+var retryAllowed = []string{"54", "02"}
+
+// RetryWithNumber: POST /api/transaction/{order_id}/retry-with-number.
+func (h TokoAPI) RetryWithNumber(c *web.Context) error {
+	t, status, msg := h.retryCheck(c, c.Param("order_id"))
+	if status != 0 {
+		if status == 409 {
+			return c.JSON(400, web.Map{"error": "RC tidak bisa di-retry", "last_rc": deref(t.LastErrorCode), "allowed": retryAllowed})
+		}
+		return fail(c, status, msg)
+	}
+	no := readBody(c).Str("customer_no")
+	if no == "" || len(no) > 100 {
+		return fail(c, 400, "customer_no is required")
+	}
+	fresh, err := h.Svc.RetryWithNumber(c.Context(), t, no, readProvider(t))
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, web.Map{"message": "Nomor tujuan diperbarui, transaksi akan diproses ulang", "data": txMap(fresh)})
+}
+
+func readProvider(t models.Transaction) string { return t.Provider }
+
+// retryCheck memeriksa hak dan status sebelum proses ulang. status 0 = boleh.
+func (h TokoAPI) retryCheck(c *web.Context, orderID string) (models.Transaction, int, string) {
+	u := currentUser(c)
+	t, err := h.Svc.LoadOrder(c.Context(), orderID)
+	if err != nil {
+		return t, 404, "Transaction not found"
+	}
+	if u == nil && t.UserID != nil {
+		return t, 401, "Unauthorized"
+	}
+	if !owns(c, u, t) {
+		return t, 403, "Bukan transaksi anda"
+	}
+	if t.PaymentStatus != "settlement" {
+		return t, 400, "Transaksi belum dibayar"
+	}
+	if t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses" {
+		return t, 400, "Transaksi sudah berhasil"
+	}
+	if rc := deref(t.LastErrorCode); rc != "" && !slices.Contains(retryAllowed, rc) {
+		return t, 409, ""
+	}
+	return t, 0, ""
+}
+
+// Expire: POST /transaction/{orderid}/expire, dipanggil halaman saat waktu
+// bayar habis.
+func (h TokoAPI) Expire(c *web.Context) error {
+	u := currentUser(c)
+	t, err := h.Svc.LoadOrder(c.Context(), c.Param("orderid"))
+	if err != nil {
+		return fail(c, 404, "Transaksi tidak ditemukan")
+	}
+	if !owns(c, u, t) {
+		if u == nil {
+			return fail(c, 401, "Unauthorized")
+		}
+		return fail(c, 403, "Bukan transaksi anda")
+	}
+	ok, err := h.Svc.ExpireOrder(c.Context(), t.OrderID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return c.JSON(400, web.Map{"success": false, "message": "Transaksi sudah tidak pending", "current_status": t.PaymentStatus})
+	}
+	return c.JSON(200, web.Map{"message": "Transaksi expired", "order_id": t.OrderID, "payment_status": "expired", "digiflazz_status": "Gagal"})
+}
+
+// ---- /api/me ----
+
+func publicUser(u models.User) map[string]any {
+	m := toMap(u)
+	delete(m, "deleted_at")
+	return m
+}
+
+// Me: GET /api/me.
+func (h TokoAPI) Me(c *web.Context) error {
+	u := currentUser(c)
+	if u == nil {
+		return fail(c, 401, "Unauthorized")
+	}
+	return c.JSON(200, web.Map{"success": true, "data": web.Map{"user": publicUser(*u)}})
+}
+
+// UpdateMe: PUT /api/me {name, no_hp, email, current_password, new_password}.
+func (h TokoAPI) UpdateMe(c *web.Context) error {
+	u := currentUser(c)
+	if u == nil {
+		return fail(c, 401, "Unauthorized")
+	}
+	b := readBody(c)
+	vals := map[string]any{}
+	if n := b.Str("name"); n != "" {
+		if len([]rune(n)) > 100 {
+			return fail(c, 400, "Nama terlalu panjang")
+		}
+		vals["name"] = n
+	}
+	if hp := b.Str("no_hp"); hp != "" {
+		if len(hp) > 20 {
+			return fail(c, 400, "Nomor HP terlalu panjang")
+		}
+		vals["no_hp"] = hp
+	}
+	if e := strings.ToLower(b.Str("email")); e != "" && e != u.Email {
+		if _, err := mail.ParseAddress(e); err != nil || len(e) > 255 {
+			return fail(c, 400, "Format email tidak valid")
+		}
+		if n, _ := models.Users().WithTrashed().Where("email", e).Where("id", "!=", u.ID).Count(c.Context()); n > 0 {
+			return fail(c, 400, "Email sudah digunakan")
+		}
+		vals["email"], vals["email_verified"] = e, false
+	}
+	if np := b.Str("new_password"); np != "" {
+		cur := b.Str("current_password")
+		if cur == "" {
+			return fail(c, 400, "Password saat ini wajib diisi")
+		}
+		if !auth.Check(u.Password, cur) {
+			return fail(c, 400, "Password saat ini salah")
+		}
+		if len(np) < 6 || len(np) > 100 {
+			return fail(c, 400, "Password baru minimal 6 karakter")
+		}
+		hash, err := auth.Hash(np)
+		if err != nil {
+			return err
+		}
+		vals["password"] = hash
+	}
+	if len(vals) > 0 {
+		if _, err := models.Users().Where("id", u.ID).Update(c.Context(), vals); err != nil {
+			return err
+		}
+	}
+	fresh, err := models.Users().Find(c.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, web.Map{"success": true, "data": web.Map{"message": "Profil berhasil diperbarui", "user": publicUser(fresh)}})
+}
+
+// ---- pembantu ----
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func toMapRaw(raw []byte) map[string]any {
+	m := map[string]any{}
+	if len(raw) > 0 && raw[0] == '{' {
+		_ = json.Unmarshal(raw, &m)
+	}
+	return m
+}
+
+func jsonValue(raw []byte) any {
+	var v any
+	if len(raw) == 0 || json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	return v
+}
+
+// orderUntil adalah batas waktu bayar (ipaymu_expiry atau expiredAt di
+// ipaymu_response).
+func orderUntil(t models.Transaction) *time.Time {
+	if t.IpaymuExpiry != nil {
+		return t.IpaymuExpiry
+	}
+	if t.IpaymuResponse != nil {
+		m := toMapRaw([]byte(*t.IpaymuResponse))
+		if s, ok := m["expiredAt"].(string); ok {
+			if at, err := time.Parse(time.RFC3339, s); err == nil {
+				return &at
+			}
+		}
+	}
+	return nil
+}

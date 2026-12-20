@@ -1,0 +1,9 @@
+{{- /* Tombol aksi: dict "A" []Action "Root" $ */ -}}
+{{- $root := .Root}}
+{{- range .A}}
+{{- if .Post}}
+<form method="post" action="{{.URL}}" class="inline"{{if .Confirm}} data-confirm="{{.Confirm}}"{{end}}>{{csrf_field $root}}{{range $k, $v := .Fields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}<button class="adm-btn adm-sm adm-btn-{{or .Tone "plain"}}">{{.Label}}</button></form>
+{{- else}}
+<a href="{{.URL}}" class="adm-btn adm-sm adm-btn-{{or .Tone "plain"}}">{{.Label}}</a>
+{{- end}}
+{{- end}}

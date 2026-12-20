@@ -1,4 +1,78 @@
-<section class="hero">
-  <h1>Top up game, pulsa dan bayar tagihan</h1>
-  <p>Cepat, aman, dan bisa dibayar dengan banyak metode pembayaran.</p>
+<h1 class="sr-only">{{.Profil.ApplicationName}}: top up game, pulsa dan bayar tagihan</h1>
+
+<div class="bg-page p-3 sm:p-4 md:p-6">
+  <section aria-label="Promo">
+    {{if .Banners}}
+    <div class="relative aspect-[3/1] w-full overflow-hidden rounded-2xl" data-carousel>
+      {{range $i, $b := .Banners}}
+      <div class="absolute inset-0 transition-opacity duration-700 {{if eq $i 0}}z-10 opacity-100{{else}}z-0 opacity-0{{end}}" data-slide>
+        {{if $b.Link}}<a href="{{$b.Link}}" class="block h-full w-full">{{end}}
+        <img src="{{$b.Img}}" alt="{{if $b.Title}}{{$b.Title}}{{else}}banner{{end}}" width="1600" height="900"
+          class="h-full w-full object-cover object-center" {{if eq $i 0}}fetchpriority="high"{{else}}loading="lazy"{{end}}>
+        {{if $b.Title}}<div class="absolute inset-0 flex items-end bg-black/30 p-4"><p class="m-0 text-lg font-semibold text-white drop-shadow md:text-2xl">{{$b.Title}}</p></div>{{end}}
+        {{if $b.Link}}</a>{{end}}
+      </div>
+      {{end}}
+      {{if gt (len .Banners) 1}}
+      <div class="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+        {{range $i, $b := .Banners}}<button type="button" aria-label="Slide {{$i}}" data-dot class="h-2 cursor-pointer rounded-full border-0 transition-all duration-300 {{if eq $i 0}}w-4 bg-white{{else}}w-2 bg-white/50{{end}}"></button>{{end}}
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="py-10 text-center text-gray-500">No Banner</div>
+    {{end}}
+  </section>
+</div>
+
+{{if .Query}}
+<section class="container mb-10 px-4">
+  <h2 class="text-xl font-bold text-white">Hasil pencarian "{{.Query}}"</h2>
+  {{if .Results}}
+  <div class="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    {{range .Results}}{{template "components/service-card" .}}{{end}}
+  </div>
+  {{else}}<p class="text-gray-400">Tidak ditemukan</p>{{end}}
+</section>
+{{end}}
+
+{{if .Popular}}
+<section class="container mb-10 px-4">
+  <div class="mb-4">
+    <h2 class="flex items-center gap-2 text-xl font-bold text-white">🔥 POPULER SEKARANG!</h2>
+    <p class="text-sm text-gray-400">Berikut adalah beberapa produk yang paling populer saat ini.</p>
+  </div>
+  <div class="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-3">
+    {{range .Popular}}
+    <a href="{{.Href}}" class="relative flex items-center gap-3 overflow-hidden rounded-2xl p-4 no-underline transition hover:scale-[1.02] {{.Gradient}}">
+      <img src="{{.Logo}}?f_auto,q_auto,w_100" alt="{{.Name}}" width="56" height="56" class="h-14 w-14 rounded-xl object-cover" loading="lazy">
+      <div>
+        <h3 class="m-0 text-sm font-semibold text-white md:text-base">{{.Name}}</h3>
+        <p class="m-0 text-xs text-gray-200">{{if .Category}}{{.Category}}{{else}}Game{{end}}</p>
+      </div>
+    </a>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+<section class="container mx-auto bg-page px-4 pb-10" id="layanan">
+  <nav class="mb-6 flex gap-2 overflow-x-auto" aria-label="Kategori">
+    {{range .Categories}}
+    <a href="/?kategori={{.ID}}#layanan" class="rounded-xl px-4 py-2 whitespace-nowrap no-underline {{if eq $.Selected .ID}}bg-white text-black{{else}}bg-gray-700 text-white{{end}}">{{.Name}}</a>
+    {{end}}
+  </nav>
+  <h2 class="sr-only">{{.SelectedName}}</h2>
+  {{if .Services}}
+  <div class="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    {{range .Services}}{{template "components/service-card" .}}{{end}}
+  </div>
+  {{if .HasMore}}
+  <div class="mt-6 text-center">
+    <a href="/?kategori={{.Selected}}&amp;page={{.NextPage}}#layanan" class="inline-block rounded-xl bg-blue-600 px-6 py-3 text-white no-underline">Load More</a>
+  </div>
+  {{end}}
+  {{else}}
+  <div class="py-10 text-center text-white">Tidak ada layanan</div>
+  {{end}}
 </section>

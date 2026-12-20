@@ -506,3 +506,10 @@ func TestSitemapBlog(t *testing.T) {
 		t.Error("host sitemap salah")
 	}
 }
+
+// Sitemap utama memuat halaman kebijakan dan blog dari tahap 4.
+func TestSitemapMemuatKonten(t *testing.T) {
+	_, c := setup(t)
+	c.Get("/sitemap.xml").AssertOK().AssertSee("/faq", "/privacy-policy", "/blog")
+	c.Get("/").AssertOK().AssertSee(`href="/blog"`)
+}

@@ -49,7 +49,14 @@ jobs:
       - run: go run . migrate
       - name: database lama (tabel sudah ada)
         run: |
-          ${{ matrix.sql }} "DELETE FROM migrations"
+          ${{ matrix.sql }} "DELETE FROM migrations WHERE name = '2026_12_20_000001_skema_arvemart'"
           go run . migrate
           test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM providers")" = "1"
           test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM profil_aplikasis")" = "1"
+      # Semua tes juga dijalankan di database asli (tabel dihapus dan dibuat
+      # ulang per tes), supaya query yang hanya lolos di SQLite ketahuan.
+      - name: tes di database asli
+        env:
+          TEST_DB_CONNECTION: ${{ matrix.db }}
+          TEST_DB_DSN: ${{ matrix.dsn }}
+        run: go test -count=1 -p 1 .

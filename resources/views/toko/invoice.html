@@ -1,0 +1,51 @@
+{{/* layout: none */}}<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="{{asset "app.css"}}">
+  <script src="{{asset "js/toko.js"}}" defer></script>
+</head>
+<body class="bg-white text-gray-900">
+{{- $d := .D -}}
+<main class="mx-auto max-w-2xl p-6 print:p-0">
+  <div class="flex items-start justify-between bg-[#1a1a2e] p-6 text-white">
+    <div><p class="m-0 text-xl font-bold">{{.Profil.ApplicationName}}</p><p class="m-0 text-xs text-gray-300">Platform Topup &amp; Tagihan</p></div>
+    <div class="text-right"><p class="m-0 text-xs text-gray-300">INVOICE</p><p class="m-0 font-bold">{{$d.OrderID}}</p><p class="m-0 text-xs text-gray-300">{{$d.Created}}</p></div>
+  </div>
+  <div class="px-6 py-2 text-sm font-bold {{if eq $d.Status "success"}}bg-green-50 text-green-800{{else if eq $d.Status "pending"}}bg-amber-50 text-amber-800{{else}}bg-red-50 text-red-800{{end}}">
+    ● {{if eq $d.Status "success"}}Pembayaran Berhasil{{else if eq $d.Status "pending"}}Menunggu Pembayaran{{else}}Pembayaran Gagal / Kedaluwarsa{{end}}
+  </div>
+  <section class="px-6 py-4">
+    <p class="mb-2 border-b border-gray-200 pb-1 text-xs font-bold tracking-wider text-gray-500 uppercase">Detail Transaksi</p>
+    <div class="info-row text-sm"><span class="text-gray-500">Order ID</span><span class="font-mono">{{$d.OrderID}}</span></div>
+    <div class="info-row text-sm"><span class="text-gray-500">Produk</span><span>{{$d.Product}}</span></div>
+    <div class="info-row text-sm"><span class="text-gray-500">Nomor Tujuan</span><span class="font-mono">{{$d.CustomerNo}}</span></div>
+    <div class="info-row text-sm"><span class="text-gray-500">Metode Pembayaran</span><span>{{or $d.Method "-"}}</span></div>
+    {{if and $d.Owner $d.IpaymuReference}}<div class="info-row text-sm"><span class="text-gray-500">ID Referensi</span><span class="font-mono">{{$d.IpaymuReference}}</span></div>{{end}}
+  </section>
+  <section class="px-6 py-4">
+    <p class="mb-2 border-b border-gray-200 pb-1 text-xs font-bold tracking-wider text-gray-500 uppercase">Rincian Biaya</p>
+    <div class="info-row text-sm"><span class="text-gray-500">Harga Produk</span><span>{{rp $d.Selling}}</span></div>
+    {{if gt $d.Fee 0.0}}<div class="info-row text-sm"><span class="text-gray-500">Biaya</span><span>{{rp $d.Fee}}</span></div>{{end}}
+    {{if gt $d.AppFee 0.0}}<div class="info-row text-sm"><span class="text-gray-500">Biaya Layanan</span><span>{{rp $d.AppFee}}</span></div>{{end}}
+    {{if gt $d.Voucher 0.0}}<div class="info-row text-sm"><span class="text-gray-500">Diskon Voucher</span><span>-{{rp $d.Voucher}}</span></div>{{end}}
+    <div class="mt-2 flex justify-between rounded bg-gray-100 px-4 py-3"><span class="text-gray-600">Total Pembayaran</span><span class="text-lg font-bold">{{rp $d.Gross}}</span></div>
+  </section>
+  {{if and $d.Token $d.SNDone}}
+  <section class="px-6 py-4">
+    <p class="mb-2 border-b border-gray-200 pb-1 text-xs font-bold tracking-wider text-gray-500 uppercase">Token / Serial Number</p>
+    <p class="rounded bg-blue-50 p-3 text-center font-mono text-lg font-bold text-blue-900">{{$d.Token}}</p>
+  </section>
+  {{end}}
+  <p class="mx-6 rounded border border-gray-200 bg-gray-50 p-3 text-center text-xs text-gray-500">Simpan invoice ini sebagai bukti transaksi yang sah.{{with .Profil.BusinessEmail}}<br>Hubungi {{.}} jika ada pertanyaan.{{end}}</p>
+  <p class="mx-6 mt-6 border-t border-gray-200 pt-2 text-right text-xs text-gray-400">Diterbitkan otomatis — tidak memerlukan tanda tangan</p>
+  <div class="no-print mt-6 flex justify-center gap-3">
+    <button type="button" class="btn" data-print>Simpan PDF / Cetak</button>
+    <a href="/history/{{$d.OrderID}}" class="btn bg-gray-600">Kembali</a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{{if .}}
+<details class="howto">
+  <summary><span>Tata Cara Pembayaran</span>{{template "components/icon" dict "N" "chevron-down" "C" "h-4 w-4"}}</summary>
+  <ol class="steps-list">{{range .}}<li>{{.}}</li>{{end}}</ol>
+</details>
+{{end}}

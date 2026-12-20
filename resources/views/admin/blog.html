@@ -1,0 +1,30 @@
+{{/* layout: admin */}}
+<div class="mb-5">
+  <h1>Blog Management</h1>
+  <p class="m-0 text-sm text-gray-500">Kelola artikel, cerita, dan kategori blog kamu</p>
+</div>
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <a href="/admin/blog/articles" class="adm-stat no-underline"><p class="text-sm text-gray-500">Artikel</p><p class="text-2xl font-bold text-gray-900">{{.Articles}}</p></a>
+  <a href="/admin/blog/stories" class="adm-stat no-underline"><p class="text-sm text-gray-500">Cerita</p><p class="text-2xl font-bold text-gray-900">{{.Stories}}</p></a>
+  <a href="/admin/blog/categories" class="adm-stat no-underline"><p class="text-sm text-gray-500">Kategori</p><p class="text-2xl font-bold text-gray-900">{{.Cats}}</p></a>
+  <a href="/admin/blog/comments?status=pending" class="adm-stat no-underline"><p class="text-sm text-gray-500">Komentar</p><p class="text-2xl font-bold text-gray-900">{{.Comments}}</p><p class="text-xs text-amber-600">{{.Pending}} menunggu</p></a>
+</div>
+<div class="mb-6 flex flex-wrap gap-2">
+  <a href="/admin/blog/articles/new" class="adm-btn adm-btn-dark">+ Tulis Artikel</a>
+  <a href="/admin/blog/stories/new" class="adm-btn adm-btn-plain">+ Tulis Cerita</a>
+  <a href="/admin/blog/categories" class="adm-btn adm-btn-plain">Kategori</a>
+  <a href="/admin/blog/comments" class="adm-btn adm-btn-plain">Komentar</a>
+</div>
+<div class="adm-card overflow-hidden p-0">
+  <h2 class="border-b border-gray-100 px-5 py-4">Artikel Terbaru</h2>
+  <table class="adm-table">
+    <thead><tr><th>Judul</th><th>Status</th><th>Views</th><th>Tanggal</th></tr></thead>
+    <tbody>
+    {{range .Recent}}
+    <tr><td><a href="/admin/blog/articles/{{.ID}}/edit" class="font-medium no-underline hover:underline">{{.Title}}</a></td><td>{{if eq .Status "published"}}<span class="adm-badge tone-green">Published</span>{{else}}<span class="adm-badge tone-gray">Draft</span>{{end}}</td><td>{{.ViewCount}}</td><td class="text-xs text-gray-500">{{tglp .CreatedAt}}</td></tr>
+    {{else}}
+    <tr><td colspan="4" class="p-6 text-center text-gray-500">Belum ada artikel</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,27 @@
+{{/* layout: admin */}}
+{{$root := .}}
+<div class="mb-5">
+  <h1>Profil Aplikasi</h1>
+  <p class="m-0 text-sm text-gray-500">Nama toko, logo, kontak, biaya aplikasi dan halaman kebijakan.</p>
+</div>
+{{with .Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
+
+<div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+  <div class="adm-stat flex items-center justify-between gap-3">
+    <div><p class="text-sm text-gray-500">Saldo</p><p class="text-2xl font-bold">{{rp .P.Saldo}}</p></div>
+    <form method="post" action="/admin/profil-aplikasi/saldo/sync">{{csrf_field .}}<button class="adm-btn adm-btn-plain">Sinkron Saldo</button></form>
+  </div>
+  <div class="adm-stat flex items-center justify-between gap-3">
+    <div><p class="text-sm text-gray-500">Saldo VIP-Reseller</p><p class="text-2xl font-bold">{{rp .P.SaldoVip}}</p></div>
+    <form method="post" action="/admin/profil-aplikasi/saldo/sync-vip">{{csrf_field .}}<button class="adm-btn adm-btn-ok">Sinkron Saldo VIP</button></form>
+  </div>
+</div>
+
+{{with .Form}}
+{{$errs := .Errors}}
+<form method="post" action="{{.Action}}" enctype="multipart/form-data" class="adm-card grid grid-cols-1 gap-4 md:grid-cols-2">
+  {{csrf_field $root}}
+  {{template "components/admin-fields" dict "Root" $root "Fields" .Fields "Errors" $errs}}
+  <div class="md:col-span-2"><button class="adm-btn adm-btn-primary">{{.Submit}}</button></div>
+</form>
+{{end}}
