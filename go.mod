@@ -6,6 +6,7 @@ require (
 	github.com/Ardiputra614/arves-go v0.0.0-20261220054742-a9c8b12404cc
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jackc/pgx/v5 v5.13.0
+	golang.org/x/net v0.65.0
 	modernc.org/sqlite v1.64.0
 )
 

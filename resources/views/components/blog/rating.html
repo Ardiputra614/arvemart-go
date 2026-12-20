@@ -1,0 +1,20 @@
+{{/* Rating: form biasa, satu tombol per bintang (tanpa JavaScript). */}}
+<section id="rating" class="mb-8 rounded-2xl border border-slate-200 bg-white p-6">
+  <h2 class="mb-4 text-lg font-semibold text-slate-900">{{.Judul}}</h2>
+  {{with flash .Halaman "rating"}}<p class="mb-3 rounded-xl bg-green-50 px-4 py-2 text-sm text-green-700" role="status">{{.}}</p>{{end}}
+  <div class="flex items-center gap-6">
+    <div class="text-center">
+      <div class="text-3xl font-bold text-slate-900">{{.Rating.Avg}}</div>
+      <div class="text-sm text-slate-500">{{.Rating.Count}} rating</div>
+    </div>
+    <form method="post" action="{{.Aksi}}" class="flex-1">
+      {{csrf_field .Halaman}}
+      {{if .Nomor}}<input type="hidden" name="halaman" value="{{.Nomor}}">{{end}}
+      <div class="bintang" role="group" aria-label="Beri rating">
+        {{$saya := .Saya}}{{range .Pilihan}}<button type="submit" name="rating" value="{{.}}" class="bintang-btn {{if le . $saya}}bintang-isi{{end}}" aria-label="Beri {{.}} bintang" title="{{.}} bintang">&#9733;</button>{{end}}
+      </div>
+      <p class="mt-1 text-xs text-slate-400">{{if .Saya}}Rating kamu: {{.Saya}} bintang. Klik untuk mengubah.{{else}}Klik untuk memberi rating{{end}}</p>
+      {{with error .Halaman "rating"}}<p class="err">{{.}}</p>{{end}}
+    </form>
+  </div>
+</section>

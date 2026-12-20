@@ -1,0 +1,3 @@
+{{if .}}<nav class="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label="Halaman">
+  {{range .}}<a href="{{.URL}}" class="blog-hal {{if .Aktif}}blog-hal-aktif{{end}}"{{if .Aktif}} aria-current="page"{{end}}>{{.Nomor}}</a>{{end}}
+</nav>{{end}}

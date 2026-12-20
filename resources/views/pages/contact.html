@@ -1,0 +1,36 @@
+{{range .JSONLD}}<script type="application/ld+json">{{.}}</script>{{end}}
+{{$k := .Kontak}}
+<div class="mx-auto max-w-3xl">
+  <h1 class="mb-8 text-center text-2xl font-bold">Kontak Kami</h1>
+  <div class="space-y-6">
+    <div class="space-y-5 rounded-xl bg-white p-6 shadow-sm">
+      <div class="flex items-center gap-4">
+        <span class="kontak-ikon" aria-hidden="true">&#9742;</span>
+        <div><p class="text-sm text-slate-500">Telepon</p><p class="font-medium">{{$k.Telepon}}</p></div>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="kontak-ikon" aria-hidden="true">&#9993;</span>
+        <div><p class="text-sm text-slate-500">Email</p><p class="font-medium">{{if ne $k.Email "-"}}<a href="mailto:{{$k.Email}}">{{$k.Email}}</a>{{else}}-{{end}}</p></div>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="kontak-ikon" aria-hidden="true">&#8962;</span>
+        <div><p class="text-sm text-slate-500">Alamat</p><p class="font-medium">{{$k.Alamat}}</p></div>
+      </div>
+    </div>
+
+    {{with $k.WA}}
+    <a href="https://wa.me/{{.}}" target="_blank" rel="noopener noreferrer" class="flex w-full items-center justify-center gap-3 rounded-xl bg-green-600 px-4 py-3 font-medium text-white no-underline hover:bg-green-700">Hubungi Via WhatsApp</a>
+    {{end}}
+
+    {{if or $k.Facebook $k.Instagram $k.Twitter}}
+    <div class="rounded-xl bg-white p-6 shadow-sm">
+      <h2 class="mb-4 text-lg font-semibold">Ikuti Kami</h2>
+      <div class="flex flex-wrap gap-4">
+        {{with $k.Facebook}}<a href="{{.}}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-blue-600 px-4 py-3 text-sm font-medium text-white no-underline hover:opacity-80">Facebook</a>{{end}}
+        {{with $k.Instagram}}<a href="{{.}}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-pink-600 px-4 py-3 text-sm font-medium text-white no-underline hover:opacity-80">Instagram</a>{{end}}
+        {{with $k.Twitter}}<a href="{{.}}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-sky-500 px-4 py-3 text-sm font-medium text-white no-underline hover:opacity-80">Twitter</a>{{end}}
+      </div>
+    </div>
+    {{end}}
+  </div>
+</div>

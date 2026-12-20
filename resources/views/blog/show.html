@@ -1,0 +1,41 @@
+{{/* layout: blog */}}
+{{$a := .Artikel}}
+<nav class="border-b border-slate-100 bg-white" aria-label="Breadcrumb">
+  <ol class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 text-sm text-slate-500">
+    <li><a href="{{route "blog.index"}}" class="text-slate-500 no-underline hover:text-violet-600">Blog</a></li>
+    {{with $a.Kategori}}<li aria-hidden="true">&rsaquo;</li><li><a href="{{route "blog.index"}}?category={{$a.KategoriSlug}}" class="text-slate-500 no-underline hover:text-violet-600">{{.}}</a></li>{{end}}
+    <li aria-hidden="true">&rsaquo;</li><li class="max-w-xs truncate text-slate-800" aria-current="page">{{$a.Judul}}</li>
+  </ol>
+</nav>
+
+<div class="mx-auto max-w-6xl px-4 py-8">
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
+    <article>
+      <header class="mb-8">
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+          {{with $a.Kategori}}<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">{{.}}</span>{{end}}
+          <time datetime="{{$a.TanggalISO}}" class="text-xs text-slate-400">{{$a.Tanggal}}</time>
+          <span class="text-xs text-slate-400">{{$a.Dilihat}} pembaca</span>
+        </div>
+        <h1 class="mb-4 text-3xl leading-tight font-bold text-slate-900 md:text-4xl">{{$a.Judul}}</h1>
+        <div class="flex items-center gap-3 text-sm text-slate-500">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-xs font-bold text-white" aria-hidden="true">{{$a.Inisial}}</span>
+          <span class="font-medium text-slate-700">{{$a.Penulis}}</span>
+        </div>
+      </header>
+
+      {{with $a.Gambar}}<figure class="mb-8 overflow-hidden rounded-2xl shadow-lg"><img src="{{.}}" alt="{{$a.Judul}}" class="max-h-[500px] w-full object-cover" fetchpriority="high"></figure>{{end}}
+
+      <div class="blog-content mb-10 text-slate-900">{{$a.Isi}}</div>
+
+      {{template "components/blog/rating" dict "Judul" "Rating Artikel" "Rating" .Rating "Saya" .RatingIP "Aksi" .AksiRate "Nomor" 0 "Pilihan" .Bintang "Halaman" .}}
+
+      <p class="text-center"><a href="{{route "blog.index"}}" class="text-sm font-medium text-violet-600 no-underline hover:text-violet-700">&larr; Kembali ke Blog</a></p>
+    </article>
+
+    <aside class="space-y-6">
+      {{template "components/blog/iklan" .Iklan}}
+      {{template "components/blog/komentar" dict "Judul" "Komentar" "Daftar" .Komentar "Aksi" .AksiKomen "HalamanID" 0 "Placeholder" "Tulis komentar..." "Warna" "blog-kirim-ungu" "Halaman" .}}
+    </aside>
+  </div>
+</div>
