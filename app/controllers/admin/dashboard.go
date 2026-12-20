@@ -138,6 +138,7 @@ type RecentTx struct {
 	Category string
 	Abbr     string
 	Status   Badge
+	Gain     float64 // profit, 0 bila kosong
 }
 
 func statusBadge(s string) Badge {
@@ -185,6 +186,9 @@ func (a *Admin) DashboardPage(c *web.Context) error {
 	recent := make([]RecentTx, 0, len(rows))
 	for _, t := range rows {
 		r := RecentTx{Transaction: t, Abbr: abbr(deref(t.ProductType)), Status: statusBadge(t.PaymentStatus), Category: deref(t.CategoryName)}
+		if t.Profit != nil {
+			r.Gain = *t.Profit
+		}
 		if t.CategoryID != nil && names[*t.CategoryID] != "" {
 			r.Category = names[*t.CategoryID]
 		}

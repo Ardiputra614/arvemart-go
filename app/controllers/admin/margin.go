@@ -369,7 +369,9 @@ func (a *Admin) MarginPage(c *web.Context) error {
 		}
 		rows = append(rows, marginRow{ProductMargin: m, Products: n, Rule: marginText(m)})
 	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Category == toko.DefaultCategory && rows[j].Category != toko.DefaultCategory })
+	sort.SliceStable(rows, func(i, j int) bool {
+		return rows[i].Category == toko.DefaultCategory && rows[j].Category != toko.DefaultCategory
+	})
 	hasMargin := map[string]bool{}
 	for _, m := range rules {
 		if m.IsActive {

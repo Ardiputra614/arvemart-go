@@ -51,7 +51,7 @@
       </span>
       <span class="hidden shrink-0 text-right sm:block">
         <span class="block text-sm font-semibold text-gray-900">{{rp .GrossAmount}}</span>
-        {{with .Profit}}{{if gt . 0.0}}<span class="block text-xs text-emerald-600">+{{rp .}}</span>{{end}}{{end}}
+        {{if gt .Gain 0.0}}<span class="block text-xs text-emerald-600">+{{rp .Gain}}</span>{{end}}
       </span>
       <span class="adm-badge tone-{{.Status.Tone}}">{{.Status.Text}}</span>
     </a>
