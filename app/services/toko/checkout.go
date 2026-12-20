@@ -262,11 +262,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.PaymentType = strPtr(q.Method.Type)
 	t.PaymentMethodName = strPtr(q.Method.Name)
 	t.PaymentMethodCode = strPtr(q.Method.Code)
-	t.IpaymuPaymentURL = strPtr(pay.url)
-	t.IpaymuSessionID = strPtr(pay.session)
-	t.IpaymuVa = strPtr(pay.va)
-	t.IpaymuQRString = strPtr(pay.qr)
-	t.IpaymuReference = strPtr(pay.trxCode)
+	t.IpaymuPaymentURL = fit255(pay.url)
+	t.IpaymuSessionID = fit255(pay.session)
+	t.IpaymuVa = fit255(pay.va)
+	t.IpaymuQRString = fit255(pay.qr)
+	t.IpaymuReference = fit255(pay.trxCode)
 	t.IpaymuExpiry = pay.expiry
 	t.IpaymuResponse = strPtr(pay.json())
 	t.CreatedByRole = strPtr("user")
@@ -331,6 +331,8 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	t.AdminNote = strPtr(b.Str("admin_note"))
 	now := s.Now().UTC()
 	t.PaidAt = &now
+	safety := now.Add(SafetyRetry)
+	t.NextRetryAt = &safety
 	if err := s.Transactions().Create(ctx, &t); err != nil {
 		return t, err
 	}
@@ -475,4 +477,31 @@ func IsCheckoutError(err error) (*CheckoutError, bool) {
 	var ce *CheckoutError
 	ok := errors.As(err, &ce)
 	return ce, ok
+}
+
+// fit255 mengisi kolom VARCHAR(255) lama. Nilai yang lebih panjang (QRIS
+// bisa melebihi 255 karakter) tidak disimpan di kolom supaya INSERT tidak
+// ditolak database; nilai lengkapnya tetap ada di ipaymu_response dan
+// dibaca lewat QRString.
+func fit255(v string) *string {
+	if v == "" || len(v) > 255 {
+		return nil
+	}
+	return &v
+}
+
+// QRString mengembalikan string QRIS transaksi: dari kolom ipaymu_qr_string,
+// atau dari ipaymu_response bila terlalu panjang untuk kolom itu.
+func QRString(t models.Transaction) string {
+	if t.IpaymuQRString != nil && *t.IpaymuQRString != "" {
+		return *t.IpaymuQRString
+	}
+	if t.IpaymuResponse == nil {
+		return ""
+	}
+	var r struct {
+		QR string `json:"qrString"`
+	}
+	_ = json.Unmarshal([]byte(*t.IpaymuResponse), &r)
+	return r.QR
 }

@@ -61,3 +61,13 @@ func TestPaymentFee(t *testing.T) {
 		}
 	}
 }
+
+func TestStoredCodesFitColumn(t *testing.T) {
+	// last_error_code VARCHAR(10): PostgreSQL menolak nilai yang lebih panjang.
+	if len(CodeVIPPending) > 10 {
+		t.Fatal("CodeVIPPending melebihi 10 karakter")
+	}
+	if ErrorDescription(CodeVIPPending) != "Pesanan sedang diproses VipReseller" || PageErrorDescription(CodeVIPPending) != "Transaksi sedang diproses VIP-Reseller" {
+		t.Fatal("kode terpotong tidak dikenali")
+	}
+}

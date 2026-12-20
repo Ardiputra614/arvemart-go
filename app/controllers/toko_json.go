@@ -55,6 +55,11 @@ func txMap(t models.Transaction) map[string]any {
 			}
 		}
 	}
+	if m["ipaymu_qr_string"] == nil {
+		if qr := toko.QRString(t); qr != "" {
+			m["ipaymu_qr_string"] = qr
+		}
+	}
 	return m
 }
 

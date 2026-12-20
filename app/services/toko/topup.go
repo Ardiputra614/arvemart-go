@@ -68,6 +68,18 @@ func (s *Service) release(id int64) {
 	s.locks.Delete(id)
 }
 
+// CodeVIPPending menandai pesanan yang sudah diterima VIP dan menunggu
+// callback. Kolom last_error_code hanya VARCHAR(10), jadi kode "VIP_PENDING"
+// tersimpan terpotong "VIP_PENDIN", sama seperti data dari arvemart-nextjs.
+const CodeVIPPending = "VIP_PENDIN"
+
+// SafetyRetry adalah jadwal cadangan saat transaksi baru lunas: jika job
+// topup di antrean hilang (misalnya server restart sebelum job berjalan),
+// jadwal retry tiap menit tetap memprosesnya. Job yang berjalan normal
+// mengosongkan atau mengganti next_retry_at, dan lease retry_at mencegah
+// pesanan diproses dua kali bersamaan.
+const SafetyRetry = 2 * time.Minute
+
 // Done memberi tahu apakah status pengiriman sudah akhir.
 func Done(digiflazzStatus string) bool {
 	switch digiflazzStatus {
@@ -110,7 +122,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		return nil
 	}
 	// Sudah diterima VIP dan menunggu callback: jangan pesan dua kali.
-	if t.ProviderTrxID != nil && deref(t.LastErrorCode) == "VIP_PENDING" {
+	if t.ProviderTrxID != nil && deref(t.LastErrorCode) == CodeVIPPending {
 		return nil
 	}
 	// Sudah menyerah setelah batas retry (saldo sudah dikembalikan): hanya
@@ -320,7 +332,7 @@ func nullable(s string) any {
 func (s *Service) handlePending(ctx context.Context, id int64, msg string) error {
 	err := s.set(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": TruncateStatusMessage(msg),
-		"last_error_code": "VIP_PENDING", "next_retry_at": nil,
+		"last_error_code": CodeVIPPending, "next_retry_at": nil,
 	})
 	s.PublishID(ctx, id)
 	return err
@@ -497,7 +509,7 @@ func (s *Service) CheckPendingStatus(ctx context.Context) error {
 	}
 	now := s.Now().UTC()
 	rows, err := s.Transactions().WhereIn("digiflazz_status", "pending", "processing").
-		Where("payment_status", "settlement").Where("last_error_code", "VIP_PENDING").WhereNotNull("provider_trx_id").
+		Where("payment_status", "settlement").Where("last_error_code", CodeVIPPending).WhereNotNull("provider_trx_id").
 		Where("updated_at", "<", now.Add(-5*time.Minute)).Where("created_at", ">", now.Add(-72*time.Hour)).
 		OrderBy("id").Limit(20).Get(ctx)
 	if err != nil {
@@ -566,7 +578,7 @@ func (s *Service) ForceRetry(ctx context.Context, id int64) (models.Transaction,
 		return t, false, nil
 	}
 	vals := map[string]any{"next_retry_at": s.Now().UTC()}
-	if deref(t.LastErrorCode) == "VIP_PENDING" {
+	if deref(t.LastErrorCode) == CodeVIPPending {
 		vals["last_error_code"] = nil
 	}
 	if err := s.set(ctx, id, vals); err != nil {

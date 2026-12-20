@@ -15,6 +15,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/services/ipaymu"
+	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
 )
 
@@ -121,6 +122,9 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		}
 		if t.PaidAt == nil {
 			vals["paid_at"] = h.Svc.Now().UTC()
+		}
+		if t.PaymentStatus != "settlement" && !toko.Done(t.DigiflazzStatus) {
+			vals["next_retry_at"] = h.Svc.Now().UTC().Add(toko.SafetyRetry)
 		}
 	}
 	if _, err := h.Svc.Transactions().Where("id", t.ID).Update(ctx, vals); err != nil {

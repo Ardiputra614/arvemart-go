@@ -30,6 +30,7 @@ type fakeIpaymu struct {
 	status   map[string]int    // trx id -> 1/2/3
 	refs     map[string]string // trx id -> ReferenceId yang dijawab saat cek status
 	fail     bool
+	qr       string // QrString jawaban QRIS (kosong = bawaan)
 }
 
 func newFakeIpaymu(t *testing.T) *fakeIpaymu {
@@ -70,6 +71,9 @@ func newFakeIpaymu(t *testing.T) *fakeIpaymu {
 				data["PaymentNo"] = "8808123456789"
 			case "qris":
 				data["QrString"] = "00020101021226670016COM.NOBUBANK.WWW"
+				if f.qr != "" {
+					data["QrString"] = f.qr
+				}
 			case "cstore":
 				data["PaymentNo"] = "ALFA12345"
 			}

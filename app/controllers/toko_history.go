@@ -235,7 +235,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 	if d.Status == "pending" {
 		switch d.PaymentType {
 		case "qris":
-			if deref(t.IpaymuQRString) != "" {
+			if toko.QRString(t) != "" {
 				d.QR = "/history/" + url.PathEscape(t.OrderID) + "/qr.png"
 			}
 		case "cstore":

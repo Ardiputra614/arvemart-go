@@ -117,10 +117,26 @@ var errorCodes = map[string]string{
 
 // ErrorDescription menjelaskan kode last_error_code.
 func ErrorDescription(code string) string {
-	if d, ok := errorCodes[code]; ok {
+	if d, ok := lookupCode(errorCodes, code); ok {
 		return d
 	}
 	return "Kesalahan tidak diketahui"
+}
+
+// lookupCode mencari kode di peta, juga kode yang tersimpan terpotong 10
+// karakter (kolom last_error_code VARCHAR(10), mis. "VIP_PENDIN").
+func lookupCode(m map[string]string, code string) (string, bool) {
+	if d, ok := m[code]; ok {
+		return d, true
+	}
+	if len(code) == 10 {
+		for k, d := range m {
+			if len(k) > 10 && k[:10] == code {
+				return d, true
+			}
+		}
+	}
+	return "", false
 }
 
 // rcDescriptions sama dengan RC_DESCRIPTIONS di lib/utils.ts.
@@ -162,7 +178,7 @@ func PageErrorDescription(code string) string {
 	if code == "" {
 		return ""
 	}
-	if d, ok := pageErrorDescriptions[code]; ok {
+	if d, ok := lookupCode(pageErrorDescriptions, code); ok {
 		return d
 	}
 	return "Error tidak dikenal"

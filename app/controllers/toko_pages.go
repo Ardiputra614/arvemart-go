@@ -349,10 +349,10 @@ func backWith(c *web.Context, path string, e validate.Errors) error {
 // QR: GET /history/{orderid}/qr.png, gambar QRIS untuk dipindai/diunduh.
 func (h TokoPages) QR(c *web.Context) error {
 	t, err := h.Svc.LoadOrder(c.Context(), c.Param("orderid"))
-	if err != nil || deref(t.IpaymuQRString) == "" {
+	if err != nil || toko.QRString(t) == "" {
 		return c.Text(404, "QR tidak ditemukan")
 	}
-	png, err := qrcode.Encode(deref(t.IpaymuQRString), qrcode.High, 512)
+	png, err := qrcode.Encode(toko.QRString(t), qrcode.High, 512)
 	if err != nil {
 		return err
 	}

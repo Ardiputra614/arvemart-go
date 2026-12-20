@@ -297,7 +297,7 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 	if e.vip.orderCount() != 1 || e.vip.orders[0].Get("service") != "ML86" || e.vip.orders[0].Get("data_no") != "555" || e.vip.orders[0].Get("type") != "order" {
 		t.Fatalf("order VIP = %+v", e.vip.orders)
 	}
-	if deref(tr.ProviderTrxID) != "VIP-1" || deref(tr.LastErrorCode) != "VIP_PENDING" || tr.DigiflazzStatus != "pending" || tr.SaldoDebitedAt == nil || tr.NextRetryAt != nil {
+	if deref(tr.ProviderTrxID) != "VIP-1" || deref(tr.LastErrorCode) != toko.CodeVIPPending || tr.DigiflazzStatus != "pending" || tr.SaldoDebitedAt == nil || tr.NextRetryAt != nil {
 		t.Fatalf("setelah order = %+v", tr)
 	}
 	if got := e.saldo(t); got != saldo-19000 {
@@ -892,4 +892,47 @@ func TestPostpaidSyncKeepsSlug(t *testing.T) {
 	if r = e.svc.SyncProducts(ctx, toko.SyncPostpaid, ""); r.Data.Updated != 0 {
 		t.Fatalf("sync ulang pasca = %+v", r)
 	}
+}
+
+func TestLostQueueJobIsPickedUpBySchedule(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	process := e.svc.Dispatch
+	e.svc.Dispatch = func(context.Context, int64, time.Duration) {} // job hilang (server restart)
+	tr := e.paidTx(t, s, "123")
+	if tr.PaymentStatus != "settlement" || tr.NextRetryAt == nil || e.vip.orderCount() != 0 {
+		t.Fatalf("setelah lunas = %+v", tr)
+	}
+	e.svc.Dispatch = process
+	_ = e.svc.RunDueRetries(context.Background())
+	if e.vip.orderCount() != 0 {
+		t.Fatal("jadwal cadangan berjalan terlalu cepat")
+	}
+	e.svc.Now = func() time.Time { return time.Now().Add(toko.SafetyRetry + time.Minute) }
+	_ = e.svc.RunDueRetries(context.Background())
+	got := e.tx(t, tr.OrderID)
+	if e.vip.orderCount() != 1 || deref(got.LastErrorCode) != toko.CodeVIPPending || got.NextRetryAt != nil {
+		t.Fatalf("jadwal cadangan tidak memproses: %+v", got)
+	}
+}
+
+func TestLongQRStringKeptOutOfColumn(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	long := "000201" + strings.Repeat("9", 300)
+	e.ip.mu.Lock()
+	e.ip.qr = long
+	e.ip.mu.Unlock()
+	c := e.c
+	c.Get("/mobile-legends")
+	res := c.Post("/mobile-legends", arvestest.Form{"field1": "1", "field2": "2", "product_id": fmt.Sprint(s.diamond.ID),
+		"payment_method_id": fmt.Sprint(s.qris.ID), "customer_name": "B", "wa_pembeli": "0812", "agreed": "1"})
+	loc := res.Header.Get("Location")
+	tr := e.tx(t, strings.TrimPrefix(loc, "/history/"))
+	if tr.IpaymuQRString != nil || toko.QRString(tr) != long {
+		t.Fatalf("QR panjang: kolom %v", tr.IpaymuQRString)
+	}
+	c.Get(loc).AssertOK().AssertSee(loc + "/qr.png")
+	c.Get(loc + "/qr.png").AssertOK()
+	c.Get("/api/history/" + strings.TrimPrefix(loc, "/history/")).AssertOK().AssertSee(long)
 }
