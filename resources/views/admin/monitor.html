@@ -1,0 +1,59 @@
+{{/* layout: admin */}}
+{{$root := .}}
+<div data-autorefresh="30"></div>
+<div class="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+  <div>
+    <h1>Job Monitor</h1>
+    <p class="m-0 text-sm text-gray-500">Proses topup ke provider, retry dan cut off. Halaman diperbarui tiap 30 detik.</p>
+  </div>
+  <a href="/admin/monitor?tab={{.Tab}}" class="adm-btn adm-btn-plain">Refresh</a>
+</div>
+<nav class="mb-5 flex gap-2" aria-label="Tab monitor">
+  <a href="/admin/monitor?tab=pending" class="adm-btn {{if eq .Tab "pending"}}adm-btn-primary{{else}}adm-btn-plain{{end}}">Pending Jobs ({{len .Pending}})</a>
+  <a href="/admin/monitor?tab=retry" class="adm-btn {{if eq .Tab "retry"}}adm-btn-primary{{else}}adm-btn-plain{{end}}">Retry Jobs ({{len .Retries}})</a>
+  <a href="/admin/monitor?tab=stats" class="adm-btn {{if eq .Tab "stats"}}adm-btn-primary{{else}}adm-btn-plain{{end}}">Statistics</a>
+</nav>
+
+{{if eq .Tab "stats"}}
+<div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Pending</p><p class="text-2xl font-bold">{{.S.TotalPending}}</p><p class="text-xs text-gray-400">VIP {{.S.PendingVIPReseller}} · Digiflazz {{.S.PendingDigiflazz}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Success</p><p class="text-2xl font-bold text-emerald-600">{{.S.TotalSuccess}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Failed</p><p class="text-2xl font-bold text-red-600">{{.S.TotalFailed}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Cut Off</p><p class="text-2xl font-bold text-amber-600">{{.S.TotalCutoff}}</p></div>
+</div>
+<div class="adm-card">
+  <h3 class="mt-0 text-lg font-semibold">Retry Statistics</h3>
+  <dl class="adm-dl">
+    <dt>Average Retry Count</dt><dd>{{.S.AverageRetryCount}}</dd>
+    <dt>Retry terjadwal</dt><dd>{{.S.TotalRetryJobs}}</dd>
+    <dt>Next Hour Retry Jobs</dt><dd>{{.S.NextHourRetryJobs}}</dd>
+    <dt>Overdue Jobs</dt><dd>{{.S.OverdueJobs}}</dd>
+  </dl>
+</div>
+{{else}}
+{{$rows := .Pending}}{{if eq .Tab "retry"}}{{$rows = .Retries}}{{end}}
+<div class="adm-card overflow-hidden p-0">
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th>Order ID</th><th>Provider</th><th>Status</th><th>Info</th><th>Error</th><th>Next Retry</th><th>Actions</th></tr></thead>
+      <tbody>
+      {{range $rows}}
+      <tr>
+        <td><a href="/admin/monitor/{{.OrderID}}" class="font-mono text-xs no-underline hover:underline">{{.OrderID}}</a><div class="text-xs text-gray-500">{{str .ProductName}}</div></td>
+        <td>{{.Provider}}</td>
+        <td>{{template "components/admin-status" .DigiflazzStatus}}{{if eq .Type "cutoff"}} <span class="adm-badge tone-orange">Cut off</span>{{end}}</td>
+        <td class="text-xs">Attempt: {{.RetryCount}}/{{$root.Max}}<div class="text-gray-500">{{str .StatusMessage}}</div></td>
+        <td class="text-xs">{{with str .LastErrorCode}}<span class="font-mono">{{.}}</span>{{end}}<div class="text-gray-500">{{.ErrDesc}}</div></td>
+        <td class="text-xs">{{tglp .NextRetryAt}}</td>
+        <td>{{if or (eq .DigiflazzStatus "pending") (eq .DigiflazzStatus "processing")}}
+          <form method="post" action="/admin/monitor/{{.OrderID}}/force" data-confirm="Paksa proses ulang {{.OrderID}}?">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-primary">Force Retry</button></form>
+        {{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="p-10 text-center text-gray-500">No jobs found<br><span class="text-xs">All jobs are processed successfully</span></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,29 @@
+{{/* layout: admin */}}
+{{$root := .}}
+{{with .T}}
+<div class="mb-5 flex items-center justify-between gap-3">
+  <h1>Job Details</h1>
+  <a href="/admin/monitor" class="adm-btn adm-btn-plain">Close</a>
+</div>
+<div class="adm-card">
+  <dl class="adm-dl">
+    <dt>Order ID</dt><dd class="font-mono"><a href="/admin/transaction/{{.OrderID}}">{{.OrderID}}</a></dd>
+    <dt>Transaction ID</dt><dd class="font-mono">{{or (str .TransactionID) "-"}}</dd>
+    <dt>Provider</dt><dd>{{.Provider}}</dd>
+    <dt>Status</dt><dd>{{template "components/admin-status" .DigiflazzStatus}}</dd>
+    <dt>Retry Count</dt><dd>{{.RetryCount}} / {{$root.Max}}</dd>
+    <dt>Status Message</dt><dd>{{or (str .StatusMessage) "-"}}</dd>
+    <dt>Last Error Code</dt><dd>{{or (str .LastErrorCode) "-"}} {{$root.ErrDesc}}</dd>
+    <dt>Next Retry</dt><dd>{{tgl .NextRetryAt}}</dd>
+    <dt>Created At</dt><dd>{{tgl .CreatedAt}}</dd>
+    <dt>Updated At</dt><dd>{{tgl .UpdatedAt}}</dd>
+    <dt>Job Type</dt><dd>{{$root.Type}}</dd>
+  </dl>
+  {{if or (eq .DigiflazzStatus "pending") (eq .DigiflazzStatus "processing")}}
+  <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4">{{csrf_field $root}}<input type="hidden" name="back" value="/admin/monitor/{{.OrderID}}"><button class="adm-btn adm-btn-primary">Force Retry</button></form>
+  {{end}}
+</div>
+{{range $root.JSON}}
+<div class="adm-card mt-5"><h2>{{.Label}}</h2><pre class="m-0 max-h-80 overflow-auto rounded-lg bg-gray-900 p-4 text-xs text-gray-100">{{.Text}}</pre></div>
+{{end}}
+{{end}}

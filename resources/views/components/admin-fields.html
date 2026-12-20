@@ -1,0 +1,33 @@
+{{- /* Isian form admin: dict "Root" $ "Fields" []Field "Errors" map */ -}}
+{{$errs := .Errors}}
+  {{range .Fields}}
+  {{$err := index $errs .Name}}
+  {{if eq .Type "hidden"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+  {{else if eq .Type "checkbox"}}
+  <div class="flex items-center gap-2 md:col-span-1">
+    <input type="checkbox" id="f-{{.Name}}" name="{{.Name}}" value="1" class="h-4 w-4"{{if .Checked}} checked{{end}}><input type="hidden" name="{{.Name}}" value="0">
+    <label for="f-{{.Name}}" class="text-sm text-gray-700">{{.Label}}</label>
+    {{if $err}}<span class="adm-err">{{$err}}</span>{{end}}
+  </div>
+  {{else}}
+  <div class="{{if or .Wide (eq .Type "textarea") (eq .Type "editor") (eq .Type "json")}}md:col-span-2{{end}}">
+    <label for="f-{{.Name}}" class="adm-label">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+    {{if eq .Type "select"}}
+    <select id="f-{{.Name}}" name="{{.Name}}" class="adm-input"{{if .Required}} required{{end}}>
+      {{$v := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    {{else if or (eq .Type "textarea") (eq .Type "json")}}
+    <textarea id="f-{{.Name}}" name="{{.Name}}" rows="{{or .Rows 4}}" class="adm-input{{if eq .Type "json"}} font-mono text-xs{{end}}" placeholder="{{.Placeholder}}"{{if .Required}} required{{end}}>{{.Value}}</textarea>
+    {{else if eq .Type "editor"}}
+    {{template "components/admin-editor" .}}
+    {{else if eq .Type "file"}}
+    {{if .Img}}<div class="mb-2 flex items-center gap-3"><img src="{{.Img}}" alt="Gambar sekarang" class="h-16 w-auto rounded-lg border border-gray-200 object-contain" loading="lazy">{{if .Remove}}<label class="flex items-center gap-1 text-xs text-red-600"><input type="checkbox" name="{{.Remove}}" value="1"> Hapus gambar</label>{{end}}</div>{{end}}
+    <input id="f-{{.Name}}" type="file" name="{{.Name}}" accept="image/jpeg,image/png,image/webp,image/gif" class="adm-input">
+    {{else}}
+    <input id="f-{{.Name}}" type="{{if eq .Type "datetime"}}datetime-local{{else}}{{.Type}}{{end}}" name="{{.Name}}" value="{{.Value}}" class="adm-input" placeholder="{{.Placeholder}}"{{if .Step}} step="{{.Step}}"{{end}}{{if .Min}} min="{{.Min}}"{{end}}{{if .Required}} required{{end}}{{if eq .Type "password"}} autocomplete="new-password"{{end}}>
+    {{end}}
+    {{if $err}}<span class="adm-err">{{$err}}</span>{{end}}
+    {{if .Help}}<span class="adm-help">{{.Help}}</span>{{end}}
+  </div>
+  {{end}}
+  {{end}}

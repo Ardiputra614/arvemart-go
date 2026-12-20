@@ -88,6 +88,65 @@
   .pill { @apply flex items-center rounded-full bg-gray-800 px-3 py-1; }
 }
 
+/* admin (tahap 3): tema terang seperti app/admin di arvemart-nextjs */
+@layer components {
+  .adm { @apply min-h-screen bg-gray-50 text-gray-900; }
+  .adm a { @apply text-indigo-600; }
+  .adm h1 { @apply mb-1 text-2xl font-bold text-gray-900; }
+  .adm h2 { @apply mt-0 mb-3 text-lg font-semibold text-gray-900; }
+  .adm-side { @apply fixed inset-y-0 left-0 z-40 hidden w-64 overflow-y-auto border-r border-gray-200 bg-white lg:block; }
+  .adm-nav { @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 no-underline hover:bg-gray-100; }
+  .adm .adm-nav { @apply text-gray-700; }
+  .adm .adm-nav-on { @apply bg-indigo-50 text-indigo-700; }
+  .adm-top { @apply sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 bg-white/95 px-4 backdrop-blur-sm lg:px-8; }
+  .adm-main { @apply mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8; }
+  .adm-card { @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-sm; }
+  .adm-input { @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20; }
+  .adm-label { @apply mb-1 block text-sm font-medium text-gray-700; }
+  .adm-err { @apply mt-1 block text-xs text-red-600; }
+  .adm-help { @apply mt-1 block text-xs text-gray-500; }
+  .adm-btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border-0 px-4 py-2 text-sm font-medium no-underline transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .adm .adm-btn-primary { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
+  .adm .adm-btn-dark { @apply bg-gray-900 text-white hover:bg-black; }
+  .adm .adm-btn-plain { @apply border border-gray-200 bg-white text-gray-700 hover:bg-gray-50; }
+  .adm .adm-btn-danger { @apply bg-red-500 text-white hover:bg-red-600; }
+  .adm .adm-btn-warn { @apply bg-amber-500 text-white hover:bg-amber-600; }
+  .adm .adm-btn-ok { @apply bg-emerald-600 text-white hover:bg-emerald-700; }
+  .adm-sm { @apply px-3 py-1.5 text-xs; }
+  .adm-table { @apply w-full text-left text-sm; }
+  .adm-table th { @apply bg-gray-50 px-4 py-3 text-xs font-semibold tracking-wide text-gray-500 uppercase; }
+  .adm-table td { @apply border-t border-gray-100 px-4 py-3 align-top; }
+  .adm-table tr:hover td { @apply bg-gray-50/60; }
+  .adm-badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .tone-green { @apply bg-emerald-100 text-emerald-700; }
+  .tone-red { @apply bg-red-100 text-red-700; }
+  .tone-amber { @apply bg-amber-100 text-amber-700; }
+  .tone-blue { @apply bg-blue-100 text-blue-700; }
+  .tone-gray { @apply bg-gray-100 text-gray-600; }
+  .tone-indigo { @apply bg-indigo-100 text-indigo-700; }
+  .tone-pink { @apply bg-pink-100 text-pink-700; }
+  .tone-orange { @apply bg-orange-100 text-orange-700; }
+  .adm-flash { @apply mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800; }
+  .adm-alert { @apply mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700; }
+  .adm-stat { @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-sm; }
+  .adm-stat p { @apply m-0; }
+  .adm-dl { @apply grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2; }
+  .adm-dl dt { @apply text-gray-500; }
+  .adm-dl dd { @apply m-0 font-medium break-all text-gray-900; }
+  .adm-prose { @apply max-w-none text-sm leading-relaxed text-gray-800; }
+  .adm-prose h1, .adm-prose h2, .adm-prose h3 { @apply mt-4 mb-2 font-semibold; }
+  .adm-prose ul { @apply list-disc pl-6; }
+  .adm-prose ol { @apply list-decimal pl-6; }
+  .adm-prose blockquote { @apply border-l-4 border-gray-300 pl-3 text-gray-600; }
+  .adm-prose img { @apply h-auto max-w-full rounded-lg; }
+  .adm-editor { @apply min-h-64 rounded-b-lg border border-gray-300 bg-white p-3 text-sm outline-none focus:border-indigo-500; }
+  .adm-tool { @apply cursor-pointer rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100; }
+  .adm-bar { @apply h-2 w-full overflow-hidden rounded-full; }
+  .adm-bar::-webkit-progress-bar { @apply rounded-full bg-gray-100; }
+  .adm-bar::-webkit-progress-value { @apply rounded-full bg-emerald-500; }
+  .adm-bar::-moz-progress-bar { @apply rounded-full bg-emerald-500; }
+}
+
 @media print {
   .topnav, footer, .chat-cs, .no-print { display: none !important; }
   body { background: #fff; color: #111; }

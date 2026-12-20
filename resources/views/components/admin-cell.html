@@ -1,0 +1,10 @@
+{{- /* Satu sel tabel admin (Cell) */ -}}
+<div class="flex items-start gap-3">
+  {{- if .Img}}<img src="{{.Img}}" alt="" class="h-10 w-10 shrink-0 rounded-lg border border-gray-100 object-contain" loading="lazy" width="40" height="40">{{end}}
+  <div class="min-w-0">
+    {{- if .Text}}{{if .Link}}<a href="{{.Link}}" class="font-medium no-underline hover:underline{{if .Mono}} font-mono text-xs{{end}}">{{.Text}}</a>{{else}}<span class="{{if .Mono}}font-mono text-xs{{else}}font-medium text-gray-900{{end}}">{{.Text}}</span>{{end}}{{end}}
+    {{- if .Badge}} <span class="adm-badge tone-{{or .Tone "gray"}}">{{.Badge}}</span>{{end}}
+    {{- if .Extra}}<div class="mt-1 flex flex-wrap gap-1">{{range .Extra}}<span class="adm-badge tone-{{or .Tone "gray"}}">{{.Text}}</span>{{end}}</div>{{end}}
+    {{- if .Sub}}<div class="mt-0.5 text-xs break-words text-gray-500">{{.Sub}}</div>{{end}}
+  </div>
+</div>

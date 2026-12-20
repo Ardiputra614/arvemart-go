@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"arvemart-go/app/htmlaman"
 	"arvemart-go/app/services/wa"
 )
 
@@ -15,6 +16,8 @@ import (
 //	tgl   "20 Desember 2026 14.05" di zona waktu toko
 //	tglp  "20 Des 2026 14.05"
 //	num   angka dengan titik ribuan tanpa "Rp"
+//	aman  HTML dari admin (blog, kebijakan) yang sudah dibersihkan
+//	teks  isi HTML sebagai teks polos (cuplikan)
 func Funcs(loc *time.Location) template.FuncMap {
 	if loc == nil {
 		loc = time.UTC
@@ -30,6 +33,8 @@ func Funcs(loc *time.Location) template.FuncMap {
 		"num":  func(v any) string { return wa.Rupiah(toFloat(v)) },
 		"tgl":  func(t any) string { return TanggalID(toTime(t), loc, false) },
 		"tglp": func(t any) string { return TanggalID(toTime(t), loc, true) },
+		"aman": htmlaman.HTML,
+		"teks": htmlaman.Text,
 	}
 }
 

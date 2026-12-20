@@ -1,0 +1,89 @@
+{{/* layout: admin */}}
+{{$root := .}}
+<div class="adm-card mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+  <div>
+    <h1>Margin Produk</h1>
+    <p class="m-0 text-sm text-gray-500">Aturan margin per kategori provider. Harga jual dihitung otomatis saat sync: <span class="font-medium text-gray-700">harga jual = harga VIP + margin kategori</span>.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <form method="post" action="/admin/margin/categories/refresh">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-plain">Tarik Kategori dari Katalog</button></form>
+    <form method="post" action="/admin/margin/import">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-plain">Buat Baris Margin</button></form>
+    <form method="post" action="/admin/margin/recalc" data-confirm="Hitung ulang harga jual SEMUA produk dari aturan margin sekarang? Sync 10 menit juga akan melakukan ini otomatis.">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-warn">Hitung Ulang Harga</button></form>
+  </div>
+</div>
+
+<div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Kategori</p><p class="text-2xl font-bold">{{len .Rules}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Produk Termasuk Kategori</p><p class="text-2xl font-bold">{{.TotalProducts}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Margin Default</p><p class="text-2xl font-bold">{{or .Default "belum ada"}}</p>{{if not .Default}}<p class="text-xs text-amber-600">Belum ada margin default. Tambahkan kategori * supaya kategori baru tidak dijual seharga modal.</p>{{end}}</div>
+</div>
+
+<div class="adm-card mb-5">
+  <h2>Tambah Aturan Margin</h2>
+  <form method="post" action="/admin/margin" class="grid grid-cols-1 gap-3 md:grid-cols-6">
+    {{csrf_field .}}
+    <input type="hidden" name="provider" value="{{.Provider}}">
+    <label class="md:col-span-2"><span class="adm-label">Kategori</span>
+      <input name="category" list="margin-cats" class="adm-input" placeholder="Pilih atau ketik, * = default" required maxlength="255">
+      <datalist id="margin-cats"><option value="*">{{range .CatOptions}}<option value="{{.}}">{{end}}</datalist>
+    </label>
+    <label><span class="adm-label">Tipe Margin</span>
+      <select name="margin_type" class="adm-input"><option value="flat">Flat (Rp)</option><option value="percentage">Persen (%)</option><option value="mixed">Campuran</option></select></label>
+    <label><span class="adm-label">Nominal (Rp)</span><input type="number" name="nominal_margin" min="0" value="0" class="adm-input"></label>
+    <label><span class="adm-label">Persen (%)</span><input type="number" name="percentage_margin" min="0" step="any" value="0" class="adm-input"></label>
+    <label><span class="adm-label">Urutan</span><input type="number" name="sort_order" value="0" class="adm-input"></label>
+    <div class="md:col-span-6"><button class="adm-btn adm-btn-primary">+ Tambah Margin</button></div>
+  </form>
+</div>
+
+<div class="adm-card mb-5 overflow-hidden p-0">
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th>Kategori</th><th>Tipe Margin</th><th>Margin</th><th>Produk</th><th>Urutan</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      {{range .Rules}}
+      <tr>
+        <td class="font-medium">{{if eq .Category "*"}}* (default){{else}}{{.Category}}{{end}}</td>
+        <td>{{.MarginType}}</td>
+        <td>{{.Rule}}</td>
+        <td>{{.Products}}</td>
+        <td>{{.SortOrder}}</td>
+        <td>{{if .IsActive}}<span class="adm-badge tone-green">Aktif</span>{{else}}<span class="adm-badge tone-red">Nonaktif</span>{{end}}</td>
+        <td><div class="flex flex-wrap gap-2">
+          <a href="/admin/margin/{{.ID}}/edit" class="adm-btn adm-sm adm-btn-warn">Edit</a>
+          <form method="post" action="/admin/margin/{{.ID}}/delete" data-confirm="Hapus margin {{.Category}}?">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-danger">Hapus</button></form>
+        </div></td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="p-10 text-center text-gray-500">Belum ada aturan margin. Tarik kategori dari katalog lalu buat baris margin.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="adm-card">
+  <div class="mb-3 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+    <h2 class="m-0">Kategori Provider ({{len .Cats}})</h2>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="/admin/margin/categories/backfill">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-sm adm-btn-plain">Lengkapi dari Data Produk</button></form>
+      <form method="post" action="/admin/margin/categories" class="flex gap-2">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><input name="category" class="adm-input" placeholder="Kategori baru" required maxlength="255"><button class="adm-btn adm-sm adm-btn-dark">Tambah</button></form>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th>Kategori</th><th>Produk</th><th>Margin</th><th>Sync</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {{range .Cats}}
+      <tr>
+        <td>{{.Category}}</td><td>{{.ProductCount}}</td><td>{{if index $root.HasMargin (lower .Category)}}<span class="adm-badge tone-green">Ada</span>{{else}}<span class="adm-badge tone-amber">Belum</span>{{end}}</td><td class="text-xs text-gray-500">{{tglp .LastSyncAt}}</td>
+        <td>{{if .IsActive}}<span class="adm-badge tone-green">Aktif</span>{{else}}<span class="adm-badge tone-gray">Nonaktif</span>{{end}}</td>
+        <td><form method="post" action="/admin/margin/categories/{{.ID}}/toggle">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-plain">{{if .IsActive}}Nonaktifkan{{else}}Aktifkan{{end}}</button></form></td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="p-6 text-center text-gray-500">Belum ada kategori provider.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>

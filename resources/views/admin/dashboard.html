@@ -1,0 +1,62 @@
+{{/* layout: admin */}}
+<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="m-0 text-sm text-gray-500">Diperbarui pukul {{.Updated}} WIB</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="/admin/dashboard" class="adm-btn adm-btn-plain">Refresh</a>
+    <form method="get" action="/admin/dashboard/report" class="flex flex-wrap items-center gap-2">
+      <label class="sr-only" for="r-from">Dari</label><input id="r-from" type="date" name="from" value="{{.From}}" class="adm-input w-auto" required>
+      <label class="sr-only" for="r-to">Sampai</label><input id="r-to" type="date" name="to" value="{{.To}}" class="adm-input w-auto" required>
+      <button class="adm-btn adm-btn-primary">Generate Report (CSV)</button>
+    </form>
+  </div>
+</div>
+
+<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Pengguna</p><p class="mt-2 text-2xl font-bold">{{num .S.TotalUsers}}</p><p class="text-xs text-gray-400">pengguna terdaftar</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Revenue</p><p class="mt-2 text-2xl font-bold">{{rp .S.TotalRevenue}}</p><p class="text-xs text-gray-400">transaksi lunas</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Transaksi</p><p class="mt-2 text-2xl font-bold">{{num .S.TotalOrders}}</p><p class="text-xs text-gray-400">lunas + pending</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Menunggu Konfirmasi</p><p class="mt-2 text-2xl font-bold">{{num .S.PendingOrders}}</p><p class="text-xs text-gray-400">transaksi pending</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Profit</p><p class="mt-2 text-2xl font-bold">{{rp .S.TotalProfit}}</p><p class="text-xs text-gray-400">transaksi lunas</p></div>
+</div>
+
+<div class="adm-card mb-6">
+  <p class="mb-4 text-[11px] font-semibold tracking-widest text-gray-500 uppercase">Ringkasan Status Transaksi</p>
+  <div class="grid grid-cols-2 gap-6 sm:grid-cols-4">
+    <div><p class="m-0 text-xs text-gray-500">Berhasil</p><p class="m-0 text-xl font-bold text-emerald-600">{{num .S.SuccessOrders}}</p></div>
+    <div><p class="m-0 text-xs text-gray-500">Pending</p><p class="m-0 text-xl font-bold text-amber-600">{{num .S.PendingOrders}}</p></div>
+    <div><p class="m-0 text-xs text-gray-500">Gagal</p><p class="m-0 text-xl font-bold text-red-600">{{num .S.FailedOrders}}</p></div>
+    <div><p class="m-0 text-xs text-gray-500">Success Rate</p><p class="m-0 text-xl font-bold text-indigo-600">{{.Rate}}%</p></div>
+  </div>
+  <div class="mt-5">
+    <div class="mb-1.5 flex justify-between text-xs"><span>Tingkat keberhasilan transaksi</span><span class="font-semibold text-gray-700">{{.Rate}}%</span></div>
+    <progress class="adm-bar" max="100" value="{{.RateInt}}">{{.Rate}}%</progress>
+  </div>
+</div>
+
+<div class="adm-card overflow-hidden p-0">
+  <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+    <h2 class="m-0">Transaksi Terbaru</h2>
+    <a href="/admin/transaction" class="text-xs font-medium no-underline">Lihat semua →</a>
+  </div>
+  <div class="divide-y divide-gray-100">
+    {{range .Recent}}
+    <a href="/admin/transaction/{{.OrderID}}" class="flex items-center gap-4 px-6 py-4 no-underline hover:bg-gray-50">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-600">{{.Abbr}}</span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-sm font-semibold text-gray-900">{{with .ProductName}}{{.}}{{else}}—{{end}}</span>
+        <span class="block truncate text-xs text-gray-500">{{.CustomerNo}}{{with .Category}} · {{.}}{{end}} · {{tglp .CreatedAt}}</span>
+      </span>
+      <span class="hidden shrink-0 text-right sm:block">
+        <span class="block text-sm font-semibold text-gray-900">{{rp .GrossAmount}}</span>
+        {{with .Profit}}{{if gt . 0.0}}<span class="block text-xs text-emerald-600">+{{rp .}}</span>{{end}}{{end}}
+      </span>
+      <span class="adm-badge tone-{{.Status.Tone}}">{{.Status.Text}}</span>
+    </a>
+    {{else}}
+    <p class="py-16 text-center text-sm text-gray-500">Belum ada transaksi</p>
+    {{end}}
+  </div>
+</div>
