@@ -185,7 +185,7 @@ func (c *Client) CheckStatus(ctx context.Context, transactionID string) (int, st
 // Status callback (fallback) tidak pernah dipakai untuk menandai lunas,
 // karena isi callback bisa dipalsukan siapa saja: lunas hanya dari hasil
 // cek ke iPaymu.
-func MapStatus(verified int, fallback string) string {
+func MapStatus(verified int, _ string) string {
 	switch verified {
 	case 1, 6:
 		return "settlement"
@@ -194,7 +194,6 @@ func MapStatus(verified int, fallback string) string {
 	case 2, 3, 4, 5:
 		return "failed"
 	}
-	_ = fallback
 	return "pending"
 }
 
