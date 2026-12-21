@@ -66,6 +66,7 @@ func newApp() (*foundation.App, error) {
 	if err != nil {
 		return nil, err
 	}
+	routes.RootFiles(app, publicFS)
 	routes.Web(app)
 	providers.Register(app)
 	console.Register(app)

@@ -166,6 +166,9 @@ func Handler(app *foundation.App) http.Handler {
 		public[p] = wrap(middleware.Maintenance(foundation.MaintenanceFile)(h))
 	}
 	h := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if trailingSlash(w, r) {
+			return
+		}
 		blogHost(r)
 		if r.Method == http.MethodPost {
 			if h, ok := hooks[r.URL.Path]; ok {
@@ -188,6 +191,24 @@ func Handler(app *foundation.App) http.Handler {
 		h = gzipHandler(h)
 	}
 	return h
+}
+
+// trailingSlash meniru Next (trailingSlash: false): /path/ dialihkan
+// permanen (308) ke /path supaya satu halaman hanya punya satu URL.
+func trailingSlash(w http.ResponseWriter, r *http.Request) bool {
+	p := r.URL.Path
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || len(p) < 2 || !strings.HasSuffix(p, "/") || strings.HasPrefix(p, "//") {
+		return false
+	}
+	to := strings.TrimRight(p, "/")
+	if to == "" {
+		to = "/"
+	}
+	if r.URL.RawQuery != "" {
+		to += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, to, http.StatusPermanentRedirect)
+	return true
 }
 
 // blogHost meniru middleware.ts Next: situs yang dibuka lewat subdomain
