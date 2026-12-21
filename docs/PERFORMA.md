@@ -47,7 +47,7 @@ Migrasi `2026_12_21_000001_index_kueri_utama` (hanya menambah index, dilewati bi
 
 | Aset | Mentah | Gzip level 1 (`gzip -1`, sama dengan server) |
 |---|---|---|
-| `app.css` (Tailwind, sudah diperkecil) | 108 KB | 20 KB |
+| `app.css` (Tailwind, sudah diperkecil) | 110 KB | 20 KB |
 | `toko.js` | 24 KB | 8 KB |
 | `arves.js` | 4 KB | 1,8 KB |
 | `admin.js` (hanya admin) | 5 KB | 2,3 KB |

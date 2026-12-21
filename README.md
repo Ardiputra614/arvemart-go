@@ -6,7 +6,7 @@ ARVEMART dibangun ulang dengan [ARVES GO](https://github.com/Ardiputra614/arves-
 - **URL sama:** halaman memakai alamat yang sama (`/login`, `/register`, `/verify?token=`, `/reset-password?token=`, `/profile`, dan seterusnya).
 - **SEO:** setiap halaman dirender di server dengan title, description, canonical dan Open Graph; ada `/sitemap.xml` dan `/robots.txt`. Halaman akun diberi `noindex`.
 
-Status: **tahap 1–4 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan.
+Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent, audit sampai rilis)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan, [docs/PARITAS.md](docs/PARITAS.md) untuk peta setiap halaman/API/fitur Next, [docs/RILIS.md](docs/RILIS.md) untuk langkah deploy dan daftar periksa go-live, [docs/PERFORMA.md](docs/PERFORMA.md) untuk hasil ukur.
 
 ## Menjalankan
 
@@ -37,6 +37,14 @@ TEST_DB_CONNECTION=mysql TEST_DB_DSN="user:pass@tcp(127.0.0.1:3306)/arvemart_tes
 
 CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termasuk skenario database lama yang tabelnya sudah ada.
 
+Alat audit:
+
+```bash
+go test -run XXX -bench Page -benchmem .                       # benchmark beranda dan halaman layanan (docs/PERFORMA.md)
+python3 scripts/paritas.py ../arvemart-nextjs                  # buat ulang docs/PARITAS.md
+python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sql>"   # migrasi di skema lama Next (lihat isi skrip)
+```
+
 ## Struktur
 
 | Folder | Isi |
@@ -56,6 +64,9 @@ CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termas
 | `database/migrations/sql/` | skema dasar MySQL dan PostgreSQL, disalin dari `arvemart-nextjs` |
 | `resources/views/` | tampilan HTML |
 | `resources/css/app.css` | sumber Tailwind CSS (dibangun tanpa Node oleh `arves`) |
+| `app/cachedata/` | cache tampilan di memori (profil, kategori, layanan, metode bayar, banner, produk per layanan), dibuang saat admin mengubah data dan setelah sync |
+| `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt`, `/readyz` |
+| `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
 
 ## Akun
 

@@ -12,7 +12,7 @@ import (
 )
 
 // Kompresi gzip (level tercepat) untuk jawaban teks (HTML, CSS, JS, JSON,
-// XML, SVG). Hasil ukur: CSS situs 108 KB menjadi 20 KB, halaman layanan
+// XML, SVG). Hasil ukur: CSS situs 110 KB menjadi 20 KB, halaman layanan
 // 54 KB menjadi 8 KB. Gambar, SSE (/realtime), permintaan Range dan
 // jawaban di bawah 1 KB tidak dikompres.
 // Matikan dengan COMPRESS=false bila reverse proxy sudah mengompres.

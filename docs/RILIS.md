@@ -1,0 +1,120 @@
+# Rilis: pindah dari arvemart-nextjs ke arvemart-go
+
+Panduan ini untuk memindahkan situs ARVEMART yang sedang berjalan (Next.js) ke versi ARVES GO **di database yang sama**. Tabel dan kolom tidak berubah; migrasi hanya menambah yang belum ada (tabel `migrations`, `schedule_locks`, `app_flags`, kolom dari `lib/migrate.ts` yang belum ada, dan empat index). Jadi versi Next tetap bisa dijalankan lagi di database itu (lihat [Kembali ke Next](#kembali-ke-versi-next)).
+
+## 1. Build
+
+```bash
+go install github.com/Ardiputra614/arves-go/cmd/arves@main
+arves build ./arvemart          # satu binary ~22 MB; tampilan, CSS, JS, favicon dan ads.txt ikut di dalamnya
+```
+
+Atau dengan Docker: `docker build -t arvemart .` (lihat `Dockerfile`). Semua perintah di bawah bisa dijalankan dengan binary (`./arvemart migrate`) atau dari kode (`go run . migrate`).
+
+## 2. Env wajib
+
+Salin `.env.example` menjadi `.env`, lalu isi:
+
+| Env | Isi | Dari .env Next |
+|---|---|---|
+| `APP_ENV` | `production` (`PRODUCTION` juga diterima) | `APP_ENV` |
+| `APP_KEY` | `arves key:generate` (wajib; mengenkripsi sesi). Simpan, jangan diganti tanpa `APP_PREVIOUS_KEYS` | – (pengganti `SECRET_JWT`) |
+| `APP_URL` | `https://arvemart.com` tanpa garis miring di akhir (canonical, sitemap, link email, `notifyUrl` iPaymu) | `APP_URL` / `NEXTAUTH_URL` |
+| `APP_PORT` | port lokal di belakang reverse proxy, misalnya `8080` | – |
+| `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli | – |
+| `DB_CONNECTION` | `mysql`, `mariadb` atau `postgres` | `DB_DRIVER` |
+| `DB_DSN` | MySQL/MariaDB: `user:pass@tcp(host:3306)/arvemart?parseTime=true`; PostgreSQL: `postgres://user:pass@host:5432/arvemart?sslmode=disable`. Zona waktu sesi otomatis UTC | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` |
+| `IPAYMU_VA`, `IPAYMU_API_KEY` | sama dengan Next. `IPAYMU_SANDBOX` kosong = production saat `APP_ENV=production` | sama |
+| `VIP_RESELLER_API_ID`, `VIP_RESELLER_API_KEY`, `VIP_RESELLER_SIGN` (opsional), `VIP_RESELLER_WEBHOOK_IPS`, `VIP_RESELLER_POSTPAID_ENABLED` | sama dengan Next | sama |
+| `WA_GATEWAY_URL`, `WA_GATEWAY_KEY`, `WA_ADMIN` | wa-gateway (`https://wa.arvepos.com`) dan kuncinya | `WA_ENGINE_URL` (diganti) |
+| `MAIL_DRIVER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP email verifikasi dan reset | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`/`APP_PASSWORD_GMAIL`, `SYSTEM_EMAIL` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | sama dengan Next | sama |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_GAGAL`, `TELEGRAM_CHAT_GANGGUAN` | opsional | sama |
+
+Tidak dipakai lagi: `SECRET_KEY`, `SECRET_JWT`, `REDIS_URL`, `COOKIE_DOMAIN`, `NEXT_PUBLIC_*`, `FRONTEND_URL`, `WA_ENGINE_URL`.
+
+Opsional: `COMPRESS=false` bila reverse proxy sudah mengompres; `SCHEDULE_IN_WEB=false` bila jadwal dijalankan sebagai proses terpisah; `LOG_CHANNEL=daily`; `BLOG_ADS_SCRIPT`; `ARVE_AGENT_*`.
+
+## 3. Migrasi dan data lama
+
+1. **Backup database** (`mysqldump --single-transaction` atau `pg_dump`).
+2. Hentikan aplikasi Next (supaya tidak ada dua aplikasi yang memproses pesanan yang sama).
+3. `./arvemart migrate` — aman di database lama: hanya membuat yang belum ada. Diuji di skema buatan `lib/schema.ts`/`lib/schema-pg.ts` dengan `scripts/uji-skema-lama.py`. Index baru dibuat dengan `CREATE INDEX` biasa (InnoDB dan PostgreSQL tetap melayani baca selama pembuatan; untuk tabel `transactions` yang sangat besar jalankan di jam sepi).
+4. **Sekali saja, hanya bila data lama ditulis dalam WIB** (Next di MySQL memakai `timezone: "+07:00"`, jadi data MySQL dari Next hampir pasti WIB): `./arvemart waktu:utc --dari=+07:00 --yakin`. Perintah ini menggeser semua kolom waktu (termasuk `updated_at`) ke UTC dan menolak dijalankan dua kali (tabel `app_flags`). Untuk PostgreSQL periksa dulu satu transaksi yang jamnya diketahui; jalankan hanya bila tersimpan sebagai WIB.
+5. Pengguna perlu masuk ulang sekali (cookie JWT lama tidak dipakai). Password lama tetap berlaku.
+
+## 4. Jadwal dan antrean
+
+- Bawaan: jadwal (retry tiap menit, kedaluwarsa tiap menit, cek status VIP tiap 5 menit, sync produk tiap 10 menit, laporan ARVE Agent) dan antrean topup berjalan **di proses web**. Kunci jadwal di tabel `schedule_locks` membuat tiap jadwal hanya jalan di satu proses.
+- Saat berhenti (SIGTERM), aplikasi menunggu order yang sedang dikirim ke VIP sampai tersimpan (paling lama 30 detik) sebelum menutup database. Beri systemd/Docker waktu berhenti minimal 45 detik (`TimeoutStopSec=45`, `stop_grace_period: 45s`).
+- Antrean `QUEUE_DRIVER=memory` (bawaan): job yang tertunda hilang saat restart, tetapi setiap transaksi lunas punya `next_retry_at` sehingga jadwal retry tetap memprosesnya. Untuk antrean yang bertahan restart: `QUEUE_DRIVER=database` dan jalankan `./arvemart queue:work` sebagai proses kedua.
+- Bila memakai beberapa proses web, cache tampilan per proses bisa telat paling lama 1 menit setelah admin mengubah data.
+
+## 5. Reverse proxy
+
+Contoh Nginx (Caddy serupa):
+
+```nginx
+server {
+    server_name arvemart.com www.arvemart.com blog.arvemart.com;
+    client_max_body_size 6m;            # upload gambar admin maksimal 5 MB
+    location /realtime {                # status transaksi (SSE)
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+- `Host` wajib diteruskan: subdomain `blog.*` menampilkan `/blog` seperti `middleware.ts` Next.
+- Webhook `POST /api/webhook/ipaymu` dan `/api/webhook/vipreseller` harus sampai tanpa diubah; IP VIP Reseller (178.248.73.218) harus terlihat sebagai IP klien (atur `TRUSTED_PROXIES`).
+- HTTPS di proxy. Cookie sesi otomatis `Secure` saat `APP_ENV=production`.
+
+## 6. Health check
+
+- `GET /healthz` — proses hidup (tanpa database).
+- `GET /readyz` — 200 bila database bisa dihubungi, 503 bila tidak. Pakai ini untuk load balancer/pemantau.
+
+## 7. Daftar periksa sebelum go-live
+
+Kerjakan di server staging dengan database salinan, lalu sekali lagi di production.
+
+- [ ] `./arvemart migrate` dan (bila perlu) `waktu:utc` sukses; `/readyz` 200.
+- [ ] **iPaymu sandbox** (`IPAYMU_SANDBOX=true`): buat pesanan dengan VA, QRIS, minimarket dan e-wallet; bayar di simulator sandbox; pastikan callback masuk dan status menjadi lunas. **Wajib**: cek status sekarang memakai endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode 1/6 = lunas); lihat log `iPaymu callback` bila status tetap pending. Uji juga callback palsu (`curl` dengan `status=berhasil` tanpa membayar) harus tetap pending.
+- [ ] Pesanan yang dibiarkan kedaluwarsa lalu dibayar (VA sandbox) dibuka lagi dan dikirim.
+- [ ] **VIP Reseller**: satu pesanan nominal kecil sungguhan; callback dari 178.248.73.218 diterima (cek log `VIP-Reseller webhook`), status sukses dan SN tampil; `saldo_vip` berkurang sekali. Sync produk dari admin berhasil; harga jual sesuai margin.
+- [ ] **wa-gateway**: admin > WhatsApp terhubung; pesan "pembayaran pending", "topup berhasil" dan notifikasi admin (`WA_ADMIN`) terkirim.
+- [ ] **Cloudinary**: upload dan ganti logo/banner di admin; gambar lama terhapus; gambar tampil di halaman publik.
+- [ ] **SMTP**: daftar akun baru, email verifikasi masuk dan linknya berlaku; lupa password dan reset berhasil. Link verifikasi yang dikirim aplikasi lama masih berlaku sampai kedaluwarsa.
+- [ ] Telegram (bila dipakai): pesan gagal topup masuk.
+- [ ] Login dengan akun lama (user dan superadmin), buka `/admin`.
+- [ ] SEO: `https://arvemart.com/robots.txt` **tidak** berisi `Disallow: /` (hanya terjadi bila `APP_ENV` bukan production), `/sitemap.xml` berisi layanan, blog dan halaman kebijakan; kirim ulang sitemap di Google Search Console. `/ads.txt` dan `/favicon.ico` tersedia.
+- [ ] Laporan ARVE Agent (bila dipakai): `./arvemart arve:laporan --tanggal=<kemarin>`.
+
+## 8. Kembali ke versi Next
+
+Database tidak diubah bentuknya, jadi rollback cukup mengganti aplikasi:
+
+1. Hentikan arvemart-go (tunggu sampai berhenti sendiri supaya order yang sedang dikirim tersimpan).
+2. **Bila `waktu:utc` sudah dijalankan**, geser waktu kembali ke WIB sebelum Next jalan: `./arvemart waktu:utc --dari=-07:00 --yakin` setelah menghapus penandanya (`DELETE FROM app_flags WHERE name = 'waktu_utc'`). Data yang ditulis arvemart-go (UTC) ikut digeser ke WIB, sesuai cara Next membaca MySQL.
+3. Jalankan lagi aplikasi Next dengan `.env` lamanya. Tabel tambahan (`migrations`, `schedule_locks`, `app_flags`, `jobs`) dan index baru tidak mengganggu Next dan boleh dibiarkan.
+4. Pengguna masuk ulang di Next (cookie sesi ARVES tidak dibaca Next).
+5. Pesanan yang dibuat selama arvemart-go berjalan tetap ada di tabel `transactions` yang sama; yang masih `pending`/`processing` diproses job Next seperti biasa.
+
+Selama masa uji coba, simpan backup dari langkah 3 sampai yakin tidak perlu kembali.
+
+## Risiko yang diketahui
+
+- VIP Reseller tidak punya kunci idempotensi: bila permintaan order putus karena jaringan setelah diterima VIP, retry bisa memesan dua kali (perilaku yang sama ada di Next). Pantau monitor admin untuk pesanan `VIP_ERROR` beruntun.
+- Kode status cek transaksi iPaymu diambil dari dokumentasi API v2; hanya bisa dipastikan dengan sandbox/kunci asli (lihat daftar periksa).
