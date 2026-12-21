@@ -229,7 +229,7 @@ func blogHost(r *http.Request) {
 	if p == "/blog" || strings.HasPrefix(p, "/blog/") {
 		return
 	}
-	for _, skip := range []string{"/assets/", "/uploads/", "/api/", "/realtime", "/healthz", "/robots.txt", "/sitemap.xml", "/favicon.ico", "/logout", "/login"} {
+	for _, skip := range []string{"/assets/", "/uploads/", "/api/", "/realtime", "/healthz", "/readyz", "/robots.txt", "/sitemap.xml", "/favicon.ico", "/logout", "/login"} {
 		if p == skip || strings.HasPrefix(p, skip) {
 			return
 		}

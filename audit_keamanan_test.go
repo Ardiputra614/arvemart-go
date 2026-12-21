@@ -181,3 +181,11 @@ func TestUppercaseProductionEnv(t *testing.T) {
 	}
 	c.JSON("POST", "/api/webhook/vipreseller", map[string]any{"data": map[string]any{"trxid": "X"}}).AssertStatus(403)
 }
+
+// /readyz melaporkan database mati dengan 503 tanpa membocorkan detail.
+func TestReadyzReportsDatabase(t *testing.T) {
+	app, c := setup(t)
+	c.Get("/readyz").AssertOK().AssertSee(`"database":"ok"`)
+	_ = app.DB.SQL().Close()
+	c.Get("/readyz").AssertStatus(503).AssertSee(`"database":"down"`).AssertDontSee("sql:")
+}
