@@ -204,3 +204,20 @@ func TestAttackOrderIDGuessingRateLimited(t *testing.T) {
 		t.Fatal("320 tebakan order id per menit tidak dibatasi")
 	}
 }
+
+func TestUTCDSN(t *testing.T) {
+	for _, c := range []struct{ conn, in, want string }{
+		{"postgres", "postgres://u:p@h:5432/db?sslmode=disable", "postgres://u:p@h:5432/db?sslmode=disable&timezone=UTC"},
+		{"postgres", "postgres://u:p@h/db", "postgres://u:p@h/db?timezone=UTC"},
+		{"postgres", "host=h dbname=db", "host=h dbname=db timezone=UTC"},
+		{"postgres", "postgres://h/db?TimeZone=Asia/Jakarta", "postgres://h/db?TimeZone=Asia/Jakarta"},
+		{"mysql", "u:p@tcp(h:3306)/db?parseTime=true", "u:p@tcp(h:3306)/db?parseTime=true&time_zone=%27%2B00%3A00%27"},
+		{"mariadb", "u:p@tcp(h)/db", "u:p@tcp(h)/db?time_zone=%27%2B00%3A00%27"},
+		{"mysql", "u@tcp(h)/db?time_zone=%27%2B07%3A00%27", "u@tcp(h)/db?time_zone=%27%2B07%3A00%27"},
+		{"sqlite", "file:x.db", "file:x.db"},
+	} {
+		if got := utcDSN(c.conn, c.in); got != c.want {
+			t.Errorf("utcDSN(%s, %s) = %s, ingin %s", c.conn, c.in, got, c.want)
+		}
+	}
+}

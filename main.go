@@ -83,6 +83,39 @@ func normalizeEnv() {
 	if v := os.Getenv("APP_ENV"); v != "production" && strings.EqualFold(strings.TrimSpace(v), "production") {
 		_ = os.Setenv("APP_ENV", "production")
 	}
+	if dsn := os.Getenv("DB_DSN"); dsn != "" {
+		_ = os.Setenv("DB_DSN", utcDSN(os.Getenv("DB_CONNECTION"), dsn))
+	}
+}
+
+// utcDSN memaksa sesi database memakai UTC, sama dengan cara ARVES GO
+// menyimpan waktu. Tanpa ini trigger set_updated_at PostgreSQL dan ON
+// UPDATE CURRENT_TIMESTAMP MySQL mengisi updated_at dengan jam server
+// (misalnya WIB), sehingga cek status VIP ("updated_at lebih dari 5 menit")
+// tertunda berjam-jam. DSN yang sudah mengatur zona waktu tidak diubah.
+func utcDSN(conn, dsn string) string {
+	sep := func(s, keyword string) string {
+		if strings.Contains(s, "?") {
+			return s + "&" + keyword
+		}
+		return s + "?" + keyword
+	}
+	switch strings.ToLower(strings.TrimSpace(conn)) {
+	case "postgres", "pgsql", "postgresql":
+		if strings.Contains(strings.ToLower(dsn), "timezone=") {
+			return dsn
+		}
+		if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+			return sep(dsn, "timezone=UTC")
+		}
+		return dsn + " timezone=UTC"
+	case "mysql", "mariadb":
+		if strings.Contains(dsn, "time_zone=") {
+			return dsn
+		}
+		return sep(dsn, "time_zone=%27%2B00%3A00%27")
+	}
+	return dsn
 }
 
 // serve menjalankan server seperti app.Run, dengan dua tambahan: handler

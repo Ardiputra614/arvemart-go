@@ -299,3 +299,18 @@ func TestDrainWaitsForOrderInFlight(t *testing.T) {
 		t.Fatalf("proses baru berjalan setelah Drain: %v %d", err, e.vip.orderCount())
 	}
 }
+
+// updated_at (diisi trigger PostgreSQL / ON UPDATE MySQL) harus UTC walau
+// zona waktu server database bukan UTC; cek status VIP memakai kolom ini.
+func TestUpdatedAtIsUTC(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	orderID, _ := e.newOrder(t, s, "99")
+	if _, err := e.svc.Transactions().Where("order_id", orderID).Update(context.Background(), map[string]any{"status_message": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	got := e.tx(t, orderID).UpdatedAt.UTC()
+	if d := time.Since(got); d > time.Minute || d < -time.Minute {
+		t.Fatalf("updated_at = %v, sekarang %v (selisih %v): bukan UTC", got, time.Now().UTC(), d)
+	}
+}
