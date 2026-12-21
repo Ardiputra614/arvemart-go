@@ -73,3 +73,14 @@ func TestFormatting(t *testing.T) {
 		t.Fatalf("FailedAdminText:\n%s", s)
 	}
 }
+
+func TestAdminPhoneDefaultSameAsNext(t *testing.T) {
+	t.Setenv("WA_ADMIN", "")
+	if AdminPhone() != "6287864705664" {
+		t.Fatalf("AdminPhone bawaan = %q", AdminPhone())
+	}
+	t.Setenv("WA_ADMIN", "628111")
+	if AdminPhone() != "628111" {
+		t.Fatal("WA_ADMIN tidak dipakai")
+	}
+}
