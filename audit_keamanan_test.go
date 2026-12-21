@@ -11,6 +11,8 @@ import (
 
 	"github.com/Ardiputra614/arves-go/arvestest"
 	"github.com/Ardiputra614/arves-go/foundation"
+
+	"arvemart-go/app/services/toko"
 )
 
 // Serangan CSRF: jalur tanpa CSRF di routes.Handler hanya untuk klien tanpa
@@ -151,4 +153,20 @@ func TestErrorsDoNotLeakInternals(t *testing.T) {
 	}
 	ext.Get("/api/products/mobile-legends").AssertStatus(500).AssertDontSee("products", "SELECT", "no such table")
 	ext.Get("/api/services/search?q=mobile").AssertDontSee("SELECT", "no such table")
+}
+
+// Akun dari arvemart-nextjs (bcryptjs, awalan $2a$ atau $2b$) tetap bisa
+// masuk tanpa reset password.
+func TestOldBcryptHashesCanLogin(t *testing.T) {
+	app, _ := setup(t)
+	for i, h := range []string{"$2a$12$gwCWr9sbfC87zOHXepRhyeg80DKakZa4gVOgbcgVXoSU6BSQ6Kt2m", "$2b$12$gwCWr9sbfC87zOHXepRhyeg80DKakZa4gVOgbcgVXoSU6BSQ6Kt2m"} {
+		email := "lama" + strconv.Itoa(i) + "@contoh.id"
+		u := makeUser(t, app, email, "sementara1", true, true)
+		if _, err := app.DB.Exec(context.Background(), toko.Rebind(app.DB, "UPDATE users SET password = ? WHERE id = ?"), h, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		c := arvestest.New(t, routesHandler(app))
+		c.Post("/login", arvestest.Form{"email": email, "password": "rahasia123"}).AssertRedirect("/")
+		c.Get("/profile").AssertOK()
+	}
 }
