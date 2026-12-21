@@ -1,0 +1,135 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Ardiputra614/arves-go/arvestest"
+	"github.com/Ardiputra614/arves-go/foundation"
+)
+
+// Serangan CSRF: jalur tanpa CSRF di routes.Handler hanya untuk klien tanpa
+// cookie sesi. Browser korban yang membawa cookie sesi (asli, kedaluwarsa
+// atau palsu) tetap wajib token, termasuk varian path dengan garis miring.
+func TestAttackCSRFBypassWithSessionCookie(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	body := `{"product_id":` + itoa(s.diamond.ID) + `,"product_name":"86","customer_no":"1","payment_method_name":"QRIS","payment_method_id":` + itoa(s.qris.ID) + `,"code":"X","total_amount":1}`
+	logged := arvestest.New(t, routesHandler(e.app))
+	logged.Get("/")
+	for _, path := range []string{"/api/create-transaction", "/api/inquiry", "/api/inquiry-pln", "/api/vouchers/validate", "/api/create-transaction/"} {
+		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if r := logged.Do(req); r.Code == 200 {
+			t.Errorf("%s dengan cookie sesi tanpa token diproses (%d)", path, r.Code)
+		}
+		forged := httptest.NewRequest("POST", path, strings.NewReader(body))
+		forged.Header.Set("Content-Type", "application/json")
+		forged.AddCookie(&http.Cookie{Name: "arves_session", Value: "palsu"})
+		rec := httptest.NewRecorder()
+		routesHandler(e.app).ServeHTTP(rec, forged)
+		if rec.Code == 200 {
+			t.Errorf("%s dengan cookie palsu diproses tanpa token", path)
+		}
+	}
+	if n := e.ip.last(); n != nil {
+		t.Fatalf("pembayaran dibuat lewat permintaan tanpa token CSRF: %v", n)
+	}
+	// Jalur tanpa cookie tidak membuka aksi admin: transaksi cash ditolak.
+	ext := arvestest.New(t, routesHandler(e.app))
+	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "x", "customer_no": "1",
+		"payment_method_name": "QRIS", "payment_type": "cash", "is_admin": true}).AssertStatus(403)
+	// Rute pengubah lain tidak ikut jalur tanpa CSRF.
+	for _, path := range []string{"/api/payment-status/update", "/api/admin/users", "/transaction/ORD-1/expire", "/api/transaction/ORD-1/retry-with-number"} {
+		req := httptest.NewRequest("POST", path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		if r := ext.Do(req); r.Code == 200 {
+			t.Errorf("%s tanpa sesi diproses", path)
+		}
+	}
+}
+
+// Jawaban jalur cepat (webhook, API tanpa cookie) juga membawa header
+// keamanan, sama seperti jawaban router.
+func TestFrontPathsHaveSecurityHeaders(t *testing.T) {
+	e := setupToko(t)
+	e.seed(t)
+	ext := arvestest.New(t, routesHandler(e.app))
+	for _, r := range []*arvestest.Response{
+		ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"trx_id": 1}),
+		ext.JSON("POST", "/api/create-transaction", map[string]any{}),
+	} {
+		h := r.Header
+		if h.Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'none'") || h.Get("X-Frame-Options") == "" {
+			t.Fatalf("header keamanan hilang: %v", h)
+		}
+	}
+}
+
+// Mode perawatan (arves down) juga menutup pesanan dari klien luar; webhook
+// pembayaran tetap diterima.
+func TestMaintenanceClosesExternalOrders(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	if err := os.MkdirAll("storage/framework", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(foundation.MaintenanceFile, []byte("rahasia"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll("storage") })
+	ext := arvestest.New(t, routesHandler(e.app))
+	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "1",
+		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertStatus(503)
+	ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"trx_id": 1}).AssertStatus(400)
+}
+
+// Subdomain blog.* menampilkan halaman /blog seperti middleware.ts Next.
+func TestBlogSubdomainRewrite(t *testing.T) {
+	app, _ := setup(t)
+	h := routesHandler(app)
+	cek := func(url string, code int, see string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", url, nil))
+		if rec.Code != code || !strings.Contains(rec.Body.String(), see) {
+			t.Errorf("GET %s = %d, ingin %d berisi %q", url, rec.Code, code, see)
+		}
+	}
+	cek("http://blog.arvemart.test/", 200, `canonical" href="http://localhost:8080/blog"`)
+	cek("http://blog.arvemart.test/story", 200, `canonical" href="http://localhost:8080/blog/story"`)
+	cek("http://blog.arvemart.test/blog", 200, `canonical" href="http://localhost:8080/blog"`)
+	cek("http://blog.arvemart.test/robots.txt", 200, "User-agent")
+	cek("http://blog.arvemart.test/tidak-ada-artikel", 404, "")
+	cek("http://arvemart.test/story", 404, "")
+}
+
+// Setelah login, pengguna hanya dialihkan ke path lokal.
+func TestAttackOpenRedirectAfterLogin(t *testing.T) {
+	app, c := setup(t)
+	makeUser(t, app, "r@b.com", "rahasia1", true, true)
+	for _, target := range []string{"//evil.test/x", "/\\evil.test", "https://evil.test"} {
+		c.Get(target)
+	}
+	c.Get("/login?redirect=https://evil.test&next=//evil.test")
+	r := c.Post("/login", arvestest.Form{"email": "r@b.com", "password": "rahasia1", "redirect": "https://evil.test", "next": "//evil.test"})
+	if loc := r.Header.Get("Location"); loc == "" || strings.Contains(loc, "evil") || strings.HasPrefix(loc, "//") {
+		t.Fatalf("login mengalihkan ke %q", loc)
+	}
+}
+
+// Login dibatasi supaya password tidak bisa ditebak beruntun.
+func TestLoginRateLimited(t *testing.T) {
+	_, c := setup(t)
+	var last *arvestest.Response
+	for range 11 {
+		last = c.Post("/login", arvestest.Form{"email": "x@b.com", "password": "salah-salah"})
+	}
+	last.AssertStatus(429)
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }

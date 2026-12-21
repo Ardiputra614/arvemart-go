@@ -146,21 +146,27 @@ func trustedProxies() []string {
 // batas body yang sama).
 func Handler(app *foundation.App) http.Handler {
 	f := frontFor(app)
+	prod := app.Config.IsProduction()
 	wrap := func(h http.Handler) http.Handler {
 		h = middleware.BodyLimit(1 << 20)(h)
+		// Jawaban JSON tidak memuat apa pun yang perlu dimuat browser.
+		h = middleware.SecureHeaders(prod, "default-src 'none'; frame-ancestors 'none'")(h)
 		h = middleware.Logger(app.Logger)(h)
 		h = middleware.RequestID(h)
 		return middleware.TrustProxies(trustedProxies()...)(h)
 	}
 	hooks := map[string]http.Handler{}
 	for p, h := range f.hooks {
+		// Webhook tetap diterima saat mode perawatan (arves down) supaya
+		// pembayaran yang masuk tidak hilang.
 		hooks[p] = wrap(h)
 	}
 	public := map[string]http.Handler{}
 	for p, h := range f.public {
-		public[p] = wrap(h)
+		public[p] = wrap(middleware.Maintenance(foundation.MaintenanceFile)(h))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		blogHost(r)
 		if r.Method == http.MethodPost {
 			if h, ok := hooks[r.URL.Path]; ok {
 				h.ServeHTTP(w, r)
@@ -171,8 +177,38 @@ func Handler(app *foundation.App) http.Handler {
 				return
 			}
 		}
+		if r.URL.Path == "/realtime" {
+			// SSE berjalan lama: lepas batas WriteTimeout server untuk
+			// koneksi ini (koneksi lain tetap dibatasi).
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+		}
 		app.Router.ServeHTTP(w, r)
 	})
+}
+
+// blogHost meniru middleware.ts Next: situs yang dibuka lewat subdomain
+// blog.* (misalnya blog.arvemart.com) menampilkan halaman /blog. Aset,
+// unggahan, API dan file situs tidak diubah. Canonical halaman blog tetap
+// ke domain utama, jadi tidak ada konten ganda di mesin pencari.
+func blogHost(r *http.Request) {
+	host := strings.ToLower(r.Host)
+	if !strings.HasPrefix(host, "blog.") {
+		return
+	}
+	p := r.URL.Path
+	if p == "/blog" || strings.HasPrefix(p, "/blog/") {
+		return
+	}
+	for _, skip := range []string{"/assets/", "/uploads/", "/api/", "/realtime", "/healthz", "/robots.txt", "/sitemap.xml", "/favicon.ico", "/logout", "/login"} {
+		if p == skip || strings.HasPrefix(p, skip) {
+			return
+		}
+	}
+	if p == "/" {
+		p = ""
+	}
+	r.URL.Path = "/blog" + p
+	r.URL.RawPath = ""
 }
 
 func hasSessionCookie(r *http.Request) bool {
