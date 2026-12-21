@@ -200,6 +200,11 @@ func trailingSlash(w http.ResponseWriter, r *http.Request) bool {
 	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || len(p) < 2 || !strings.HasSuffix(p, "/") || strings.HasPrefix(p, "//") {
 		return false
 	}
+	for _, skip := range []string{"/admin", "/api/", "/assets/", "/uploads/"} {
+		if strings.HasPrefix(p, skip) {
+			return false // admin, API dan folder berkas memakai aturannya sendiri
+		}
+	}
 	to := strings.TrimRight(p, "/")
 	if to == "" {
 		to = "/"
