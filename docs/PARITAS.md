@@ -2,11 +2,22 @@
 
 Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catatan tangan di `scripts/paritas-catatan.tsv`. Jangan ubah file ini langsung.
 
+Arti status: **sama** = halaman/rute dengan method dan path yang sama ada di arvemart-go dan perilakunya disamakan (bentuk JSON, pesan, validasi); **sengaja berbeda** = ada padanannya tetapi berbeda demi keamanan atau karena teknologinya diganti (alasan di kolom catatan); **belum** = belum ada padanannya.
+
+Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
+
+- Bentuk JSON (kunci dan tipe: angka DECIMAL sebagai angka, boolean, kolom JSON sebagai objek) untuk API katalog, transaksi, riwayat dan admin: `TestCatalogAPIShapes`, `TestCreateTransactionAPI`, `TestHistoryOnlyOwnAndPublicCheckHidesPrivateData`, tes admin `admin_*_test.go`, `konten_test.go`.
+- Pesan galat yang dilihat pengguna (voucher, checkout, retry nomor, kedaluwarsa, validasi admin): `TestVoucherValidateAndUse`, `TestRetryWithNumberAndExpire`, `TestAdminCategoriesFaqVouchersCRUD`, `TestAdminProvidersAndPaymentMethods`.
+- Rumus harga, biaya metode (flat/percentage/mixed), biaya aplikasi, margin dan voucher: `TestMarginRulesAndRecalc`, `TestVoucherValidateAndUse`, `TestBuyFromServicePage`.
+- Status bawaan transaksi baru (`pending`/`pending`), aturan cut off, retry dan backoff: `TestCutoffRules`, `TestWebhookVIPErrorRetriesThenRefunds`.
+- Isi pesan WA (pending, sukses, sebagian, gagal ke admin) dan Telegram: `app/services/wa/wa_test.go`, `TestWebhookIpaymuToVIP`.
+- Isi email verifikasi dan reset, hash bcrypt lama: `TestRegisterVerifyLogin`, `TestResetPassword`, `TestLegacyBcryptHash`, `TestOldBcryptHashesCanLogin`.
+
 | Status | Jumlah |
 |---|---|
-| sama | 170 |
-| sengaja berbeda | 0 |
-| belum | 44 |
+| sama | 185 |
+| sengaja berbeda | 29 |
+| belum | 0 |
 | **total** | 214 |
 
 ## Halaman (`app/**/page.*`)
@@ -36,17 +47,17 @@ Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catat
 | `/admin/transaction` | app/admin/transaction/page.jsx | sama | GET /admin/transaction |  |
 | `/admin/users` | app/admin/users/page.jsx | sama | GET /admin/users |  |
 | `/admin/vouchers` | app/admin/vouchers/page.jsx | sama | GET /admin/vouchers |  |
-| `/admin/whatsapp` | app/admin/whatsapp/page.jsx | sama | GET /admin/whatsapp |  |
+| `/admin/whatsapp` | app/admin/whatsapp/page.jsx | sengaja berbeda | GET /admin/whatsapp | wa-gateway satu nomor (status, QR, kode pairing, logout, kirim tes); tambah/hapus perangkat WA engine tidak ada. |
 | `/blog` | app/blog/page.jsx | sama | GET /blog |  |
 | `/blog/story` | app/blog/story/page.jsx | sama | GET /blog/story |  |
-| `/blog/story/{slug}` | app/blog/story/[slug]/page.jsx | sama | GET /blog/story/{slug} |  |
+| `/blog/story/{slug}` | app/blog/story/[slug]/page.jsx | sama | GET /blog/story/{slug} | Navigasi halaman cerita lewat ?halaman=N (link biasa, terbaca mesin pencari). |
 | `/blog/{slug}` | app/blog/[slug]/page.jsx | sama | GET /blog/{slug} |  |
 | `/cek-transaksi` | app/(user)/cek-transaksi/page.jsx | sama | GET /cek-transaksi |  |
 | `/contact` | app/(user)/contact/page.jsx | sama | GET /contact |  |
 | `/faq` | app/(user)/faq/page.jsx | sama | GET /faq |  |
 | `/forgot-password` | app/(user)/forgot-password/page.jsx | sama | GET /forgot-password |  |
 | `/history` | app/(user)/history/page.jsx | sama | GET /history |  |
-| `/history/{orderid}` | app/(user)/history/[orderid]/page.jsx | sama | GET /history/{orderid} |  |
+| `/history/{orderid}` | app/(user)/history/[orderid]/page.jsx | sama | GET /history/{orderid} | Invoice berupa halaman cetak (/history/{id}/invoice), QR dibuat di server. |
 | `/login` | app/(user)/login/page.jsx | sama | GET /login |  |
 | `/privacy-policy` | app/(user)/privacy-policy/page.jsx | sama | GET /privacy-policy |  |
 | `/profile` | app/(user)/profile/page.jsx | sama | GET /profile |  |
@@ -95,7 +106,7 @@ Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catat
 | `DELETE /api/admin/categories/{id}` | app/api/admin/categories/[id]/route.ts | sama | DELETE /api/admin/categories/{id} |  |
 | `PUT /api/admin/categories/{id}` | app/api/admin/categories/[id]/route.ts | sama | PUT /api/admin/categories/{id} |  |
 | `GET /api/admin/dashboard/recent-transactions` | app/api/admin/dashboard/recent-transactions/route.ts | sama | GET /api/admin/dashboard/recent-transactions |  |
-| `GET /api/admin/dashboard/stats` | app/api/admin/dashboard/stats/route.ts | sama | GET /api/admin/dashboard/stats |  |
+| `GET /api/admin/dashboard/stats` | app/api/admin/dashboard/stats/route.ts | sengaja berbeda | GET /api/admin/dashboard/stats | Omzet menghitung status settlement dan success (Next hanya success sehingga selalu 0). |
 | `GET /api/admin/faq` | app/api/admin/faq/route.ts | sama | GET /api/admin/faq |  |
 | `POST /api/admin/faq` | app/api/admin/faq/route.ts | sama | POST /api/admin/faq |  |
 | `DELETE /api/admin/faq/{id}` | app/api/admin/faq/[id]/route.ts | sama | DELETE /api/admin/faq/{id} |  |
@@ -152,42 +163,42 @@ Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catat
 | `POST /api/admin/vouchers` | app/api/admin/vouchers/route.ts | sama | POST /api/admin/vouchers |  |
 | `DELETE /api/admin/vouchers/{id}` | app/api/admin/vouchers/[id]/route.ts | sama | DELETE /api/admin/vouchers/{id} |  |
 | `PUT /api/admin/vouchers/{id}` | app/api/admin/vouchers/[id]/route.ts | sama | PUT /api/admin/vouchers/{id} |  |
-| `GET /api/auth/check-verification` | app/api/auth/check-verification/route.ts | belum | - |  |
-| `POST /api/auth/forgot-password` | app/api/auth/forgot-password/route.ts | belum | - |  |
-| `POST /api/auth/login` | app/api/auth/login/route.ts | belum | - |  |
-| `POST /api/auth/logout` | app/api/auth/logout/route.ts | belum | - |  |
-| `POST /api/auth/refresh` | app/api/auth/refresh/route.ts | belum | - |  |
-| `POST /api/auth/register` | app/api/auth/register/route.ts | belum | - |  |
-| `POST /api/auth/resend-verification` | app/api/auth/resend-verification/route.ts | belum | - |  |
-| `POST /api/auth/reset-password` | app/api/auth/reset-password/route.ts | belum | - |  |
-| `GET /api/auth/verify` | app/api/auth/verify/route.ts | belum | - |  |
-| `POST /api/auth/verify` | app/api/auth/verify/route.ts | belum | - |  |
-| `GET /api/banners` | app/api/banners/route.ts | sama | GET /api/banners |  |
+| `GET /api/auth/check-verification` | app/api/auth/check-verification/route.ts | sengaja berbeda | GET /verify-email | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/forgot-password` | app/api/auth/forgot-password/route.ts | sengaja berbeda | POST /forgot-password | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/login` | app/api/auth/login/route.ts | sengaja berbeda | POST /login | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/logout` | app/api/auth/logout/route.ts | sengaja berbeda | POST /logout | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/refresh` | app/api/auth/refresh/route.ts | sengaja berbeda | - (sesi diperpanjang otomatis) | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/register` | app/api/auth/register/route.ts | sengaja berbeda | POST /register | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/resend-verification` | app/api/auth/resend-verification/route.ts | sengaja berbeda | POST /verify-email | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/reset-password` | app/api/auth/reset-password/route.ts | sengaja berbeda | POST /reset-password | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `GET /api/auth/verify` | app/api/auth/verify/route.ts | sengaja berbeda | GET /verify | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `POST /api/auth/verify` | app/api/auth/verify/route.ts | sengaja berbeda | GET /verify | Diganti form dan sesi cookie ARVES (POST /login, /register, /forgot-password, /reset-password, /verify-email, /logout); halaman Next yang memanggil API ini sudah diganti halaman server. Link verifikasi/reset lama (/verify?token=, /reset-password?token=) tetap berlaku. JWT lama tidak dipakai: pengguna masuk ulang sekali. |
+| `GET /api/banners` | app/api/banners/route.ts | sengaja berbeda | GET /api/banners | Banner yang sudah dihapus tidak dikirim. |
 | `GET /api/blog/articles` | app/api/blog/articles/route.ts | sama | GET /api/blog/articles |  |
 | `GET /api/blog/articles/{slug}` | app/api/blog/articles/[slug]/route.ts | sama | GET /api/blog/articles/{slug} |  |
 | `GET /api/blog/categories` | app/api/blog/categories/route.ts | sama | GET /api/blog/categories |  |
 | `GET /api/blog/comments` | app/api/blog/comments/route.ts | sama | GET /api/blog/comments |  |
-| `POST /api/blog/comments` | app/api/blog/comments/route.ts | sama | POST /api/blog/comments |  |
+| `POST /api/blog/comments` | app/api/blog/comments/route.ts | sengaja berbeda | POST /api/blog/comments | Butuh token CSRF dari browser; anti spam; email komentator tidak dikirim balik. |
 | `GET /api/blog/ratings` | app/api/blog/ratings/route.ts | sama | GET /api/blog/ratings |  |
-| `POST /api/blog/ratings` | app/api/blog/ratings/route.ts | sama | POST /api/blog/ratings |  |
+| `POST /api/blog/ratings` | app/api/blog/ratings/route.ts | sengaja berbeda | POST /api/blog/ratings | Butuh token CSRF dari browser. |
 | `GET /api/blog/stories` | app/api/blog/stories/route.ts | sama | GET /api/blog/stories |  |
 | `GET /api/blog/stories/{slug}` | app/api/blog/stories/[slug]/route.ts | sama | GET /api/blog/stories/{slug} |  |
-| `POST /api/blog/views` | app/api/blog/views/route.ts | sama | POST /api/blog/views |  |
+| `POST /api/blog/views` | app/api/blog/views/route.ts | sengaja berbeda | POST /api/blog/views | View dihitung sekali per IP per 24 jam, crawler tidak dihitung. |
 | `GET /api/categories` | app/api/categories/route.ts | sama | GET /api/categories |  |
-| `POST /api/create-transaction` | app/api/create-transaction/route.ts | sama | POST /api/create-transaction |  |
+| `POST /api/create-transaction` | app/api/create-transaction/route.ts | sengaja berbeda | POST /api/create-transaction | Harga, biaya dan voucher dihitung ulang di server; user_id dari sesi; transaksi cash hanya superadmin (403); galat database/jaringan tidak dikirim ke pembeli. Bentuk JSON sama. |
 | `GET /api/faq` | app/api/faq/route.ts | sama | GET /api/faq |  |
-| `GET /api/history` | app/api/history/route.ts | sama | GET /api/history |  |
-| `GET /api/history/{order_id}` | app/api/history/[order_id]/route.ts | sama | GET /api/history/{order_id} |  |
+| `GET /api/history` | app/api/history/route.ts | sengaja berbeda | GET /api/history | Hanya riwayat pengguna yang login (401 tanpa login). Bentuk JSON sama. |
+| `GET /api/history/{order_id}` | app/api/history/[order_id]/route.ts | sengaja berbeda | GET /api/history/{order_id} | Data lengkap hanya untuk pemilik/admin/browser pembuat pesanan tamu; orang lain melihat versi tanpa data pribadi. |
 | `POST /api/inquiry` | app/api/inquiry/route.ts | sama | POST /api/inquiry |  |
 | `POST /api/inquiry-pln` | app/api/inquiry-pln/route.ts | sama | POST /api/inquiry-pln |  |
 | `GET /api/me` | app/api/me/route.ts | sama | GET /api/me |  |
 | `PUT /api/me` | app/api/me/route.ts | sama | PUT /api/me |  |
 | `GET /api/pasca/{slug}` | app/api/pasca/[slug]/route.ts | sama | GET /api/pasca/{slug} |  |
 | `GET /api/payment-method` | app/api/payment-method/route.ts | sama | GET /api/payment-method |  |
-| `POST /api/payment-status/update` | app/api/payment-status/update/route.ts | sama | POST /api/payment-status/update |  |
+| `POST /api/payment-status/update` | app/api/payment-status/update/route.ts | sengaja berbeda | POST /api/payment-status/update | Hanya superadmin (di Next pembeli bisa menandai transaksinya sendiri lunas). |
 | `GET /api/payment-status/{order_id}` | app/api/payment-status/[order_id]/route.ts | sama | GET /api/payment-status/{order_id} |  |
 | `GET /api/products/{slug}` | app/api/products/[slug]/route.ts | sama | GET /api/products/{slug} |  |
-| `GET /api/profil-aplikasi` | app/api/profil-aplikasi/route.ts | sama | GET /api/profil-aplikasi |  |
+| `GET /api/profil-aplikasi` | app/api/profil-aplikasi/route.ts | sengaja berbeda | GET /api/profil-aplikasi | Tidak mengirim saldo dan saldo_vip (data internal). |
 | `GET /api/service/{slug}` | app/api/service/[slug]/route.ts | sama | GET /api/service/{slug} |  |
 | `GET /api/services` | app/api/services/route.ts | sama | GET /api/services |  |
 | `GET /api/services/popular` | app/api/services/popular/route.ts | sama | GET /api/services/popular |  |
@@ -195,46 +206,46 @@ Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catat
 | `POST /api/transaction/{order_id}/retry-with-number` | app/api/transaction/[order_id]/retry-with-number/route.ts | sama | POST /api/transaction/{order_id}/retry-with-number |  |
 | `GET /api/transactions/recent` | app/api/transactions/recent/route.ts | sama | GET /api/transactions/recent |  |
 | `POST /api/vouchers/validate` | app/api/vouchers/validate/route.ts | sama | POST /api/vouchers/validate |  |
-| `POST /api/webhook/ipaymu` | app/api/webhook/ipaymu/route.ts | sama | POST /api/webhook/ipaymu |  |
-| `POST /api/webhook/vipreseller` | app/api/webhook/vipreseller/route.ts | sama | POST /api/webhook/vipreseller |  |
+| `POST /api/webhook/ipaymu` | app/api/webhook/ipaymu/route.ts | sengaja berbeda | POST /api/webhook/ipaymu | Status dicek ke endpoint cek transaksi iPaymu (/transaction), lunas hanya dari hasil cek; kepemilikan trx_id dan nominal dicek; lunas tidak turun lagi; pesanan kedaluwarsa yang dibayar dibuka lagi. |
+| `POST /api/webhook/vipreseller` | app/api/webhook/vipreseller/route.ts | sama | POST /api/webhook/vipreseller | IP allow-list di production dan X-Client-Signature seperti Next; APP_ENV=PRODUCTION juga dikenali. |
 | `POST /transaction/{orderid}/expire` | app/transaction/[orderid]/expire/route.ts | sama | POST /transaction/{orderid}/expire |  |
 
 ## Fitur (`lib/*`, job, websocket, middleware, WA engine)
 
 | Next | File Next | Status | Go | Catatan |
 |---|---|---|---|---|
-| `lib/admin-blog-categories.ts` | lib/admin-blog-categories.ts | belum | - |  |
-| `lib/admin-blog.ts` | lib/admin-blog.ts | belum | - |  |
-| `lib/admin-products.ts` | lib/admin-products.ts | belum | - |  |
-| `lib/admin-profile.ts` | lib/admin-profile.ts | belum | - |  |
-| `lib/admin-providers.ts` | lib/admin-providers.ts | belum | - |  |
-| `lib/admin-vouchers.ts` | lib/admin-vouchers.ts | belum | - |  |
-| `lib/api-response.ts` | lib/api-response.ts | belum | - |  |
-| `lib/api.jsx` | lib/api.jsx | belum | - |  |
-| `lib/audit.ts` | lib/audit.ts | belum | - |  |
-| `lib/auth.ts` | lib/auth.ts | belum | - |  |
-| `lib/cloudinary.ts` | lib/cloudinary.ts | belum | - |  |
-| `lib/db.ts` | lib/db.ts | belum | - |  |
-| `lib/ipaymu.ts` | lib/ipaymu.ts | belum | - |  |
-| `lib/jobs.ts` | lib/jobs.ts | belum | - |  |
-| `lib/mail.ts` | lib/mail.ts | belum | - |  |
-| `lib/margin.ts` | lib/margin.ts | belum | - |  |
-| `lib/migrate.ts` | lib/migrate.ts | belum | - |  |
-| `lib/product-sync.ts` | lib/product-sync.ts | belum | - |  |
-| `lib/rate-limit.ts` | lib/rate-limit.ts | belum | - |  |
-| `lib/redis.ts` | lib/redis.ts | belum | - |  |
-| `lib/route-helpers.ts` | lib/route-helpers.ts | belum | - |  |
-| `lib/schema-pg.ts` | lib/schema-pg.ts | belum | - |  |
-| `lib/schema.ts` | lib/schema.ts | belum | - |  |
-| `lib/upload-cloudinary.ts` | lib/upload-cloudinary.ts | belum | - |  |
-| `lib/upload.ts` | lib/upload.ts | belum | - |  |
-| `lib/utils.ts` | lib/utils.ts | belum | - |  |
-| `lib/validations.ts` | lib/validations.ts | belum | - |  |
-| `lib/vipreseller.ts` | lib/vipreseller.ts | belum | - |  |
-| `lib/voucher.ts` | lib/voucher.ts | belum | - |  |
-| `lib/wa.ts` | lib/wa.ts | belum | - |  |
-| `lib/ws.ts` | lib/ws.ts | belum | - |  |
-| `instrumentation.ts` | instrumentation.ts | belum | - |  |
-| `middleware.ts` | middleware.ts | belum | - |  |
-| `storage/app/wa-engine/server.js` | storage/app/wa-engine/server.js | belum | - |  |
+| `lib/admin-blog-categories.ts` | lib/admin-blog-categories.ts | sama | app/controllers/admin/blog.go | Validasi dan payload kategori blog. |
+| `lib/admin-blog.ts` | lib/admin-blog.ts | sama | app/controllers/admin/blog.go, app/konten | Status, slug, published_at, cover, hitung ulang halaman cerita. |
+| `lib/admin-products.ts` | lib/admin-products.ts | sama | app/controllers/admin/products.go | Field produk; buyer_sku_code wajib dan unik (lebih ketat). |
+| `lib/admin-profile.ts` | lib/admin-profile.ts | sama | app/controllers/admin/profil.go |  |
+| `lib/admin-providers.ts` | lib/admin-providers.ts | sama | app/controllers/admin/providers.go |  |
+| `lib/admin-vouchers.ts` | lib/admin-vouchers.ts | sama | app/controllers/admin/vouchers.go, app/services/toko/voucher.go | Tanggal voucher dibaca WIB. |
+| `lib/api-response.ts` | lib/api-response.ts | sama | app/controllers/toko_json.go, admin/base.go | Bentuk {success, message, data} sama; kode status HTTP bermakna. |
+| `lib/api.jsx` | lib/api.jsx | sengaja berbeda | - | Klien axios untuk halaman React; halaman kini dirender server. |
+| `lib/audit.ts` | lib/audit.ts | sama | app/controllers/admin (audit_logs) | Ditambah audit untuk aksi margin, saldo, WA, top up cash. |
+| `lib/auth.ts` | lib/auth.ts | sengaja berbeda | ARVES auth + app/controllers/auth.go | Sesi cookie terenkripsi menggantikan JWT; hash bcrypt lama tetap diterima (diuji). |
+| `lib/cloudinary.ts` | lib/cloudinary.ts | sama | app/services/cloudinary |  |
+| `lib/db.ts` | lib/db.ts | sama | ARVES database (MySQL/MariaDB/PostgreSQL/SQLite) | Angka DECIMAL dan JSON dikirim sebagai angka/objek seperti typeCast Next. |
+| `lib/ipaymu.ts` | lib/ipaymu.ts | sengaja berbeda | app/services/ipaymu | Tanda tangan dan payload sama; cek status lewat /transaction dengan kode status v2 (Next memakai /payment/). |
+| `lib/jobs.ts` | lib/jobs.ts | sama | app/services/toko/topup.go, service.go | Backoff 1/3/5/10/15 menit, 5x; jadwal retry tiap menit, sync tiap 10 menit; ditambah lease antar-proses, cek status VIP 5 menit, kedaluwarsa otomatis, Drain saat berhenti. |
+| `lib/mail.ts` | lib/mail.ts | sama | app/controllers/auth.go (ARVES mail) | Isi email verifikasi dan reset; env SMTP_* Next menjadi MAIL_* (lihat docs/RILIS.md). |
+| `lib/margin.ts` | lib/margin.ts | sama | app/services/toko/margin.go |  |
+| `lib/migrate.ts` | lib/migrate.ts | sama | database/migrations | Kolom/tabel tambahan dicek sebelum dibuat; diuji di skema lama Next (scripts/uji-skema-lama.py). |
+| `lib/product-sync.ts` | lib/product-sync.ts | sama | app/services/toko/sync.go | Slug produk yang sudah ada tidak ditimpa; produk tanpa jadwal maintenance tidak dianggap cut off. |
+| `lib/rate-limit.ts` | lib/rate-limit.ts | sama | ARVES middleware.RateLimit | Batas per IP: auth 10/menit, API 120/menit, checkout/inquiry/voucher 20/menit. |
+| `lib/redis.ts` | lib/redis.ts | sengaja berbeda | - | Tidak perlu Redis: batas laju dan cache di memori proses, kunci jadwal di database. |
+| `lib/route-helpers.ts` | lib/route-helpers.ts | sama | app/controllers/toko_json.go |  |
+| `lib/schema-pg.ts` | lib/schema-pg.ts | sama | database/migrations/sql/postgres.sql | Skema sama persis. |
+| `lib/schema.ts` | lib/schema.ts | sama | database/migrations/sql/mysql.sql | Skema sama persis. |
+| `lib/upload-cloudinary.ts` | lib/upload-cloudinary.ts | sama | app/controllers/admin/upload.go | SVG ditolak (bisa berisi script). |
+| `lib/upload.ts` | lib/upload.ts | sama | app/controllers/admin/upload.go (UPLOAD_DIR, /uploads) |  |
+| `lib/utils.ts` | lib/utils.ts | sama | app/services/toko/util.go | Masking, cut off, RC, potong kode error. |
+| `lib/validations.ts` | lib/validations.ts | sama | validasi di controller (ARVES validate) | Pesan error per kolom (422 errors). |
+| `lib/vipreseller.ts` | lib/vipreseller.ts | sama | app/services/vip |  |
+| `lib/voucher.ts` | lib/voucher.ts | sama | app/services/toko/voucher.go | Kuota dinaikkan/dikembalikan atomik di database. |
+| `lib/wa.ts` | lib/wa.ts | sengaja berbeda | app/services/wa | Isi pesan WA dan Telegram sama; dikirim lewat wa-gateway (WA_GATEWAY_URL), bukan WA engine. |
+| `lib/ws.ts` | lib/ws.ts | sengaja berbeda | /realtime (SSE, ARVES realtime) | Server-Sent Events menggantikan WebSocket; isi hanya status, data disamarkan. |
+| `instrumentation.ts` | instrumentation.ts | sama | main.go serve() + app/services/toko/service.go | Migrasi lewat arves migrate; backfill kategori provider dan jadwal berjalan di proses web (SCHEDULE_IN_WEB). |
+| `middleware.ts` | middleware.ts | sama | routes/toko.go blogHost | Subdomain blog.* menampilkan /blog. |
+| `storage/app/wa-engine/server.js` | storage/app/wa-engine/server.js | sengaja berbeda | wa-gateway (repo terpisah) | WA engine Node diganti wa-gateway sendiri (wa.arvepos.com). |
 

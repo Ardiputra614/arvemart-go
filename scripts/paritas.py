@@ -132,6 +132,17 @@ def main():
     w = []
     w.append("# Paritas arvemart-nextjs dan arvemart-go\n")
     w.append("Dibuat oleh `python3 scripts/paritas.py <repo-next>` dari kode kedua repo; catatan tangan di `scripts/paritas-catatan.tsv`. Jangan ubah file ini langsung.\n")
+    w.append("""Arti status: **sama** = halaman/rute dengan method dan path yang sama ada di arvemart-go dan perilakunya disamakan (bentuk JSON, pesan, validasi); **sengaja berbeda** = ada padanannya tetapi berbeda demi keamanan atau karena teknologinya diganti (alasan di kolom catatan); **belum** = belum ada padanannya.
+
+Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
+
+- Bentuk JSON (kunci dan tipe: angka DECIMAL sebagai angka, boolean, kolom JSON sebagai objek) untuk API katalog, transaksi, riwayat dan admin: `TestCatalogAPIShapes`, `TestCreateTransactionAPI`, `TestHistoryOnlyOwnAndPublicCheckHidesPrivateData`, tes admin `admin_*_test.go`, `konten_test.go`.
+- Pesan galat yang dilihat pengguna (voucher, checkout, retry nomor, kedaluwarsa, validasi admin): `TestVoucherValidateAndUse`, `TestRetryWithNumberAndExpire`, `TestAdminCategoriesFaqVouchersCRUD`, `TestAdminProvidersAndPaymentMethods`.
+- Rumus harga, biaya metode (flat/percentage/mixed), biaya aplikasi, margin dan voucher: `TestMarginRulesAndRecalc`, `TestVoucherValidateAndUse`, `TestBuyFromServicePage`.
+- Status bawaan transaksi baru (`pending`/`pending`), aturan cut off, retry dan backoff: `TestCutoffRules`, `TestWebhookVIPErrorRetriesThenRefunds`.
+- Isi pesan WA (pending, sukses, sebagian, gagal ke admin) dan Telegram: `app/services/wa/wa_test.go`, `TestWebhookIpaymuToVIP`.
+- Isi email verifikasi dan reset, hash bcrypt lama: `TestRegisterVerifyLogin`, `TestResetPassword`, `TestLegacyBcryptHash`, `TestOldBcryptHashesCanLogin`.
+""")
     w.append("| Status | Jumlah |\n|---|---|")
     for k in ["sama", "sengaja berbeda", "belum"]:
         w.append(f"| {k} | {count[k]} |")
