@@ -124,6 +124,11 @@ func serve(app *foundation.App) error {
 	defer cancel()
 	err := srv.Shutdown(shutdown)
 	<-scheduled
+	// Tunggu order yang sedang dikirim ke provider dan notifikasi selesai
+	// sebelum database ditutup.
+	if svc := toko.Of(app); svc != nil {
+		svc.Drain(30 * time.Second)
+	}
 	if app.DB != nil {
 		if cerr := app.DB.Close(); err == nil {
 			err = cerr

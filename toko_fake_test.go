@@ -143,6 +143,7 @@ type fakeVIP struct {
 	status    string // JSON jawaban type=status
 	catalog   map[string]string
 	badAuth   int
+	onOrder   func() // dipanggil sebelum menjawab order, di luar kunci
 }
 
 func newFakeVIP(t *testing.T) *fakeVIP {
@@ -150,6 +151,14 @@ func newFakeVIP(t *testing.T) *fakeVIP {
 	f.orderResp = `{"result":true,"message":"Pesanan dibuat","data":{"trxid":"VIP-1","data":"","status":"waiting","note":"","price":10000}}`
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
+		if t := r.PostForm.Get("type"); t == "order" || t == "pay-pasca" {
+			f.mu.Lock()
+			hook := f.onOrder
+			f.mu.Unlock()
+			if hook != nil {
+				hook()
+			}
+		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if r.PostForm.Get("key") != "KEYVIP-0123456789abcdefghij" || r.PostForm.Get("sign") != vipSign() {

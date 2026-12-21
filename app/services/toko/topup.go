@@ -107,6 +107,10 @@ func deref(p *string) string {
 // diproses proses lain, atau sudah diterima VIP (menunggu callback)
 // dilewati.
 func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
+	if !s.running.TryRLock() {
+		return nil // aplikasi sedang berhenti (Drain)
+	}
+	defer s.running.RUnlock()
 	if !s.claim(ctx, id) {
 		return nil
 	}

@@ -253,3 +253,49 @@ func waitFor(t *testing.T, ch <-chan struct{}) {
 		t.Fatal("cek status iPaymu tidak dipanggil")
 	}
 }
+
+// Saat aplikasi berhenti, order yang sedang dikirim ke VIP ditunggu sampai
+// hasilnya tersimpan; proses baru ditolak (dijalankan lagi oleh jadwal
+// retry setelah start).
+func TestDrainWaitsForOrderInFlight(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	orderID, trx := e.newOrder(t, s, "77")
+	release := make(chan struct{})
+	t.Cleanup(sync.OnceFunc(func() { close(release) }))
+	entered := make(chan struct{})
+	e.vip.mu.Lock()
+	e.vip.onOrder = func() {
+		close(entered)
+		<-release
+	}
+	e.vip.mu.Unlock()
+	e.ip.mu.Lock()
+	e.ip.status[trx] = 1
+	e.ip.mu.Unlock()
+	go e.callback(t, orderID, trx, "berhasil")
+	waitFor(t, entered)
+	drained := make(chan bool)
+	go func() { drained <- e.svc.Drain(5 * time.Second) }()
+	select {
+	case <-drained:
+		t.Fatal("Drain selesai sebelum order yang sedang dikirim tersimpan")
+	case <-time.After(100 * time.Millisecond):
+	}
+	release <- struct{}{}
+	if !<-drained {
+		t.Fatal("Drain kehabisan waktu")
+	}
+	if tr := e.tx(t, orderID); deref(tr.ProviderTrxID) != "VIP-1" {
+		t.Fatalf("hasil order tidak tersimpan sebelum berhenti: %+v", tr.ProviderTrxID)
+	}
+	// Setelah berhenti, proses baru tidak dijalankan.
+	other, _ := e.newOrder(t, s, "78")
+	ot := e.tx(t, other)
+	if _, err := e.svc.Transactions().Where("id", ot.ID).Update(context.Background(), map[string]any{"payment_status": "settlement"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ProcessTopup(context.Background(), ot.ID); err != nil || e.vip.orderCount() != 1 {
+		t.Fatalf("proses baru berjalan setelah Drain: %v %d", err, e.vip.orderCount())
+	}
+}
