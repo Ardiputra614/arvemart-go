@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -219,5 +221,42 @@ func TestUTCDSN(t *testing.T) {
 		if got := utcDSN(c.conn, c.in); got != c.want {
 			t.Errorf("utcDSN(%s, %s) = %s, ingin %s", c.conn, c.in, got, c.want)
 		}
+	}
+}
+
+// Upload admin: berkas HTML/SVG ditolak walau bernama .png; berkas PNG yang
+// diberi nama .html disimpan sebagai .png dan disajikan sebagai gambar
+// dengan nosniff, jadi tidak bisa dijalankan sebagai halaman.
+func TestAttackUploadPolyglot(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("UPLOAD_DIR", dir)
+	t.Setenv("CLOUDINARY_CLOUD_NAME", "")
+	e := setupToko(t)
+	e.seed(t)
+	c, _ := adminClient(t, e)
+	send := func(filename string, data []byte) *arvestest.Response {
+		token := csrfToken(t, c)
+		var b bytes.Buffer
+		w := multipart.NewWriter(&b)
+		_ = w.WriteField("title", "Uji")
+		part, _ := w.CreateFormFile("image", filename)
+		_, _ = part.Write(data)
+		_ = w.Close()
+		req := httptest.NewRequest("POST", "/api/admin/banners", &b)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		req.Header.Set("X-CSRF-Token", token)
+		req.Header.Set("Accept", "application/json")
+		return c.Do(req)
+	}
+	send("gambar.png", []byte("<html><script>alert(1)</script></html>")).AssertStatus(400)
+	send("gambar.png", []byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`)).AssertStatus(400)
+	r := send("halaman.html", append(append([]byte{}, pngBytes...), []byte("<script>alert(1)</script>")...)).AssertStatus(201)
+	img := jsonMap(t, r)["data"].(map[string]any)["image"].(string)
+	if strings.HasSuffix(img, ".html") {
+		t.Fatalf("berkas disimpan dengan ekstensi asli: %s", img)
+	}
+	got := arvestest.New(t, routesHandler(e.app)).Get(img).AssertOK()
+	if ct := got.Header.Get("Content-Type"); !strings.HasPrefix(ct, "image/") || got.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("disajikan sebagai %q nosniff=%q", ct, got.Header.Get("X-Content-Type-Options"))
 	}
 }
