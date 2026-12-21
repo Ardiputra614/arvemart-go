@@ -170,3 +170,14 @@ func TestOldBcryptHashesCanLogin(t *testing.T) {
 		c.Get("/profile").AssertOK()
 	}
 }
+
+// .env dari arvemart-nextjs memakai APP_ENV=PRODUCTION; tetap dianggap
+// production (bukan mode development yang menampilkan galat rinci dan
+// membuka webhook VIP untuk IP mana pun).
+func TestUppercaseProductionEnv(t *testing.T) {
+	app, c := setup(t, "APP_ENV", "PRODUCTION")
+	if !app.Config.IsProduction() || app.Config.Debug {
+		t.Fatalf("APP_ENV=PRODUCTION tidak dianggap production: %q debug=%v", app.Config.Env, app.Config.Debug)
+	}
+	c.JSON("POST", "/api/webhook/vipreseller", map[string]any{"data": map[string]any{"trxid": "X"}}).AssertStatus(403)
+}

@@ -55,6 +55,7 @@ func main() {
 
 // newApp merakit aplikasi; dipakai juga oleh tes.
 func newApp() (*foundation.App, error) {
+	normalizeEnv()
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, err
@@ -71,6 +72,17 @@ func newApp() (*foundation.App, error) {
 	providers.Register(app)
 	console.Register(app)
 	return app, nil
+}
+
+// normalizeEnv menerima APP_ENV=PRODUCTION dari .env arvemart-nextjs
+// (Next memeriksa "PRODUCTION"), karena ARVES GO hanya mengenal
+// "production". Tanpa ini .env lama membuat situs berjalan sebagai
+// development: pesan galat rinci tampil, robots.txt menutup situs dan
+// webhook VIP menerima IP mana pun.
+func normalizeEnv() {
+	if v := os.Getenv("APP_ENV"); v != "production" && strings.EqualFold(strings.TrimSpace(v), "production") {
+		_ = os.Setenv("APP_ENV", "production")
+	}
 }
 
 // serve menjalankan server seperti app.Run, dengan dua tambahan: handler
