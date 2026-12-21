@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -133,3 +134,21 @@ func TestLoginRateLimited(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Galat jaringan ke iPaymu atau galat database tidak membocorkan alamat
+// server atau teks SQL ke pembeli.
+func TestErrorsDoNotLeakInternals(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ext := arvestest.New(t, routesHandler(e.app))
+	e.ip.srv.Close() // iPaymu mati
+	r := ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "1",
+		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID})
+	r.AssertStatus(502).AssertSee("Layanan pembayaran tidak dapat dihubungi").AssertDontSee("127.0.0.1", "dial", "http://")
+	// Database rusak: tabel produk hilang.
+	if _, err := e.app.DB.Exec(context.Background(), "DROP TABLE products"); err != nil {
+		t.Fatal(err)
+	}
+	ext.Get("/api/products/mobile-legends").AssertStatus(500).AssertDontSee("products", "SELECT", "no such table")
+	ext.Get("/api/services/search?q=mobile").AssertDontSee("SELECT", "no such table")
+}

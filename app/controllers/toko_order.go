@@ -104,7 +104,7 @@ func (h TokoAPI) CreateTransaction(c *web.Context) error {
 		}
 		t, err := h.Svc.CheckoutCash(c.Context(), b, u.ID)
 		if err != nil {
-			return failTx(statusOf(err, 500), err.Error())
+			return failTx(statusOf(err, 500), errMessage(c, err))
 		}
 		return c.JSON(200, web.Map{"message": "Admin topup successful", "data": web.Map{
 			"transaction": web.Map{"id": t.ID, "order_id": t.OrderID, "payment_status": "settlement"}}})
@@ -116,7 +116,7 @@ func (h TokoAPI) CreateTransaction(c *web.Context) error {
 	o, err := h.Svc.Checkout(c.Context(), b, uid, h.App.Config.URL)
 	if err != nil {
 		c.Logger().Warn("create-transaction gagal", "error", err)
-		return failTx(statusOf(err, 500), err.Error())
+		return failTx(statusOf(err, 500), errMessage(c, err))
 	}
 	rememberOrder(c, o.Transaction.OrderID)
 	return c.JSON(200, web.Map{"payment_url": o.PaymentURL, "order_id": o.Transaction.OrderID})
@@ -343,7 +343,7 @@ func (h TokoAPI) History(c *web.Context) error {
 	}
 	rows, total, err := h.history(c.Context(), u.ID, f)
 	if err != nil {
-		return fail(c, 500, "Gagal mengambil riwayat: "+err.Error())
+		return fail(c, 500, "Gagal mengambil riwayat: "+errMessage(c, err))
 	}
 	data := make([]map[string]any, 0, len(rows))
 	for _, t := range rows {

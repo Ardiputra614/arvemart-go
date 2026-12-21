@@ -148,7 +148,7 @@ func SearchServices(ctx context.Context, text string) ([]map[string]any, error) 
 func (h TokoAPI) Search(c *web.Context) error {
 	data, err := SearchServices(c.Context(), c.Query("q"))
 	if err != nil {
-		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + err.Error()})
+		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + errMessage(c, err)})
 	}
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
 }
@@ -225,7 +225,7 @@ func ServiceProducts(ctx context.Context, slug string) ([]models.Product, error)
 func (h TokoAPI) Products(c *web.Context) error {
 	rows, err := ServiceProducts(c.Context(), c.Param("slug"))
 	if err != nil {
-		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + err.Error()})
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + errMessage(c, err)})
 	}
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
 }

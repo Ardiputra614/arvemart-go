@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/mail"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -254,6 +255,12 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		s.returnVoucher(ctx, q)
 		if ce, ok := IsCheckoutError(err); ok {
 			return Order{}, ce
+		}
+		var ue *url.Error
+		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) {
+			// gangguan jaringan: alamat server iPaymu tidak ditampilkan
+			s.Log.Warn("iPaymu tidak dapat dihubungi", "order", orderID, "error", err)
+			return Order{}, &CheckoutError{Status: 502, Message: "Layanan pembayaran tidak dapat dihubungi, coba lagi"}
 		}
 		return Order{}, &CheckoutError{Status: 500, Message: err.Error()}
 	}

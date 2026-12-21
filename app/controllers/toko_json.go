@@ -80,3 +80,14 @@ func statusOf(err error, def int) int {
 	}
 	return def
 }
+
+// errMessage adalah pesan galat untuk pembeli: pesan CheckoutError apa
+// adanya, selain itu pesan umum. Detail (SQL, alamat server) hanya dicatat
+// di log, tidak dikirim ke browser.
+func errMessage(c *web.Context, err error) string {
+	if ce, ok := toko.IsCheckoutError(err); ok {
+		return ce.Message
+	}
+	c.Logger().Error("galat server", "path", c.Request.URL.Path, "error", err)
+	return "Terjadi kesalahan pada server, coba lagi nanti"
+}
