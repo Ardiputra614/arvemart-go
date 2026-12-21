@@ -6,8 +6,8 @@ import (
 
 	"github.com/Ardiputra614/arves-go/web"
 
-	"arvemart-go/app/htmlaman"
 	"arvemart-go/app/models"
+	"arvemart-go/app/sanitasi"
 	"arvemart-go/app/services/toko"
 )
 
@@ -215,7 +215,7 @@ func (a *Admin) CommentsPage(c *web.Context) error {
 			bd, label = Badge{"Disetujui", "green"}, "Sembunyikan"
 		}
 		l.Rows = append(l.Rows, Row{
-			Cells: []Cell{{Text: r.UserName, Sub: deref(r.Email)}, {Sub: htmlaman.Text(r.Content)}, {Sub: on}, {Badge: bd.Text, Tone: bd.Tone}, {Sub: tanggal(r.CreatedAt)}},
+			Cells: []Cell{{Text: r.UserName, Sub: deref(r.Email)}, {Sub: sanitasi.Teks(r.Content, 0)}, {Sub: on}, {Badge: bd.Text, Tone: bd.Tone}, {Sub: tanggal(r.CreatedAt)}},
 			Actions: []Action{
 				{Label: label, URL: "/admin/blog/comments/" + i64(r.ID) + "/toggle", Post: true},
 				{Label: "Delete", URL: "/admin/blog/comments/" + i64(r.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus komentar ini?"},

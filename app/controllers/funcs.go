@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"arvemart-go/app/htmlaman"
+	"arvemart-go/app/sanitasi"
 	"arvemart-go/app/services/wa"
 )
 
@@ -33,8 +33,8 @@ func Funcs(loc *time.Location) template.FuncMap {
 		"num":  func(v any) string { return wa.Rupiah(toFloat(v)) },
 		"tgl":  func(t any) string { return TanggalID(toTime(t), loc, false) },
 		"tglp": func(t any) string { return TanggalID(toTime(t), loc, true) },
-		"aman": htmlaman.HTML,
-		"teks": htmlaman.Text,
+		"aman": sanitasi.Aman,
+		"teks": func(s string) string { return sanitasi.Teks(s, 0) },
 	}
 }
 

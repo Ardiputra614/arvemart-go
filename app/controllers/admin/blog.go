@@ -17,7 +17,7 @@ import (
 
 // Blog admin (app/api/admin/blog/**, lib/admin-blog*.ts): kategori, artikel,
 // cerita dengan halamannya, dan komentar. Isi HTML disimpan apa adanya;
-// halaman admin menampilkannya lewat htmlaman. Halaman publik blog ada di
+// halaman admin menampilkannya lewat app/sanitasi. Halaman publik blog ada di
 // tahap 4.
 
 var (
