@@ -117,8 +117,11 @@ def main():
     r = subprocess.run(["go", "run", ".", "waktu:utc", "--dari=+07:00", "--yakin"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         fail.append(f"waktu:utc gagal: {r.stdout} {r.stderr}")
-    elif not sql(cli, "SELECT created_at FROM transactions WHERE order_id = 'ORD-LAMA-1'").startswith("2026-01-02 03:05:00"):
-        fail.append("waktu:utc tidak memindahkan created_at ke UTC")
+    else:
+        for col, want in [("created_at", "2026-01-02 03:05:00"), ("updated_at", "2026-01-02 03:06:00")]:
+            got = sql(cli, f"SELECT {col} FROM transactions WHERE order_id = 'ORD-LAMA-1'")
+            if not got.startswith(want):
+                fail.append(f"waktu:utc: transactions.{col} = {got!r}, ingin {want}")
     if fail:
         print("GAGAL:")
         for f in fail:
