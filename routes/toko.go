@@ -84,10 +84,15 @@ func Toko(app *foundation.App) {
 	r.Get("/realtime", app.Hub.Handler(allow)).Name("realtime")
 
 	// Halaman pembeli.
-	r.Get("/cek-transaksi", pages.CekTransaksi).Name("cek-transaksi")
-	r.Get("/history/{orderid}", pages.Detail).Name("history.show")
-	r.Get("/history/{orderid}/qr.png", pages.QR).Name("history.qr")
-	r.Get("/history/{orderid}/invoice", pages.Invoice).Name("history.invoice")
+	// Halaman per order id dibatasi supaya order id tidak bisa ditebak
+	// beruntun (polling halaman detail hanya ~9 permintaan per menit).
+	r.Group("", func(g *router.Router) {
+		g.Use(middleware.RateLimit(300, time.Minute, nil))
+		g.Get("/cek-transaksi", pages.CekTransaksi).Name("cek-transaksi")
+		g.Get("/history/{orderid}", pages.Detail).Name("history.show")
+		g.Get("/history/{orderid}/qr.png", pages.QR).Name("history.qr")
+		g.Get("/history/{orderid}/invoice", pages.Invoice).Name("history.invoice")
+	})
 	r.Group("", func(g *router.Router) {
 		g.Use(auth.Required("/login"))
 		g.Get("/history", pages.History).Name("history")

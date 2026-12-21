@@ -189,3 +189,18 @@ func TestReadyzReportsDatabase(t *testing.T) {
 	_ = app.DB.SQL().Close()
 	c.Get("/readyz").AssertStatus(503).AssertSee(`"database":"down"`).AssertDontSee("sql:")
 }
+
+// Menebak order id beruntun di halaman detail dibatasi.
+func TestAttackOrderIDGuessingRateLimited(t *testing.T) {
+	_, c := setup(t)
+	limited := false
+	for i := range 320 {
+		if r := c.Get("/history/ORD-1797000000" + strconv.Itoa(1000+i)); r.Code == 429 {
+			limited = true
+			break
+		}
+	}
+	if !limited {
+		t.Fatal("320 tebakan order id per menit tidak dibatasi")
+	}
+}
