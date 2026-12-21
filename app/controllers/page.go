@@ -1,10 +1,13 @@
 package controllers
 
 import (
+	"context"
+
 	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/seo"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 )
 
@@ -14,7 +17,7 @@ func page(c *web.Context, name string, meta seo.Meta, data web.Map) error {
 	if data == nil {
 		data = web.Map{}
 	}
-	profil := models.Profil(c.Context())
+	profil := profilTampil(c.Context())
 	if meta.Title == "" {
 		meta.Title = profil.ApplicationName
 	} else if meta.Title != profil.ApplicationName {
@@ -31,6 +34,14 @@ func page(c *web.Context, name string, meta seo.Meta, data web.Map) error {
 	}
 	data["Shell"] = shellFor(c, profil)
 	return c.View(name, data)
+}
+
+// profilTampil adalah profil toko untuk tampilan (dari cache, lihat
+// app/cachedata). Saldo dan biaya checkout tetap dibaca langsung dengan
+// models.Profil.
+func profilTampil(ctx context.Context) models.ProfilAplikasi {
+	p, _ := cachedata.Remember(ctx, "profil", func() (models.ProfilAplikasi, error) { return models.Profil(ctx), nil })
+	return p
 }
 
 // currentUser mengambil pengguna yang login, atau nil untuk tamu.

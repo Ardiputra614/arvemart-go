@@ -22,7 +22,7 @@ import (
 
 // setup membuat app dengan SQLite di memori. env berisi pasangan nama dan
 // nilai yang menimpa bawaan tes (mis. "APP_ENV", "production").
-func setup(t *testing.T, env ...string) (*foundation.App, *arvestest.Client) {
+func setup(t testing.TB, env ...string) (*foundation.App, *arvestest.Client) {
 	t.Helper()
 	t.Setenv("DB_CONNECTION", "sqlite")
 	t.Setenv("DB_DSN", "file:"+t.Name()+"?mode=memory&cache=shared")

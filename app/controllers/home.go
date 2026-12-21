@@ -12,6 +12,7 @@ import (
 	"github.com/Ardiputra614/arves-go/seo"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 )
 
@@ -99,32 +100,45 @@ func (h HomeController) Index(c *web.Context) error {
 			}
 		}
 		page := min(max(atoiDefault(c.Query("page"), 1), 1), 50)
-		q := activeServices().Where("category_id", sel.ID)
-		total, err := q.Count(ctx)
-		if err != nil {
-			return err
+		type daftar struct {
+			Total int64
+			Cards []ServiceCard
 		}
-		rows, err := q.OrderBy("-id").Limit(page * perPage).Get(ctx)
+		d, err := cachedata.Remember(ctx, "beranda:"+strconv.FormatInt(sel.ID, 10)+":"+strconv.Itoa(page), func() (daftar, error) {
+			q := activeServices().Where("category_id", sel.ID)
+			total, err := q.Count(ctx)
+			if err != nil {
+				return daftar{}, err
+			}
+			rows, err := q.OrderBy("-id").Limit(page * perPage).Get(ctx)
+			if err != nil {
+				return daftar{}, err
+			}
+			return daftar{Total: total, Cards: cardsFor(ctx, rows)}, nil
+		})
 		if err != nil {
 			return err
 		}
 		data["Selected"], data["SelectedName"] = sel.ID, sel.Name
-		data["Services"] = cardsFor(ctx, rows)
-		data["HasMore"] = int64(page*perPage) < total
+		data["Services"] = d.Cards
+		data["HasMore"] = int64(page*perPage) < d.Total
 		data["NextPage"] = page + 1
 	}
-	popular, err := PopularServices(ctx)
+	popular, err := cachedata.Remember(ctx, "beranda:populer", func() ([]ServiceCard, error) {
+		rows, err := PopularServices(ctx)
+		return cardsFor(ctx, rows), err
+	})
 	if err != nil {
 		return err
 	}
-	data["Popular"] = cardsFor(ctx, popular)
+	data["Popular"] = popular
 	data["Banners"] = activeBanners(ctx)
 	meta := seo.Meta{
 		Title:       "Top Up Game, Pulsa dan Tagihan",
 		Description: "Top up game, pulsa, paket data, token listrik dan bayar tagihan dengan cepat dan aman. Bayar apa aja disini!",
 		Canonical:   h.App.Config.URL + "/",
 	}
-	if p := models.Profil(ctx); p.Logo != "" {
+	if p := profilTampil(ctx); p.Logo != "" {
 		meta.Image = p.Logo
 	}
 	return page(c, "home", meta, data)
@@ -132,7 +146,9 @@ func (h HomeController) Index(c *web.Context) error {
 
 // activeBanners adalah banner aktif menurut urutan (tabel banners).
 func activeBanners(ctx context.Context) []BannerView {
-	rows, err := database.For[models.Banner](database.Default()).Where("is_active", true).OrderBy("order").OrderBy("id").Get(ctx)
+	rows, err := cachedata.Remember(ctx, "banner:aktif", func() ([]models.Banner, error) {
+		return database.For[models.Banner](database.Default()).Where("is_active", true).OrderBy("order").OrderBy("id").Get(ctx)
+	})
 	if err != nil {
 		return nil
 	}

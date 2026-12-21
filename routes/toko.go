@@ -165,7 +165,7 @@ func Handler(app *foundation.App) http.Handler {
 	for p, h := range f.public {
 		public[p] = wrap(middleware.Maintenance(foundation.MaintenanceFile)(h))
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		blogHost(r)
 		if r.Method == http.MethodPost {
 			if h, ok := hooks[r.URL.Path]; ok {
@@ -183,7 +183,11 @@ func Handler(app *foundation.App) http.Handler {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 		}
 		app.Router.ServeHTTP(w, r)
-	})
+	}))
+	if kompresAktif() {
+		h = gzipHandler(h)
+	}
+	return h
 }
 
 // blogHost meniru middleware.ts Next: situs yang dibuka lewat subdomain
