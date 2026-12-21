@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -31,12 +32,31 @@ type fakeIpaymu struct {
 	refs     map[string]string // trx id -> ReferenceId yang dijawab saat cek status
 	fail     bool
 	qr       string // QrString jawaban QRIS (kosong = bawaan)
+	nextTrx  int    // TransactionId pembayaran berikutnya (naik satu per pembayaran)
+	amounts  map[string]float64
+	noRef    bool // cek status tidak mengirim ReferenceId (iPaymu lama)
+	// onCheck (jika diisi) dipanggil sebelum menjawab cek status, di luar
+	// kunci; nilai >= -2 menimpa Status jawaban. Dipakai menguji callback
+	// yang datang bersamaan.
+	onCheck func(id string) int
 }
 
 func newFakeIpaymu(t *testing.T) *fakeIpaymu {
-	f := &fakeIpaymu{status: map[string]int{}, refs: map[string]string{}}
+	f := &fakeIpaymu{status: map[string]int{}, refs: map[string]string{}, amounts: map[string]float64{}, nextTrx: 777001}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		override := -99
+		if r.URL.Path == "/transaction" {
+			f.mu.Lock()
+			hook := f.onCheck
+			f.mu.Unlock()
+			if hook != nil {
+				var b map[string]any
+				_ = json.Unmarshal(raw, &b)
+				id, _ := b["transactionId"].(string)
+				override = hook(id)
+			}
+		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if r.Header.Get("signature") != ipaymu.Sign("VA123", "KEYIPAYMU", raw) || r.Header.Get("va") != "VA123" {
@@ -55,16 +75,33 @@ func newFakeIpaymu(t *testing.T) *fakeIpaymu {
 		}
 		data := map[string]any{}
 		switch {
-		case body["transactionId"] != nil:
-			id := body["transactionId"].(string)
-			data["Status"] = f.status[id]
-			data["StatusDesc"] = map[int]string{1: "Berhasil", 2: "Pending", 3: "Gagal"}[f.status[id]]
-			if ref := f.refs[id]; ref != "" {
+		case r.URL.Path == "/transaction":
+			// Cek transaksi iPaymu v2: Status -2 kedaluwarsa, 0 pending,
+			// 1 berhasil, 2 batal, 3 refund, 4 error, 5 gagal, 6 berhasil
+			// belum settle, 7 escrow.
+			id, _ := body["transactionId"].(string)
+			data["TransactionId"] = id
+			st := f.status[id]
+			if override >= -2 {
+				st = override
+			}
+			data["Status"] = st
+			data["StatusDesc"] = map[int]string{-2: "Expired", 0: "Pending", 1: "Berhasil", 2: "Batal", 5: "Gagal"}[st]
+			if ref := f.refs[id]; ref != "" && !f.noRef {
 				data["ReferenceId"] = ref
 			}
+			if amt, ok := f.amounts[id]; ok {
+				data["Amount"] = amt
+			}
 		case r.URL.Path == "/payment/direct":
-			data["TransactionId"] = 777001
+			id := f.nextTrx
+			f.nextTrx++
+			data["TransactionId"] = id
 			data["ReferenceId"] = body["referenceId"]
+			f.refs[strconv.Itoa(id)], _ = body["referenceId"].(string)
+			if amt, ok := body["amount"].(float64); ok {
+				f.amounts[strconv.Itoa(id)] = amt
+			}
 			data["Expired"] = "2099-01-01 10:00:00"
 			switch body["paymentMethod"] {
 			case "va":
@@ -351,9 +388,10 @@ func (e *tokoEnv) paidTx(t *testing.T, s seeded, customerNo string) models.Trans
 		"customer_name": "Budi",
 	}).AssertOK().AssertJSON(&out)
 	orderID := out["order_id"].(string)
+	trx := deref(e.tx(t, orderID).IpaymuSessionID)
 	e.ip.mu.Lock()
-	e.ip.status["777001"] = 1
+	e.ip.status[trx] = 1
 	e.ip.mu.Unlock()
-	ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"reference_id": orderID, "trx_id": 777001, "status": "berhasil", "sid": "s"}).AssertOK()
+	ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"reference_id": orderID, "trx_id": trx, "status": "berhasil", "sid": "s"}).AssertOK()
 	return e.tx(t, orderID)
 }

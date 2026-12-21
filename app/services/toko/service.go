@@ -123,8 +123,11 @@ func (s *Service) Go(fn func(ctx context.Context)) {
 func (s *Service) Wait() { s.bg.Wait() }
 
 // rebind mengganti tanda ? dengan penanda milik database (misalnya $1).
-func (s *Service) rebind(q string) string {
-	if s.DB.Dialect.Placeholder(1) == "?" {
+func (s *Service) rebind(q string) string { return Rebind(s.DB, q) }
+
+// Rebind mengganti tanda ? di q dengan penanda milik database db.
+func Rebind(db *database.DB, q string) string {
+	if db.Dialect.Placeholder(1) == "?" {
 		return q
 	}
 	out := make([]byte, 0, len(q)+8)
@@ -132,7 +135,7 @@ func (s *Service) rebind(q string) string {
 	for i := 0; i < len(q); i++ {
 		if q[i] == '?' {
 			n++
-			out = append(out, s.DB.Dialect.Placeholder(n)...)
+			out = append(out, db.Dialect.Placeholder(n)...)
 			continue
 		}
 		out = append(out, q[i])
