@@ -37,6 +37,7 @@ type fakeMidtrans struct {
 	statusErr bool
 	badAuth   int
 	snapDeny  bool // Snap menolak enabled_payments (metode belum aktif)
+	notifies  []string
 }
 
 func newFakeMidtrans(t *testing.T) *fakeMidtrans {
@@ -49,6 +50,9 @@ func newFakeMidtrans(t *testing.T) *fakeMidtrans {
 			w.WriteHeader(401)
 			_, _ = w.Write([]byte(`{"status_code":"401","status_message":"Unauthorized"}`))
 			return
+		}
+		if r.Method == "POST" {
+			f.notifies = append(f.notifies, r.Header.Get("X-Override-Notification"))
 		}
 		raw, _ := io.ReadAll(r.Body)
 		var body map[string]any
@@ -182,6 +186,11 @@ func TestMidtransCoreChargeShownOnOwnPage(t *testing.T) {
 	defer mt.mu.Unlock()
 	if len(mt.charges) != 3 || len(mt.snaps) != 0 {
 		t.Fatalf("charge %d, snap %d", len(mt.charges), len(mt.snaps))
+	}
+	for _, n := range mt.notifies {
+		if !strings.HasSuffix(n, "/api/webhook/midtrans") {
+			t.Fatalf("URL notifikasi per transaksi salah: %q", n)
+		}
 	}
 	ch := mt.charges[1]
 	td := ch["transaction_details"].(map[string]any)

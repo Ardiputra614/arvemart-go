@@ -99,7 +99,7 @@ func (s *Service) createMidtransPayment(ctx context.Context, c *midtrans.Client,
 	ch := midtrans.Charge{
 		OrderID: orderID, Amount: int64(math.Round(q.Gross)), Product: q.Product.ProductName,
 		Name: b.Str("customer_name"), Email: b.Str("email"), Phone: ipaymu.Phone(b.Str("wa_pembeli")),
-		FinishURL: baseURL + "/history/" + orderID, Method: strings.ToLower(q.Method.Code), Type: q.Method.Type, Expiry: expiry,
+		FinishURL: baseURL + "/history/" + orderID, NotifyURL: baseURL + "/api/webhook/midtrans", Method: strings.ToLower(q.Method.Code), Type: q.Method.Type, Expiry: expiry,
 	}
 	mp, err := c.Create(ctx, ch)
 	if err != nil {

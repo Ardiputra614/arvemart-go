@@ -93,7 +93,7 @@ func (c *Client) ValidSignature(orderID, statusCode, grossAmount, got string) bo
 }
 
 // do mengirim permintaan bertanda Basic auth (server key sebagai username).
-func (c *Client) do(ctx context.Context, method, u string, payload any) (int, []byte, error) {
+func (c *Client) do(ctx context.Context, method, u string, payload any, notifyURL string) (int, []byte, error) {
 	if !c.Configured() {
 		return 0, nil, ErrNotConfigured
 	}
@@ -114,6 +114,11 @@ func (c *Client) do(ctx context.Context, method, u string, payload any) (int, []
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(c.ServerKey+":")))
+	if notifyURL != "" {
+		// URL notifikasi per transaksi, menggantikan Notification URL di
+		// dashboard: satu akun Midtrans bisa dipakai beberapa web.
+		req.Header.Set("X-Override-Notification", notifyURL)
+	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return 0, nil, err
@@ -132,6 +137,7 @@ type Charge struct {
 	Email     string
 	Phone     string
 	FinishURL string // halaman setelah bayar di Snap
+	NotifyURL string // webhook notifikasi untuk transaksi ini
 	// Method adalah kode metode bayar (bca, bni, bri, cimb, permata, qris,
 	// alfamart, indomaret, gopay, ...) dan Type jenisnya (bank_transfer,
 	// qris, cstore, lainnya).
@@ -231,14 +237,14 @@ var snapPayments = map[string]string{
 // Permata), QRIS dan Alfamart/Indomaret, Snap untuk metode lain.
 func (c *Client) Create(ctx context.Context, ch Charge) (Payment, error) {
 	if body, ok := coreRequest(ch); ok {
-		return c.charge(ctx, body)
+		return c.charge(ctx, body, ch.NotifyURL)
 	}
 	return c.snap(ctx, ch)
 }
 
-func (c *Client) charge(ctx context.Context, body map[string]any) (Payment, error) {
+func (c *Client) charge(ctx context.Context, body map[string]any, notifyURL string) (Payment, error) {
 	var p Payment
-	code, raw, err := c.do(ctx, http.MethodPost, c.APIURL+"/v2/charge", body)
+	code, raw, err := c.do(ctx, http.MethodPost, c.APIURL+"/v2/charge", body, notifyURL)
 	if err != nil {
 		return p, err
 	}
@@ -296,19 +302,19 @@ func (c *Client) snap(ctx context.Context, ch Charge) (Payment, error) {
 	if ep := snapPayments[ch.Method]; ep != "" {
 		body["enabled_payments"] = []string{ep}
 	}
-	p, err := c.snapCall(ctx, body)
+	p, err := c.snapCall(ctx, body, ch.NotifyURL)
 	if err != nil && body["enabled_payments"] != nil {
 		// Metode itu belum aktif di akun Midtrans: tampilkan semua metode
 		// yang aktif supaya pembeli tetap bisa membayar.
 		delete(body, "enabled_payments")
-		p, err = c.snapCall(ctx, body)
+		p, err = c.snapCall(ctx, body, ch.NotifyURL)
 	}
 	return p, err
 }
 
-func (c *Client) snapCall(ctx context.Context, body map[string]any) (Payment, error) {
+func (c *Client) snapCall(ctx context.Context, body map[string]any, notifyURL string) (Payment, error) {
 	var p Payment
-	code, raw, err := c.do(ctx, http.MethodPost, c.SnapURL+"/snap/v1/transactions", body)
+	code, raw, err := c.do(ctx, http.MethodPost, c.SnapURL+"/snap/v1/transactions", body, notifyURL)
 	if err != nil {
 		return p, err
 	}
@@ -350,7 +356,7 @@ func (s Status) Paid() bool {
 // GetStatus menanyakan status transaksi berdasarkan order id.
 func (c *Client) GetStatus(ctx context.Context, orderID string) (Status, error) {
 	var s Status
-	code, raw, err := c.do(ctx, http.MethodGet, c.APIURL+"/v2/"+url.PathEscape(orderID)+"/status", nil)
+	code, raw, err := c.do(ctx, http.MethodGet, c.APIURL+"/v2/"+url.PathEscape(orderID)+"/status", nil, "")
 	if err != nil {
 		return s, err
 	}
