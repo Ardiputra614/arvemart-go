@@ -251,7 +251,7 @@ func TestAdminPagesRender(t *testing.T) {
 		fmt.Sprintf("/admin/products/%d/edit", s.diamond.ID): "86 Diamonds", "/admin/margin": "Margin Produk",
 		"/admin/services": "Mobile Legends", "/admin/services/new": "Tambah Service", fmt.Sprintf("/admin/services/%d/edit", s.svc.ID): "mobile-legends",
 		"/admin/categories": "Games", "/admin/categories/new": "Tambah Kategori", "/admin/providers": "vipreseller", "/admin/providers/new": "Tambah Provider",
-		"/admin/payment-method": "QRIS", "/admin/payment-method/new": "Kode iPaymu", "/admin/users": "admin@toko.id", "/admin/users/new": "Tambah User",
+		"/admin/payment-method": "QRIS", "/admin/payment-method/new": "Kode metode", "/admin/users": "admin@toko.id", "/admin/users/new": "Tambah User",
 		"/admin/transaction": tr.OrderID, "/admin/transaction/" + tr.OrderID: "Detail Transaksi", "/admin/vouchers": "Voucher", "/admin/vouchers/new": "Tipe diskon",
 		"/admin/banners": "Banner", "/admin/banners/new": "Gambar", "/admin/faq": "FAQ", "/admin/faq/new": "Pertanyaan",
 		"/admin/profil-aplikasi": "Syarat &amp; Ketentuan", "/admin/profile": "Password saat ini", "/admin/monitor": "Job Monitor",

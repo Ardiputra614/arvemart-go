@@ -1,0 +1,58 @@
+# Midtrans
+
+Midtrans dipakai sebagai gateway pembayaran sementara selama verifikasi iPaymu belum selesai. Pilihan gateway untuk pesanan
+**baru** diatur dengan `PAYMENT_GATEWAY` (`midtrans` atau `ipaymu`, bawaan `ipaymu`). Pesanan yang sudah ada tetap diselesaikan
+lewat gateway yang membuatnya: pesanan Midtrans dikenali dari kolom `midtrans_order_id`, sisanya iPaymu. Jadi `PAYMENT_GATEWAY`
+bisa diganti kapan saja tanpa memutus pesanan yang masih pending.
+
+## Cara memasang
+
+1. Daftar di **dashboard.midtrans.com** (data usaha, rekening pencairan). Selama verifikasi, mode Sandbox sudah bisa dipakai.
+2. **Settings > Access Keys**: salin **Server Key**. Sandbox diawali `SB-Mid-server-`. Client Key tidak dipakai.
+3. **Settings > Payment > Notification URL** (Payment Notification URL): isi `https://DOMAIN/api/webhook/midtrans`
+   (untuk arvemart.com: `https://arvemart.com/api/webhook/midtrans`). Redirect URL boleh kosong; halaman selesai Snap dikirim
+   per transaksi ke `/history/{orderid}`.
+4. Aktifkan metode bayar yang dipakai (VA BCA/BNI/BRI/CIMB/Permata, QRIS, Alfamart/Indomaret, GoPay/ShopeePay, dll.).
+5. Isi `.env` lalu restart:
+   ```
+   PAYMENT_GATEWAY=midtrans
+   MIDTRANS_SERVER_KEY=SB-Mid-server-xxxx
+   MIDTRANS_IS_PRODUCTION=        # kosong: sandbox bila key diawali SB-, selain itu production
+   ```
+6. Biaya per metode di admin > Payment Method mengikuti tarif gateway yang aktif; sesuaikan bila tarif Midtrans berbeda.
+
+## Metode bayar
+
+Kode metode di admin > Payment Method dipetakan begini:
+
+| Jenis (`type`) | Kode | Midtrans |
+|---|---|---|
+| `bank_transfer` | `bca`, `bni`, `bri`, `cimb` | Core API `bank_transfer`, nomor VA tampil di halaman toko |
+| `bank_transfer` | `permata` | Core API `permata` |
+| `qris` | apa saja | Core API `qris`, QR tampil di halaman toko (berlaku 1 jam) |
+| `cstore` | `alfamart`, `indomaret` | Core API `cstore`, kode bayar tampil di halaman toko |
+| lainnya | `gopay`, `shopeepay`, `mandiri`, `kredivo`, `akulaku`, ... | Snap (pembeli diarahkan ke halaman Midtrans). Kode yang dikenal dibatasi ke metode itu; bila metode belum aktif di akun, semua metode aktif ditampilkan |
+
+VA, gerai dan Snap berlaku 24 jam. Bila metode VA/gerai/QRIS dibayar lewat Snap, `payment_type` pesanan dicatat `snap` supaya
+halaman menampilkan tombol Bayar Sekarang.
+
+## Keamanan
+
+- Notifikasi wajib `signature_key` = SHA512(order_id + status_code + gross_amount + Server Key); salah = 401.
+- Isi notifikasi tidak pernah dipakai sebagai bukti lunas. Status selalu dicek ulang lewat GET Status (`/v2/{order_id}/status`).
+  Lunas hanya bila `settlement`, atau `capture` dengan `fraud_status=accept`; `order_id` harus sama dan `gross_amount` sama persis
+  dengan pesanan (selain itu 400). `pending` dan `capture` + `challenge` tetap pending; `expire`, `cancel`, `deny`, `failure`
+  menutup pesanan yang masih pending.
+- Status lunas tidak turun karena notifikasi terlambat; notifikasi ganda tidak mengirim pesanan dua kali. Pesanan tertutup yang
+  ternyata dibayar dibuka lagi lewat jalur yang sama dengan iPaymu (`toko.Settle`).
+- Midtrans tidak bisa dihubungi: dijawab 503 supaya Midtrans mengirim ulang. Pesanan tidak dikenal (tombol tes notifikasi di
+  dashboard) atau pesanan iPaymu: dijawab 200 dan diabaikan.
+- Cadangan: jadwal `toko:cek-midtrans` tiap 5 menit mengecek pesanan Midtrans pending 2 hari terakhir. Job kedaluwarsa
+  mengecek Midtrans dulu sebelum menutup pesanan yang lewat batas bayar.
+
+## Data
+
+Kolom lama di `transactions`: `midtrans_order_id`, `midtrans_transaction_id`, `midtrans_payment_type`, `midtrans_payment_url`,
+`midtrans_snap_token`, `midtrans_va` (nomor VA atau kode bayar gerai), `midtrans_qr_string` (QRIS di atas 255 karakter dibaca
+dari `midtrans_response`), `midtrans_expiry`, `midtrans_response` (JSON: `charge` = jawaban pembuatan, `status` = hasil cek
+terakhir). Tidak ada migrasi baru.

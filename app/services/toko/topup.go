@@ -553,16 +553,39 @@ func (s *Service) ExpireOrder(ctx context.Context, orderID string) (bool, error)
 	return true, nil
 }
 
-// ExpireOverdue menandai pembayaran yang batas waktunya (ipaymu_expiry)
-// sudah lewat sebagai kedaluwarsa, walau halaman pembeli tidak dibuka.
+// ExpireOverdue menandai pembayaran yang batas waktunya (ipaymu_expiry atau
+// midtrans_expiry) sudah lewat sebagai kedaluwarsa, walau halaman pembeli
+// tidak dibuka. Pesanan Midtrans dicek ulang dulu ke Midtrans, supaya
+// pembayaran yang notifikasinya belum sampai tidak ikut ditutup.
 func (s *Service) ExpireOverdue(ctx context.Context) error {
+	now := s.Now().UTC()
 	rows, err := s.Transactions().Where("payment_status", "pending").WhereNotNull("ipaymu_expiry").
-		Where("ipaymu_expiry", "<", s.Now().UTC()).Select("id", "order_id").Limit(100).Get(ctx)
+		Where("ipaymu_expiry", "<", now).Select("id", "order_id").Limit(100).Get(ctx)
 	if err != nil {
 		return err
 	}
 	for _, r := range rows {
 		if _, err := s.ExpireOrder(ctx, r.OrderID); err != nil {
+			return err
+		}
+	}
+	mt, err := s.Transactions().Where("payment_status", "pending").WhereNotNull("midtrans_expiry").
+		Where("midtrans_expiry", "<", now).Limit(100).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range mt {
+		if IsMidtrans(t) {
+			st, err := s.MidtransVerify(ctx, t)
+			if err != nil {
+				s.Log.Warn("cek Midtrans sebelum kedaluwarsa gagal", "order", t.OrderID, "error", err)
+				continue // dicoba lagi menit berikutnya
+			}
+			if st != "pending" {
+				continue
+			}
+		}
+		if _, err := s.ExpireOrder(ctx, t.OrderID); err != nil {
 			return err
 		}
 	}

@@ -58,7 +58,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
-| `app/services/ipaymu/`, `vip/`, `wa/` | klien iPaymu, VIP Reseller, wa-gateway dan Telegram |
+| `app/services/ipaymu/`, `midtrans/`, `vip/`, `wa/` | klien iPaymu, Midtrans, VIP Reseller, wa-gateway dan Telegram |
 | `public/js/toko.js` | JavaScript kecil tanpa framework (pencarian, form pesanan, status realtime, salin, hitung mundur) |
 | `app/models/` | model tabel lama (`users`, `email_verifieds`, `password_resets`, `profil_aplikasis`) |
 | `database/migrations/sql/` | skema dasar MySQL dan PostgreSQL, disalin dari `arvemart-nextjs` |
@@ -136,13 +136,13 @@ Tes konten bisa dijalankan di database asli: `KONTEN_TEST_DB=postgres KONTEN_TES
 
 - **Halaman:** beranda (banner, populer, kategori, pencarian `?q=`), `/{slug}` (pilih produk, isi nomor tujuan satu/dua input, jumlah Sosmed, cek nama PLN, metode bayar dengan biaya, voucher), `/{slug}/pascabayar`, `/cek-transaksi`, `/history` (login), `/history/{orderid}` (detail, QR/VA/kode bayar, status realtime, perbaiki nomor tujuan, invoice cetak). Halaman layanan masuk sitemap dan punya data terstruktur Product.
 - **Harga dihitung di server** dari produk, metode bayar, biaya layanan dan voucher; harga yang dikirim browser diabaikan.
-- **Pembayaran:** iPaymu (VA, QRIS, minimarket, e-wallet lewat redirect). Callback `POST /api/webhook/ipaymu` dicek tanda tangannya (jika ada) lalu statusnya selalu ditanyakan ulang ke iPaymu.
+- **Pembayaran:** iPaymu atau Midtrans, dipilih lewat `PAYMENT_GATEWAY` untuk pesanan baru; pesanan lama tetap selesai lewat gateway yang membuatnya (pesanan Midtrans dikenali dari `midtrans_order_id`). iPaymu: VA, QRIS, minimarket, e-wallet lewat redirect; callback `POST /api/webhook/ipaymu` dicek tanda tangannya (jika ada) lalu statusnya selalu ditanyakan ulang ke iPaymu. Midtrans: Core API untuk VA BCA/BNI/BRI/CIMB/Permata, QRIS dan Alfamart/Indomaret (nomor/QR tampil di halaman toko), Snap untuk metode lain; notifikasi `POST /api/webhook/midtrans` wajib bertanda tangan `signature_key` yang cocok, lalu status selalu dicek ulang lewat GET Status Midtrans. Lunas hanya bila `settlement` (atau `capture` + `fraud_status=accept`), order id sama dan nominal sama persis. Lihat docs/MIDTRANS.md.
 - **Pengiriman:** setelah lunas, job `toko:topup` memotong `saldo_vip`, memesan ke VIP Reseller dan menunggu `POST /api/webhook/vipreseller`. Gagal dicoba ulang (60 detik sampai 15 menit, maksimal 5 kali), lalu saldo dikembalikan sekali dan admin diberi tahu lewat WA/Telegram.
-- **Jadwal** (berjalan di proses web, atau terpisah dengan `SCHEDULE_IN_WEB=false` + `arves schedule:work`): retry tiap menit, kedaluwarsa pembayaran tiap menit, cek status VIP tiap 5 menit, sync produk tiap 10 menit. Kunci jadwal di tabel `schedule_locks` membuat tiap jadwal hanya jalan di satu server.
+- **Jadwal** (berjalan di proses web, atau terpisah dengan `SCHEDULE_IN_WEB=false` + `arves schedule:work`): retry tiap menit, kedaluwarsa pembayaran tiap menit, cek status VIP tiap 5 menit, cek ulang pembayaran Midtrans yang masih pending tiap 5 menit, sync produk tiap 10 menit. Kunci jadwal di tabel `schedule_locks` membuat tiap jadwal hanya jalan di satu server.
 - **WhatsApp:** lewat wa-gateway (`WA_GATEWAY_URL`, `WA_GATEWAY_KEY`), isi pesan sama dengan aplikasi lama. Jika env kosong, pesan dilewati dan dicatat di log.
 - **Waktu toko WIB:** database menyimpan UTC; jam cut off, waktu kedaluwarsa iPaymu dan tampilan memakai Asia/Jakarta.
 
-Env baru ada di `.env.example` (bagian iPaymu, VIP Reseller, wa-gateway, Telegram, antrean dan jadwal).
+Env baru ada di `.env.example` (bagian gateway pembayaran, Midtrans, iPaymu, VIP Reseller, wa-gateway, Telegram, antrean dan jadwal).
 
 ## Admin
 

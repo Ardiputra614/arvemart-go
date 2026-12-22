@@ -15,6 +15,7 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/ipaymu"
+	"arvemart-go/app/services/midtrans"
 	"arvemart-go/app/services/wa"
 )
 
@@ -204,7 +205,8 @@ func validPhone(p string) bool {
 }
 
 // Checkout membuat transaksi pembeli: hitung harga di server, pakai
-// voucher, buat pembayaran iPaymu, simpan transaksi dan kirim WA
+// voucher, buat pembayaran lewat gateway aktif (iPaymu atau Midtrans,
+// PAYMENT_GATEWAY), simpan transaksi dan kirim WA
 // "pembayaran pending". userID 0 berarti tamu.
 func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL string) (Order, error) {
 	customerNo := b.Str("customer_no")
@@ -232,8 +234,15 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err != nil {
 		return Order{}, err
 	}
+	gateway := Gateway()
 	client := s.IPaymu()
-	if !client.Configured() {
+	var mt *midtrans.Client
+	if gateway == GatewayMidtrans {
+		mt = s.Midtrans()
+		if !mt.Configured() {
+			return Order{}, &CheckoutError{Status: 500, Message: midtrans.ErrNotConfigured.Error()}
+		}
+	} else if !client.Configured() {
 		return Order{}, &CheckoutError{Status: 500, Message: ipaymu.ErrNotConfigured.Error()}
 	}
 	// Voucher dipakai hanya jika pembeli sudah menerapkannya di halaman.
@@ -250,7 +259,12 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	q.Gross = math.Max(0, q.Gross-q.Discount)
 
 	orderID := NewOrderID(s.Now())
-	pay, err := s.createPayment(ctx, client, q, b, orderID, baseURL)
+	var pay payment
+	if mt != nil {
+		pay, err = s.createMidtransPayment(ctx, mt, q, b, orderID, baseURL)
+	} else {
+		pay, err = s.createPayment(ctx, client, q, b, orderID, baseURL)
+	}
 	if err != nil {
 		s.returnVoucher(ctx, q)
 		if ce, ok := IsCheckoutError(err); ok {
@@ -258,8 +272,8 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		}
 		var ue *url.Error
 		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) {
-			// gangguan jaringan: alamat server iPaymu tidak ditampilkan
-			s.Log.Warn("iPaymu tidak dapat dihubungi", "order", orderID, "error", err)
+			// gangguan jaringan: alamat server gateway tidak ditampilkan
+			s.Log.Warn("gateway pembayaran tidak dapat dihubungi", "gateway", gateway, "order", orderID, "error", err)
 			return Order{}, &CheckoutError{Status: 502, Message: "Layanan pembayaran tidak dapat dihubungi, coba lagi"}
 		}
 		return Order{}, &CheckoutError{Status: 500, Message: err.Error()}
@@ -269,13 +283,17 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.PaymentType = strPtr(q.Method.Type)
 	t.PaymentMethodName = strPtr(q.Method.Name)
 	t.PaymentMethodCode = strPtr(q.Method.Code)
-	t.IpaymuPaymentURL = fit255(pay.url)
-	t.IpaymuSessionID = fit255(pay.session)
-	t.IpaymuVa = fit255(pay.va)
-	t.IpaymuQRString = fit255(pay.qr)
-	t.IpaymuReference = fit255(pay.trxCode)
-	t.IpaymuExpiry = pay.expiry
-	t.IpaymuResponse = strPtr(pay.json())
+	if mt != nil {
+		pay.fillMidtrans(&t, orderID)
+	} else {
+		t.IpaymuPaymentURL = fit255(pay.url)
+		t.IpaymuSessionID = fit255(pay.session)
+		t.IpaymuVa = fit255(pay.va)
+		t.IpaymuQRString = fit255(pay.qr)
+		t.IpaymuReference = fit255(pay.trxCode)
+		t.IpaymuExpiry = pay.expiry
+		t.IpaymuResponse = strPtr(pay.json())
+	}
 	t.CreatedByRole = strPtr("user")
 	if err := s.Transactions().Create(ctx, &t); err != nil {
 		s.returnVoucher(ctx, q)
@@ -390,6 +408,9 @@ func strPtr(s string) *string {
 type payment struct {
 	url, session, va, qr, trxCode, ref string
 	expiry                             *time.Time
+	// Khusus Midtrans: jenis pembayaran, token Snap dan jawaban asli.
+	mtType, snapToken string
+	raw               json.RawMessage
 }
 
 func (p payment) json() string {
@@ -499,9 +520,13 @@ func fit255(v string) *string {
 	return &v
 }
 
-// QRString mengembalikan string QRIS transaksi: dari kolom ipaymu_qr_string,
-// atau dari ipaymu_response bila terlalu panjang untuk kolom itu.
+// QRString mengembalikan string QRIS transaksi: dari kolom ipaymu_qr_string
+// atau midtrans_qr_string, atau dari jawaban gateway bila terlalu panjang
+// untuk kolom itu.
 func QRString(t models.Transaction) string {
+	if IsMidtrans(t) {
+		return midtransQR(t)
+	}
 	if t.IpaymuQRString != nil && *t.IpaymuQRString != "" {
 		return *t.IpaymuQRString
 	}

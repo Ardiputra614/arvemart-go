@@ -3,6 +3,7 @@ package controllers
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/ipaymu"
+	"arvemart-go/app/services/midtrans"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
 )
@@ -150,44 +152,49 @@ func ipaymuOwns(t models.Transaction, data ipaymu.Data, trxID string) bool {
 	return stored == trxID || stored == data.String("SessionId") || stored == data.String("SessionID")
 }
 
-// closedStatuses adalah payment_status pesanan yang ditutup tanpa bayar.
-var closedStatuses = []any{"expired", "failed", "cancel", "deny"}
-
-// settle menandai pesanan lunas. Pesanan yang sudah ditutup (kedaluwarsa
-// atau gagal bayar) tetapi ternyata dibayar, misalnya VA iPaymu masih
-// berlaku, dibuka lagi supaya tetap dikirim, asalkan belum pernah dikirim
-// ke provider dan saldo belum dipotong. Pembukaan dijaga di klausa WHERE,
-// jadi dua callback bersamaan tidak mengembalikan pesanan yang sudah
-// diproses ke "pending" (yang bisa membuat order dikirim dua kali).
+// settle menandai pesanan lunas lewat toko.Service.Settle (dipakai bersama
+// webhook iPaymu dan Midtrans).
 func (h TokoAPI) settle(c *web.Context, t models.Transaction, vals map[string]any, trxID string) error {
+	return h.Svc.Settle(c.Context(), t, vals, trxID)
+}
+
+// WebhookMidtrans: POST /api/webhook/midtrans. signature_key notifikasi
+// (SHA512 dengan server key) wajib cocok; status selalu dicek ulang lewat GET
+// Status Midtrans sebelum pesanan ditandai lunas, isi notifikasi tidak pernah
+// dipercaya. Jawaban bukan 2xx membuat Midtrans mengirim ulang.
+func (h TokoAPI) WebhookMidtrans(c *web.Context) error {
+	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 64<<10))
+	if err != nil {
+		return fail(c, 400, "Invalid JSON")
+	}
+	var n midtrans.Notification
+	if err := json.Unmarshal(raw, &n); err != nil || n.OrderID == "" || n.StatusCode == "" || n.GrossAmount == "" {
+		return fail(c, 400, "Invalid notification")
+	}
+	client := h.Svc.Midtrans()
+	if !client.ValidSignature(n.OrderID, n.StatusCode, n.GrossAmount, n.SignatureKey) {
+		c.Logger().Warn("Midtrans notification: tanda tangan salah", "order", n.OrderID)
+		return fail(c, 401, "Invalid signature")
+	}
 	ctx := c.Context()
-	now := h.Svc.Now().UTC()
-	if trxID != "" {
-		vals["transaction_id"] = trxID
+	t, err := h.Svc.LoadOrder(ctx, n.OrderID)
+	if err != nil || !toko.IsMidtrans(t) {
+		// Misalnya tombol tes notifikasi di dashboard Midtrans. Dijawab 200
+		// supaya tidak dikirim ulang.
+		c.Logger().Info("Midtrans notification: pesanan Midtrans tidak ditemukan", "order", n.OrderID)
+		return c.JSON(200, web.Map{"status": "ignored", "message": "Transaction not found"})
 	}
-	if t.PaidAt == nil {
-		vals["paid_at"] = now
+	status, err := h.Svc.MidtransVerify(ctx, t)
+	switch {
+	case errors.Is(err, toko.ErrMidtransMismatch):
+		return fail(c, 400, "Reference mismatch")
+	case errors.Is(err, toko.ErrMidtransAmount):
+		return fail(c, 400, "Amount mismatch")
+	case err != nil:
+		c.Logger().Warn("Midtrans notification: gagal konfirmasi status", "order", n.OrderID, "error", err)
+		return fail(c, 503, "Status belum bisa dikonfirmasi")
 	}
-	if t.PaymentStatus != "settlement" && !toko.Done(t.DigiflazzStatus) {
-		vals["next_retry_at"] = now.Add(toko.SafetyRetry)
-	}
-	if slices.Contains(closedStatuses, any(t.PaymentStatus)) {
-		reopen := map[string]any{"digiflazz_status": "pending", "status_message": "Pembayaran diterima"}
-		for k, v := range vals {
-			reopen[k] = v
-		}
-		reopen["next_retry_at"] = now.Add(toko.SafetyRetry)
-		n, err := h.Svc.Transactions().Where("id", t.ID).WhereIn("payment_status", closedStatuses...).
-			WhereIn("digiflazz_status", "Gagal", "failed").WhereNull("provider_trx_id").WhereNull("saldo_debited_at").
-			Update(ctx, reopen)
-		if err != nil || n > 0 {
-			return err
-		}
-		c.Logger().Warn("iPaymu callback: pesanan tertutup dibayar tetapi tidak dibuka lagi", "order", t.OrderID)
-		delete(vals, "next_retry_at")
-	}
-	_, err := h.Svc.Transactions().Where("id", t.ID).Update(ctx, vals)
-	return err
+	return c.JSON(200, web.Map{"status": status, "message": "Midtrans notification processed"})
 }
 
 func nullStr(s string) any {

@@ -187,7 +187,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 		Status: parseStatus(t.PaymentStatus), Digi: t.DigiflazzStatus, Terminal: terminal(t.PaymentStatus, t.DigiflazzStatus),
 		ErrorCode: deref(t.LastErrorCode), StatusMsg: deref(t.StatusMessage),
 		Selling: t.SellingPrice, AppFee: t.ApplicationFee, Voucher: t.VoucherDiscount, Gross: t.GrossAmount,
-		Created: TanggalID(t.CreatedAt, h.Svc.Loc, false), VA: deref(t.IpaymuVa), PayURL: deref(t.IpaymuPaymentURL),
+		Created: TanggalID(t.CreatedAt, h.Svc.Loc, false), VA: toko.PayVA(t), PayURL: toko.PayURL(t),
 		IpaymuReference: deref(t.IpaymuReference),
 	}
 	d.CustomerNo = t.CustomerNo
@@ -239,7 +239,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 				d.QR = "/history/" + url.PathEscape(t.OrderID) + "/qr.png"
 			}
 		case "cstore":
-			d.Code = orText(deref(t.IpaymuVa), deref(t.IpaymuReference))
+			d.Code = orText(toko.PayVA(t), deref(t.IpaymuReference))
 		}
 		if d.VA == "" && d.PaymentType == "bank_transfer" {
 			d.VA = d.PayURL

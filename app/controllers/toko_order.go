@@ -618,11 +618,11 @@ func jsonValue(raw []byte) any {
 	return v
 }
 
-// orderUntil adalah batas waktu bayar (ipaymu_expiry atau expiredAt di
-// ipaymu_response).
+// orderUntil adalah batas waktu bayar (ipaymu_expiry/midtrans_expiry atau
+// expiredAt di ipaymu_response).
 func orderUntil(t models.Transaction) *time.Time {
-	if t.IpaymuExpiry != nil {
-		return t.IpaymuExpiry
+	if exp := toko.PayExpiry(t); exp != nil {
+		return exp
 	}
 	if t.IpaymuResponse != nil {
 		m := toMapRaw([]byte(*t.IpaymuResponse))

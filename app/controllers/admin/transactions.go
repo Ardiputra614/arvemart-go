@@ -228,7 +228,7 @@ func (a *Admin) TransactionPage(c *web.Context) error {
 	for _, b := range []struct {
 		label string
 		val   *string
-	}{{"Request provider", t.DigiflazzRequest}, {"Response provider", t.DigiflazzResponse}, {"Callback provider", t.DigiflazzCallback}, {"Response iPaymu", t.IpaymuResponse}} {
+	}{{"Request provider", t.DigiflazzRequest}, {"Response provider", t.DigiflazzResponse}, {"Callback provider", t.DigiflazzCallback}, {"Response iPaymu", t.IpaymuResponse}, {"Response Midtrans", t.MidtransResponse}} {
 		if s := pretty(b.val); s != "" {
 			blocks = append(blocks, TxJSON{b.label, s})
 		}
