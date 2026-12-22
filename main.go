@@ -84,8 +84,12 @@ func newApp() (*foundation.App, error) {
 // (Next memeriksa "PRODUCTION"), karena ARVES GO hanya mengenal
 // "production". Tanpa ini .env lama membuat situs berjalan sebagai
 // development: pesan galat rinci tampil, robots.txt menutup situs dan
-// webhook VIP menerima IP mana pun.
+// webhook VIP menerima IP mana pun. Toko memakai WIB, jadi APP_TIMEZONE yang
+// kosong berarti Asia/Jakarta (tanggal voucher di panel admin).
 func normalizeEnv() {
+	if os.Getenv("APP_TIMEZONE") == "" {
+		_ = os.Setenv("APP_TIMEZONE", "Asia/Jakarta")
+	}
 	if v := os.Getenv("APP_ENV"); v != "production" && strings.EqualFold(strings.TrimSpace(v), "production") {
 		_ = os.Setenv("APP_ENV", "production")
 	}

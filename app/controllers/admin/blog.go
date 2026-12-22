@@ -180,22 +180,29 @@ func (a *Admin) deleteBlogCat(c *web.Context, _ *Input) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
-	na, err := a.articles().Where("category_id", cat.ID).Count(c.Context())
-	if err != nil {
+	if msg, err := a.blogCatUsed(c.Context(), cat.ID); err != nil {
 		return Out{}, err
-	}
-	ns, err := a.stories().Where("category_id", cat.ID).Count(c.Context())
-	if err != nil {
-		return Out{}, err
-	}
-	if na+ns > 0 {
-		return Out{}, fail(http.StatusConflict, "Kategori masih dipakai "+i64(na)+" artikel dan "+i64(ns)+" cerita. Pindahkan dulu sebelum menghapus.")
+	} else if msg != "" {
+		return Out{}, fail(http.StatusConflict, msg)
 	}
 	if _, err := a.blogCats().Where("id", cat.ID).Delete(c.Context()); err != nil {
 		return Out{}, err
 	}
 	a.drop(c, image{URL: deref(cat.Image)})
 	return Out{Message: "Kategori berhasil dihapus", NoData: true}, nil
+}
+
+// blogCatUsed menjelaskan kenapa kategori belum boleh dihapus; "" bila boleh.
+func (a *Admin) blogCatUsed(ctx context.Context, id int64) (string, error) {
+	na, err := a.articles().Where("category_id", id).Count(ctx)
+	if err != nil {
+		return "", err
+	}
+	ns, err := a.stories().Where("category_id", id).Count(ctx)
+	if err != nil || na+ns == 0 {
+		return "", err
+	}
+	return "Kategori masih dipakai " + i64(na) + " artikel dan " + i64(ns) + " cerita. Pindahkan dulu sebelum menghapus.", nil
 }
 
 // blogCatNames memuat nama dan slug kategori blog (termasuk yang terhapus).

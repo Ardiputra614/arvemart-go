@@ -250,15 +250,15 @@ func TestAdminPagesRender(t *testing.T) {
 		"/admin/dashboard": "Transaksi Terbaru", "/admin/products": "Product Management", "/admin/products/new": "Create Product",
 		fmt.Sprintf("/admin/products/%d/edit", s.diamond.ID): "86 Diamonds", "/admin/margin": "Margin Produk",
 		"/admin/services": "Mobile Legends", "/admin/services/new": "Tambah Service", fmt.Sprintf("/admin/services/%d/edit", s.svc.ID): "mobile-legends",
-		"/admin/categories": "Games", "/admin/categories/new": "Tambah Kategori", "/admin/providers": "vipreseller", "/admin/providers/new": "Tambah Provider",
+		"/admin/categories": "Games", "/admin/categories/create": "Tambah kategori", "/admin/providers": "vipreseller", "/admin/providers/create": "Tambah provider",
 		"/admin/payment-method": "QRIS", "/admin/payment-method/new": "Kode metode", "/admin/users": "admin@toko.id", "/admin/users/new": "Tambah User",
-		"/admin/transaction": tr.OrderID, "/admin/transaction/" + tr.OrderID: "Detail Transaksi", "/admin/vouchers": "Voucher", "/admin/vouchers/new": "Tipe diskon",
-		"/admin/banners": "Banner", "/admin/banners/new": "Gambar", "/admin/faq": "FAQ", "/admin/faq/new": "Pertanyaan",
+		"/admin/transaction": tr.OrderID, "/admin/transaction/" + tr.OrderID: "Detail Transaksi", "/admin/vouchers": "Voucher", "/admin/vouchers/create": "Tipe diskon",
+		"/admin/banners": "Banner", "/admin/banners/new": "Gambar", "/admin/faq": "FAQ", "/admin/faq/create": "Pertanyaan",
 		"/admin/profil-aplikasi": "Syarat &amp; Ketentuan", "/admin/profile": "Password saat ini", "/admin/monitor": "Job Monitor",
 		"/admin/monitor?tab=stats": "Retry Statistics", "/admin/monitor?tab=retry": "Retry Jobs", "/admin/monitor/" + tr.OrderID: "Job Details",
 		"/admin/whatsapp": "Status perangkat", "/admin/topup": "Mobile Legends", "/admin/topup/mobile-legends": "86 Diamonds",
 		"/admin/blog": "Blog Management", "/admin/blog/articles": "Halo", "/admin/blog/articles/new": "Tulis Artikel",
-		fmt.Sprintf("/admin/blog/articles/%d/edit", art.ID): "Edit Artikel", "/admin/blog/categories": "Tips", "/admin/blog/categories/new": "Kategori Blog",
+		fmt.Sprintf("/admin/blog/articles/%d/edit", art.ID): "Edit Artikel", "/admin/blog/categories": "Tips", "/admin/blog/categories/create": "Dipakai untuk",
 		"/admin/blog/comments": "Komentar", "/admin/blog/stories": "Kisah", "/admin/blog/stories/new": "Tulis Cerita",
 		fmt.Sprintf("/admin/blog/stories/%d/pages", story.ID): "Kelola Halaman",
 	}
@@ -273,6 +273,10 @@ func TestAdminPagesRender(t *testing.T) {
 	if strings.Contains(r.Body, "<script>alert(1)") {
 		t.Fatal("script dari isi artikel ikut dirender")
 	}
+	// Halaman panel dan halaman sendiri memakai menu yang sama.
+	c.Get("/admin/faq").AssertSee(`href="/admin/transaction"`, `href="/admin/blog/categories"`, `action="/logout"`)
+	c.Post(fmt.Sprintf("/admin/blog/categories/%d/delete", cat.ID), nil).AssertRedirect("/admin/blog/categories")
+	c.Get("/admin/blog/categories").AssertSee("Kategori masih dipakai 1 artikel dan 1 cerita", "Tips")
 	c.Get("/admin/products/999999/edit").AssertStatus(404)
 	c.Get("/admin/topup/tidak-ada").AssertStatus(404)
 	c.Get("/admin/transaction/ORD-TIDAKADA").AssertStatus(404)

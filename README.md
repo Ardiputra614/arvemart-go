@@ -51,7 +51,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 |---|---|
 | `routes/web.go` | URL akun dan beranda |
 | `routes/admin.go` | URL admin: halaman `/admin/...`, API `/api/admin/...` (hanya superadmin) dan `/uploads/...` |
-| `app/controllers/admin/` | admin: satu logika per aksi dipakai form HTML dan API JSON, upload gambar, audit log |
+| `app/controllers/admin/` | admin: tabel sederhana lewat ARVES Panel (`panel.go`); halaman lain satu logika per aksi untuk form HTML dan API JSON, upload gambar, audit log |
 | `app/sanitasi/` | satu-satunya jalan menampilkan HTML (lewat `htmlclean` ARVES GO, ditambah kelas CSS TipTap) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
@@ -150,6 +150,7 @@ Env baru ada di `.env.example` (bagian gateway pembayaran, Tripay, Midtrans, iPa
 Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditolak: halaman dialihkan, API menjawab 401/403). Semua halaman admin `noindex` dan tidak di-cache.
 
 - **Menu** sama dengan Next: Dashboard (statistik, transaksi terbaru, laporan CSV per tanggal), Profil Aplikasi (logo, kebijakan, saldo VIP), Produk (filter, edit, prioritas, sync dari VIP), Margin (aturan per provider dan kategori, impor, hitung ulang harga), Layanan, Kategori, Provider, Metode Pembayaran, Pengguna, Transaksi (filter, detail, ganti nomor tujuan), Monitor (job tertunda, retry, force retry), Top Up (transaksi cash admin), Voucher, Banner, FAQ, WhatsApp, Blog (artikel, kategori, komentar, story dan halamannya), Edit Profil.
+- **ARVES Panel** dipakai untuk Kategori, FAQ, Provider, Voucher dan Kategori blog (`app/controllers/admin/panel.go`): cari, urutkan, ekspor CSV, dan pulihkan data terhapus. Halaman lain memakai tampilan admin toko; menunya sama di keduanya.
 - **API JSON** di `/api/admin/...` memakai path, method dan bentuk JSON yang sama dengan `arvemart-nextjs`. Dari browser yang sudah login, kirim header `X-CSRF-Token`.
 - **Sync produk dan hitung ulang margin** memanggil logika toko yang sama dengan jadwal (`app/services/toko`).
 - **Upload gambar** (JPG, PNG, WebP, GIF, maksimal 5 MB; SVG ditolak) ke Cloudinary bila `CLOUDINARY_*` diisi, gambar lama dihapus lewat `public_id`. Tanpa Cloudinary, gambar disimpan di `UPLOAD_DIR` (bawaan `storage/uploads`) dan dilayani di `/uploads/...`; di Docker pakai Cloudinary atau pasang volume yang bisa ditulis di `/app/storage`.

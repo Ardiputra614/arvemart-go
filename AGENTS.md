@@ -40,6 +40,7 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Toko memakai WIB (`toko.Jakarta`) untuk cut off, kedaluwarsa iPaymu dan tampilan; database tetap UTC.
 - Tes tidak boleh memanggil layanan asli: pakai server palsu di `toko_fake_test.go` (`setupToko`).
 - Admin ada di `app/controllers/admin` (rute di `routes/admin.go`). Semua rute `/admin` dan `/api/admin` lewat `Guard` (hanya superadmin aktif); `TestAdminRoutesRejectGuestsAndUsers` menyapu semua rute terdaftar, jadi rute admin baru otomatis ikut diuji. Satu logika per aksi (`Op`) dipakai form dan API JSON.
+- Tabel admin baru yang sederhana dibuat sebagai `panel.Resource` di `app/controllers/admin/panel.go` (contoh: voucher), bukan halaman sendiri. Urutan dan isi menu ada di `navItems`; panel dan layout admin membacanya dari sana. Aturan isian harus sama dengan API JSON-nya.
 - SQL mentah memakai `?` di semua database (tidak perlu Rebind); hitungan lewat `Sum`/`Avg`/`CountBy`, kolom dan index lewat `s.HasColumn`/`s.HasIndex`.
 - HTML dari admin (artikel, cerita, kebijakan, FAQ) disimpan apa adanya dan hanya ditampilkan setelah lewat satu pembersih: `app/sanitasi` (`sanitasi.HTML`, di view `aman`; `konten.BersihkanHTML` memanggilnya). Jangan pakai `template.HTML`/`safeHTML` untuk teks lain.
 - Tes bisa dijalankan di database asli: `TEST_DB_CONNECTION=postgres TEST_DB_DSN=... go test -p 1 .` (database kosong khusus tes).

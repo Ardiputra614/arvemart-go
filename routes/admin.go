@@ -25,6 +25,11 @@ func Admin(app *foundation.App, r *router.Router) {
 		g.Use(admin.Guard(true))
 		adminAPI(g, a)
 	})
+	// Kategori, FAQ, provider, voucher dan kategori blog: ARVES Panel.
+	r.Group("", func(g *router.Router) {
+		g.Use(admin.Guard(false))
+		a.MountPanel(g)
+	})
 	r.Group("/admin", func(g *router.Router) {
 		g.Use(admin.Guard(false))
 		adminPages(g, a)
@@ -157,7 +162,6 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	save := func(op, form, next string) web.Handler { return a.Save(a.Op(op), a.FormOf(form), to(next)) }
 	act := func(op, next string) web.Handler { return a.Act(a.Op(op), back(next)) }
 
-	g.Get("/", func(c *web.Context) error { return c.Redirect("/admin/dashboard") })
 	g.Get("/dashboard", a.DashboardPage).Name("admin.dashboard")
 	g.Get("/dashboard/report", a.Report)
 
@@ -193,14 +197,9 @@ func adminPages(g *router.Router, a *admin.Admin) {
 		}
 	}
 	crud("/services", "services", "service", "createService", "updateService", "deleteService", a.ServiceForm, a.ServiceForm)
-	crud("/categories", "categories", "category", "createCategory", "updateCategory", "deleteCategory", a.CategoryForm, a.CategoryForm)
-	crud("/providers", "providers", "provider", "createProvider", "updateProvider", "", a.ProviderForm, a.ProviderForm)
-	g.Post("/providers/{id}/toggle", act("toggleProvider", "/admin/providers"))
 	crud("/payment-method", "payment-method", "payment-method", "createMethod", "updateMethod", "deleteMethod", a.MethodForm, a.MethodForm)
 	crud("/users", "users", "user", "createUser", "updateUser", "deleteUser", a.UserForm, a.UserForm)
-	crud("/vouchers", "vouchers", "voucher", "createVoucher", "updateVoucher", "deleteVoucher", a.VoucherForm, a.VoucherForm)
 	crud("/banners", "banners", "banner", "createBanner", "updateBanner", "deleteBanner", a.BannerForm, a.BannerForm)
-	crud("/faq", "faq", "faq", "createFaq", "updateFaq", "deleteFaq", a.FaqForm, a.FaqForm)
 
 	g.Get("/transaction", a.TransactionsPage).Name("admin.transaction")
 	g.Get("/transaction/{id}", a.TransactionPage)
@@ -238,7 +237,6 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Get("/blog", a.BlogPage).Name("admin.blog")
 	crud("/blog/articles", "blog/articles", "article", "createArticle", "updateArticle", "deleteArticle", a.ArticleForm, a.ArticleForm)
 	g.Post("/blog/articles/{id}/toggle", act("toggleArticle", "/admin/blog/articles"))
-	crud("/blog/categories", "blog/categories", "blog-category", "createBlogCat", "updateBlogCat", "deleteBlogCat", a.BlogCatForm, a.BlogCatForm)
 	g.Get("/blog/comments", a.CommentsPage)
 	g.Post("/blog/comments/{id}/toggle", act("toggleComment", "/admin/blog/comments"))
 	g.Post("/blog/comments/{id}/delete", act("deleteComment", "/admin/blog/comments"))
