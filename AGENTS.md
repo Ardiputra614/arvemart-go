@@ -35,11 +35,13 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Render halaman lewat `page()` di app/controllers/page.go supaya layout selalu mendapat `User`, `Profil` dan `SEO`.
 - Tidak ada atribusi alat AI di commit, branch atau PR.
 - Setiap perubahan ikut memperbarui README dan docs terkait.
-- HTML dari admin (artikel, cerita, kebijakan) wajib lewat `konten.BersihkanHTML` sebelum ditampilkan; jangan pakai `template.HTML` untuk teks lain.
 - Logika toko (checkout, voucher, margin, sync produk/saldo, topup dan retry) ada di `app/services/toko`; admin memakai fungsi yang sama lewat `toko.Of(app)`, jangan menyalin rumusnya.
 - Server memakai `routes.Handler(app)` (lihat `serve()` di main.go dan `setup()` di main_test.go): webhook dan API publik tanpa cookie melewati sesi/CSRF. Tambah path webhook baru di `routes/toko.go`.
 - Toko memakai WIB (`toko.Jakarta`) untuk cut off, kedaluwarsa iPaymu dan tampilan; database tetap UTC.
 - Tes tidak boleh memanggil layanan asli: pakai server palsu di `toko_fake_test.go` (`setupToko`).
 - Admin ada di `app/controllers/admin` (rute di `routes/admin.go`). Semua rute `/admin` dan `/api/admin` lewat `Guard` (hanya superadmin aktif); `TestAdminRoutesRejectGuestsAndUsers` menyapu semua rute terdaftar, jadi rute admin baru otomatis ikut diuji. Satu logika per aksi (`Op`) dipakai form dan API JSON.
-- HTML dari admin (artikel, kebijakan) disimpan apa adanya dan ditampilkan lewat `aman` (`app/htmlaman`), jangan `safeHTML` langsung.
+- HTML dari admin (artikel, cerita, kebijakan, FAQ) disimpan apa adanya dan hanya ditampilkan setelah lewat satu pembersih: `app/sanitasi` (`sanitasi.HTML`, di view `aman`; `konten.BersihkanHTML` memanggilnya). Jangan pakai `template.HTML`/`safeHTML` untuk teks lain.
 - Tes bisa dijalankan di database asli: `TEST_DB_CONNECTION=postgres TEST_DB_DSN=... go test -p 1 .` (database kosong khusus tes).
+- Data tampilan yang sering dibaca lewat `app/cachedata` (`cachedata.Remember`). Perubahan admin otomatis membuang cache (`admin.Guard`); kode lain yang mengubah kategori/layanan/produk/metode bayar/profil/banner di luar admin wajib memanggil `cachedata.Bust()`. Harga checkout selalu dari database, jangan dari cache.
+- Callback iPaymu: lunas hanya dari hasil `ipaymu.CheckStatus` (`POST /transaction`), jangan dari isi callback. Perubahan status pesanan yang bisa bersamaan dijaga di klausa WHERE (lihat `settle` di app/controllers/webhook.go).
+- Tes serangan dan ketahanan ada di `audit_*_test.go`; perbaikan keamanan baru wajib menambah tes yang gagal di kode lama. `docs/PARITAS.md` dibuat ulang dengan `scripts/paritas.py`.

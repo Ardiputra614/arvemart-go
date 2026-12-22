@@ -14,6 +14,7 @@ import (
 	"github.com/Ardiputra614/arves-go/middleware"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/models"
 	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
@@ -89,11 +90,12 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		c.Logger().Warn("iPaymu callback: gagal konfirmasi status", "order", orderID, "error", err)
 		return c.JSON(200, web.Map{"status": "pending_verification", "message": "Callback diterima, menunggu konfirmasi status"})
 	}
-	// trx_id harus milik pesanan ini: referensi dan nominal (jika iPaymu
-	// mengirimnya) wajib cocok, supaya pembayaran pesanan murah tidak bisa
-	// dipakai untuk melunasi pesanan lain.
-	if ref := data.String("ReferenceId"); ref != "" && ref != t.OrderID {
-		c.Logger().Warn("iPaymu callback: referensi tidak cocok", "order", orderID, "ref", ref)
+	// trx_id harus milik pesanan ini, supaya pembayaran pesanan murah tidak
+	// bisa dipakai untuk melunasi pesanan lain: ReferenceId dari iPaymu sama
+	// dengan order id, atau trx_id/SessionId sama dengan yang dicatat saat
+	// pesanan dibuat. Nominal (jika iPaymu mengirimnya) tidak boleh kurang.
+	if !ipaymuOwns(t, data, trxID) {
+		c.Logger().Warn("iPaymu callback: transaksi iPaymu bukan milik pesanan ini", "order", orderID, "ref", data.String("ReferenceId"))
 		return fail(c, 400, "Reference mismatch")
 	}
 	for _, k := range []string{"Amount", "Total"} {
@@ -116,18 +118,13 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		"via": cb["via"], "channel": cb["channel"], "total": cb["total"],
 	})
 	vals := map[string]any{"payment_status": status, "ipaymu_response": string(resp), "ipaymu_reference": nullStr(trxID)}
-	if status == "settlement" {
-		if trxID != "" {
-			vals["transaction_id"] = trxID
+	if status != "settlement" {
+		// Callback lain yang datang bersamaan tidak boleh menurunkan
+		// pesanan yang baru saja lunas.
+		if _, err := h.Svc.Transactions().Where("id", t.ID).Where("payment_status", "!=", "settlement").Update(ctx, vals); err != nil {
+			return err
 		}
-		if t.PaidAt == nil {
-			vals["paid_at"] = h.Svc.Now().UTC()
-		}
-		if t.PaymentStatus != "settlement" && !toko.Done(t.DigiflazzStatus) {
-			vals["next_retry_at"] = h.Svc.Now().UTC().Add(toko.SafetyRetry)
-		}
-	}
-	if _, err := h.Svc.Transactions().Where("id", t.ID).Update(ctx, vals); err != nil {
+	} else if err := h.settle(c, t, vals, trxID); err != nil {
 		return err
 	}
 	h.Svc.PublishID(ctx, t.ID)
@@ -135,6 +132,62 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		h.Svc.Dispatch(ctx, t.ID, 0)
 	}
 	return c.JSON(200, web.Map{"status": status, "message": "iPaymu callback processed"})
+}
+
+// ipaymuOwns memeriksa bahwa transaksi iPaymu yang sudah dicek ulang memang
+// milik pesanan t.
+func ipaymuOwns(t models.Transaction, data ipaymu.Data, trxID string) bool {
+	if ref := data.String("ReferenceId"); ref != "" {
+		return ref == t.OrderID
+	}
+	stored := deref(t.IpaymuSessionID)
+	if stored == "" {
+		stored = deref(t.IpaymuReference)
+	}
+	if stored == "" {
+		return false
+	}
+	return stored == trxID || stored == data.String("SessionId") || stored == data.String("SessionID")
+}
+
+// closedStatuses adalah payment_status pesanan yang ditutup tanpa bayar.
+var closedStatuses = []any{"expired", "failed", "cancel", "deny"}
+
+// settle menandai pesanan lunas. Pesanan yang sudah ditutup (kedaluwarsa
+// atau gagal bayar) tetapi ternyata dibayar, misalnya VA iPaymu masih
+// berlaku, dibuka lagi supaya tetap dikirim, asalkan belum pernah dikirim
+// ke provider dan saldo belum dipotong. Pembukaan dijaga di klausa WHERE,
+// jadi dua callback bersamaan tidak mengembalikan pesanan yang sudah
+// diproses ke "pending" (yang bisa membuat order dikirim dua kali).
+func (h TokoAPI) settle(c *web.Context, t models.Transaction, vals map[string]any, trxID string) error {
+	ctx := c.Context()
+	now := h.Svc.Now().UTC()
+	if trxID != "" {
+		vals["transaction_id"] = trxID
+	}
+	if t.PaidAt == nil {
+		vals["paid_at"] = now
+	}
+	if t.PaymentStatus != "settlement" && !toko.Done(t.DigiflazzStatus) {
+		vals["next_retry_at"] = now.Add(toko.SafetyRetry)
+	}
+	if slices.Contains(closedStatuses, any(t.PaymentStatus)) {
+		reopen := map[string]any{"digiflazz_status": "pending", "status_message": "Pembayaran diterima"}
+		for k, v := range vals {
+			reopen[k] = v
+		}
+		reopen["next_retry_at"] = now.Add(toko.SafetyRetry)
+		n, err := h.Svc.Transactions().Where("id", t.ID).WhereIn("payment_status", closedStatuses...).
+			WhereIn("digiflazz_status", "Gagal", "failed").WhereNull("provider_trx_id").WhereNull("saldo_debited_at").
+			Update(ctx, reopen)
+		if err != nil || n > 0 {
+			return err
+		}
+		c.Logger().Warn("iPaymu callback: pesanan tertutup dibayar tetapi tidak dibuka lagi", "order", t.OrderID)
+		delete(vals, "next_retry_at")
+	}
+	_, err := h.Svc.Transactions().Where("id", t.ID).Update(ctx, vals)
+	return err
 }
 
 func nullStr(s string) any {

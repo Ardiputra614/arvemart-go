@@ -243,7 +243,15 @@ func PendingText(t Tx, paymentURL, expiry string) string {
 }
 
 // AdminPhone adalah nomor WA admin (WA_ADMIN).
-func AdminPhone() string { return strings.TrimSpace(os.Getenv("WA_ADMIN")) }
+func AdminPhone() string {
+	if v := strings.TrimSpace(os.Getenv("WA_ADMIN")); v != "" {
+		return v
+	}
+	return DefaultAdminPhone
+}
+
+// DefaultAdminPhone dipakai bila WA_ADMIN kosong, sama dengan lib/wa.ts.
+const DefaultAdminPhone = "6287864705664"
 
 // Telegram mengirim pesan ke chat admin. chatEnv adalah nama env chat id,
 // misalnya TELEGRAM_CHAT_GAGAL atau TELEGRAM_CHAT_GANGGUAN. Dilewati jika

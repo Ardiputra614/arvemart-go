@@ -270,9 +270,9 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 	if tr := e.tx(t, orderID); tr.PaymentStatus != "pending" || e.vip.orderCount() != 0 {
 		t.Fatalf("tanda tangan salah tetap diproses: %+v", tr)
 	}
-	// iPaymu menjawab pending saat dicek: belum lunas.
+	// iPaymu menjawab pending (0) saat dicek: belum lunas.
 	e.ip.mu.Lock()
-	e.ip.status["777001"] = 2
+	e.ip.status["777001"] = 0
 	e.ip.mu.Unlock()
 	send(ipaymu.CallbackSignature("POST", "VA123", "KEYIPAYMU", body), body).AssertOK().AssertSee(`"status":"pending"`)
 	if e.vip.orderCount() != 0 {
@@ -284,7 +284,7 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 	e.ip.mu.Unlock()
 	send("", body).AssertStatus(400)
 	e.ip.mu.Lock()
-	e.ip.refs["777001"] = ""
+	e.ip.refs["777001"] = orderID
 	e.ip.mu.Unlock()
 
 	// Tanda tangan benar + iPaymu menyatakan lunas: order dikirim ke VIP.
@@ -316,7 +316,10 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 	var out2 map[string]any
 	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond2.ID, "product_name": "5", "customer_no": "556",
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertOK().AssertJSON(&out2)
-	req := httptest.NewRequest("POST", "/api/webhook/ipaymu", strings.NewReader("reference_id="+out2["order_id"].(string)+"&trx_id=777001&status=berhasil"))
+	e.ip.mu.Lock()
+	e.ip.status["777002"] = 1
+	e.ip.mu.Unlock()
+	req := httptest.NewRequest("POST", "/api/webhook/ipaymu", strings.NewReader("reference_id="+out2["order_id"].(string)+"&trx_id=777002&status=berhasil"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ext.Do(req).AssertOK().AssertSee("settlement")
 	ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"reference_id": "ORD-TIDAK-ADA", "trx_id": 1}).AssertStatus(404)

@@ -2,13 +2,10 @@ package controllers
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/Ardiputra614/arves-go/cache"
-	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
@@ -36,15 +33,10 @@ type Contact struct {
 var nonDigit = regexp.MustCompile(`[^0-9]`)
 var urlPrefix = regexp.MustCompile(`^https?://(www\.)?`)
 
-// methodsCache menyimpan metode bayar aktif sebentar supaya footer tidak
-// membaca database di setiap halaman.
-var methodsCache = cache.NewMemory()
-
+// footerMethods: metode bayar aktif untuk footer (dari cache, lihat
+// app/cachedata).
 func footerMethods(ctx context.Context) []models.PaymentMethod {
-	key := fmt.Sprintf("payment_methods:%p", database.Default())
-	rows, err := cache.Remember(ctx, methodsCache, key, 30*time.Second, func() ([]models.PaymentMethod, error) {
-		return ActivePaymentMethods(ctx)
-	})
+	rows, err := ActivePaymentMethods(ctx)
 	if err != nil {
 		return nil
 	}

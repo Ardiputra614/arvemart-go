@@ -6,8 +6,8 @@ import (
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/web"
 
-	"arvemart-go/app/htmlaman"
 	"arvemart-go/app/models"
+	"arvemart-go/app/sanitasi"
 )
 
 // FAQ (app/api/admin/faq). Jawaban disimpan apa adanya.
@@ -95,7 +95,7 @@ func (a *Admin) FaqPage(c *web.Context) error {
 		Buttons: []Action{{Label: "+ Tambah FAQ", URL: "/admin/faq/new", Tone: "dark"}},
 		Heads:   []string{"Urutan", "Pertanyaan", "Jawaban", "Aksi"}}
 	for _, r := range rows {
-		ans := htmlaman.Text(r.Answer)
+		ans := sanitasi.Teks(r.Answer, 0)
 		if len([]rune(ans)) > 140 {
 			ans = string([]rune(ans)[:140]) + "..."
 		}

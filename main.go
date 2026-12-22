@@ -55,6 +55,7 @@ func main() {
 
 // newApp merakit aplikasi; dipakai juga oleh tes.
 func newApp() (*foundation.App, error) {
+	normalizeEnv()
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, err
@@ -66,10 +67,55 @@ func newApp() (*foundation.App, error) {
 	if err != nil {
 		return nil, err
 	}
+	routes.RootFiles(app, publicFS)
 	routes.Web(app)
 	providers.Register(app)
 	console.Register(app)
 	return app, nil
+}
+
+// normalizeEnv menerima APP_ENV=PRODUCTION dari .env arvemart-nextjs
+// (Next memeriksa "PRODUCTION"), karena ARVES GO hanya mengenal
+// "production". Tanpa ini .env lama membuat situs berjalan sebagai
+// development: pesan galat rinci tampil, robots.txt menutup situs dan
+// webhook VIP menerima IP mana pun.
+func normalizeEnv() {
+	if v := os.Getenv("APP_ENV"); v != "production" && strings.EqualFold(strings.TrimSpace(v), "production") {
+		_ = os.Setenv("APP_ENV", "production")
+	}
+	if dsn := os.Getenv("DB_DSN"); dsn != "" {
+		_ = os.Setenv("DB_DSN", utcDSN(os.Getenv("DB_CONNECTION"), dsn))
+	}
+}
+
+// utcDSN memaksa sesi database memakai UTC, sama dengan cara ARVES GO
+// menyimpan waktu. Tanpa ini trigger set_updated_at PostgreSQL dan ON
+// UPDATE CURRENT_TIMESTAMP MySQL mengisi updated_at dengan jam server
+// (misalnya WIB), sehingga cek status VIP ("updated_at lebih dari 5 menit")
+// tertunda berjam-jam. DSN yang sudah mengatur zona waktu tidak diubah.
+func utcDSN(conn, dsn string) string {
+	sep := func(s, keyword string) string {
+		if strings.Contains(s, "?") {
+			return s + "&" + keyword
+		}
+		return s + "?" + keyword
+	}
+	switch strings.ToLower(strings.TrimSpace(conn)) {
+	case "postgres", "pgsql", "postgresql":
+		if strings.Contains(strings.ToLower(dsn), "timezone=") {
+			return dsn
+		}
+		if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+			return sep(dsn, "timezone=UTC")
+		}
+		return dsn + " timezone=UTC"
+	case "mysql", "mariadb":
+		if strings.Contains(dsn, "time_zone=") {
+			return dsn
+		}
+		return sep(dsn, "time_zone=%27%2B00%3A00%27")
+	}
+	return dsn
 }
 
 // serve menjalankan server seperti app.Run, dengan dua tambahan: handler
@@ -124,6 +170,11 @@ func serve(app *foundation.App) error {
 	defer cancel()
 	err := srv.Shutdown(shutdown)
 	<-scheduled
+	// Tunggu order yang sedang dikirim ke provider dan notifikasi selesai
+	// sebelum database ditutup.
+	if svc := toko.Of(app); svc != nil {
+		svc.Drain(30 * time.Second)
+	}
 	if app.DB != nil {
 		if cerr := app.DB.Close(); err == nil {
 			err = cerr

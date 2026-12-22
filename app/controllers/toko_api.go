@@ -10,6 +10,7 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 )
@@ -31,7 +32,9 @@ func atoiDefault(s string, def int) int {
 
 // activeCategories adalah kategori aktif, urut id.
 func activeCategories(ctx context.Context) ([]models.Category, error) {
-	return database.For[models.Category](database.Default()).Where("is_active", true).OrderBy("id").Get(ctx)
+	return cachedata.Remember(ctx, "kategori:aktif", func() ([]models.Category, error) {
+		return database.For[models.Category](database.Default()).Where("is_active", true).OrderBy("id").Get(ctx)
+	})
 }
 
 // categoryMap memuat kategori dari id layanan dalam satu query.
@@ -148,14 +151,16 @@ func SearchServices(ctx context.Context, text string) ([]map[string]any, error) 
 func (h TokoAPI) Search(c *web.Context) error {
 	data, err := SearchServices(c.Context(), c.Query("q"))
 	if err != nil {
-		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + err.Error()})
+		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + errMessage(c, err)})
 	}
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
 }
 
 // PopularServices adalah 6 layanan populer dengan view terbanyak.
 func PopularServices(ctx context.Context) ([]models.Service, error) {
-	return activeServices().Where("is_popular", true).OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
+	return cachedata.Remember(ctx, "layanan:populer", func() ([]models.Service, error) {
+		return activeServices().Where("is_popular", true).OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
+	})
 }
 
 // Popular: GET /api/services/popular.
@@ -172,15 +177,22 @@ func (h TokoAPI) Popular(c *web.Context) error {
 
 // FindService mengambil layanan (aktif atau tidak, seperti Next) beserta kategorinya.
 func FindService(ctx context.Context, slug string) (models.Service, *models.Category, error) {
-	s, err := database.For[models.Service](database.Default()).Where("slug", slug).First(ctx)
-	if err != nil {
-		return s, nil, err
+	type found struct {
+		S   models.Service
+		Cat *models.Category
 	}
-	cat, err := database.For[models.Category](database.Default()).Find(ctx, s.CategoryID)
-	if err != nil {
-		return s, nil, nil
-	}
-	return s, &cat, nil
+	f, err := cachedata.Remember(ctx, "layanan:"+slug, func() (found, error) {
+		s, err := database.For[models.Service](database.Default()).Where("slug", slug).First(ctx)
+		if err != nil {
+			return found{S: s}, err
+		}
+		cat, err := database.For[models.Category](database.Default()).Find(ctx, s.CategoryID)
+		if err != nil {
+			return found{S: s}, nil
+		}
+		return found{S: s, Cat: &cat}, nil
+	})
+	return f.S, f.Cat, err
 }
 
 // Service: GET /api/service/{slug}.
@@ -196,6 +208,10 @@ func (h TokoAPI) Service(c *web.Context) error {
 // slug layanan) yang aktif di provider dan di admin, termurah dulu, tanpa
 // nama ganda (normalized_name atau buyer_sku_code).
 func ServiceProducts(ctx context.Context, slug string) ([]models.Product, error) {
+	return cachedata.Remember(ctx, "produk:"+slug, func() ([]models.Product, error) { return serviceProducts(ctx, slug) })
+}
+
+func serviceProducts(ctx context.Context, slug string) ([]models.Product, error) {
 	rows, err := database.For[models.Product](database.Default()).
 		Where("seller_product_status", true).Where("buyer_product_status", true).Where("is_active", true).
 		Where("slug", slug).OrderBy("selling_price").OrderBy("id").Get(ctx)
@@ -225,7 +241,7 @@ func ServiceProducts(ctx context.Context, slug string) ([]models.Product, error)
 func (h TokoAPI) Products(c *web.Context) error {
 	rows, err := ServiceProducts(c.Context(), c.Param("slug"))
 	if err != nil {
-		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + err.Error()})
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + errMessage(c, err)})
 	}
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
 }
@@ -241,7 +257,9 @@ func (h TokoAPI) Pasca(c *web.Context) error {
 
 // ActivePaymentMethods adalah metode bayar aktif menurut sort_order.
 func ActivePaymentMethods(ctx context.Context) ([]models.PaymentMethod, error) {
-	return database.For[models.PaymentMethod](database.Default()).Where("is_active", true).OrderBy("sort_order").OrderBy("id").Get(ctx)
+	return cachedata.Remember(ctx, "metode:aktif", func() ([]models.PaymentMethod, error) {
+		return database.For[models.PaymentMethod](database.Default()).Where("is_active", true).OrderBy("sort_order").OrderBy("id").Get(ctx)
+	})
 }
 
 // PaymentMethods: GET /api/payment-method.

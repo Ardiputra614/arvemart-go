@@ -25,6 +25,7 @@ import (
 	"github.com/Ardiputra614/arves-go/seo"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/cloudinary"
@@ -88,6 +89,11 @@ func Guard(api bool) func(http.Handler) http.Handler {
 				w.Header().Set("Cache-Control", "no-store")
 				w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+				// Setiap perubahan admin (kategori, layanan, produk, metode
+				// bayar, profil, banner, ...) membuat cache tampilan basi.
+				if r.Method != http.MethodGet && r.Method != http.MethodHead {
+					cachedata.Bust()
+				}
 			}
 		})
 	}

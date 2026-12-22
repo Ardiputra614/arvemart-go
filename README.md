@@ -6,7 +6,7 @@ ARVEMART dibangun ulang dengan [ARVES GO](https://github.com/Ardiputra614/arves-
 - **URL sama:** halaman memakai alamat yang sama (`/login`, `/register`, `/verify?token=`, `/reset-password?token=`, `/profile`, dan seterusnya).
 - **SEO:** setiap halaman dirender di server dengan title, description, canonical dan Open Graph; ada `/sitemap.xml` dan `/robots.txt`. Halaman akun diberi `noindex`.
 
-Status: **tahap 1–4 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan.
+Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent, audit sampai rilis)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan, [docs/PARITAS.md](docs/PARITAS.md) untuk peta setiap halaman/API/fitur Next, [docs/RILIS.md](docs/RILIS.md) untuk langkah deploy dan daftar periksa go-live, [docs/PERFORMA.md](docs/PERFORMA.md) untuk hasil ukur.
 
 ## Menjalankan
 
@@ -37,6 +37,14 @@ TEST_DB_CONNECTION=mysql TEST_DB_DSN="user:pass@tcp(127.0.0.1:3306)/arvemart_tes
 
 CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termasuk skenario database lama yang tabelnya sudah ada.
 
+Alat audit:
+
+```bash
+go test -run XXX -bench Page -benchmem .                       # benchmark beranda dan halaman layanan (docs/PERFORMA.md)
+python3 scripts/paritas.py ../arvemart-nextjs                  # buat ulang docs/PARITAS.md
+python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sql>"   # migrasi di skema lama Next (lihat isi skrip)
+```
+
 ## Struktur
 
 | Folder | Isi |
@@ -44,7 +52,7 @@ CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termas
 | `routes/web.go` | URL akun dan beranda |
 | `routes/admin.go` | URL admin: halaman `/admin/...`, API `/api/admin/...` (hanya superadmin) dan `/uploads/...` |
 | `app/controllers/admin/` | admin: satu logika per aksi dipakai form HTML dan API JSON, upload gambar, audit log |
-| `app/htmlaman/` | pembersih HTML (allowlist) untuk artikel dan kebijakan yang ditulis admin |
+| `app/sanitasi/` | satu-satunya pembersih HTML (allowlist) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
@@ -56,6 +64,9 @@ CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termas
 | `database/migrations/sql/` | skema dasar MySQL dan PostgreSQL, disalin dari `arvemart-nextjs` |
 | `resources/views/` | tampilan HTML |
 | `resources/css/app.css` | sumber Tailwind CSS (dibangun tanpa Node oleh `arves`) |
+| `app/cachedata/` | cache tampilan di memori (profil, kategori, layanan, metode bayar, banner, produk per layanan), dibuang saat admin mengubah data dan setelah sync |
+| `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt`, `/readyz` |
+| `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
 
 ## Akun
 
@@ -77,7 +88,7 @@ Isi `MAIL_*` di `.env` supaya email benar-benar terkirim. Dengan `MAIL_DRIVER=lo
 | `/faq`, `/contact`, `/privacy-policy`, `/refund-policy`, `/term-condition` | dari tabel `faqs` dan `profil_aplikasis` |
 
 - **Tanpa JavaScript:** rating dan komentar memakai form biasa (dengan token CSRF), navigasi cerita memakai link. Halaman blog memakai layout sendiri (`layouts/blog.html`) seperti `app/blog/layout.jsx` di Next.
-- **Isi dari editor aman:** HTML artikel, halaman cerita dan kebijakan disaring (`app/konten/sanitasi.go`): hanya tag teks, link, gambar dan tabel yang lolos; `script`, `iframe`, `on...=`, `style` dan URL `javascript:` dibuang. Perataan teks dan ukuran gambar dari TipTap diubah menjadi kelas CSS (`resources/css/konten.css`).
+- **Isi dari editor aman:** HTML artikel, halaman cerita dan kebijakan disaring (`app/sanitasi`): hanya tag teks, link, gambar dan tabel yang lolos; `script`, `iframe`, `on...=`, `style` dan URL `javascript:` dibuang. Perataan teks dan ukuran gambar dari TipTap diubah menjadi kelas CSS (`resources/css/konten.css`).
 - **Komentar:** hanya yang disetujui (`is_approved`) yang tampil. Seperti Next, komentar biasa langsung tampil; komentar dengan lebih dari 2 link menunggu moderasi admin. Anti spam: field jebakan (honeypot), isi sama ditolak 1 jam, maksimal 5 kiriman per 10 menit per IP. Email komentator tidak pernah ditampilkan.
 - **Rating:** satu IP satu rating per artikel/cerita; rating berikutnya mengganti yang lama. `avg_rating` dan `rating_count` cerita ikut diperbarui.
 - **Pembaca:** `blog_views` dan `view_count` bertambah sekali per IP per 24 jam (halaman, `GET /api/blog/articles/{slug}` dan `POST /api/blog/views` memakai aturan yang sama). Crawler tidak dihitung.
@@ -142,7 +153,7 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 - **Sync produk dan hitung ulang margin** memanggil logika toko yang sama dengan jadwal (`app/services/toko`).
 - **Upload gambar** (JPG, PNG, WebP, GIF, maksimal 5 MB; SVG ditolak) ke Cloudinary bila `CLOUDINARY_*` diisi, gambar lama dihapus lewat `public_id`. Tanpa Cloudinary, gambar disimpan di `UPLOAD_DIR` (bawaan `storage/uploads`) dan dilayani di `/uploads/...`; di Docker pakai Cloudinary atau pasang volume yang bisa ditulis di `/app/storage`.
 - **Audit log:** aksi penting (pengguna, sync produk, margin, profil aplikasi, force retry, top up cash, dll.) dicatat di tabel `audit_logs` beserta IP dan user agent.
-- **Artikel dan kebijakan:** HTML disimpan apa adanya, ditampilkan setelah dibersihkan (`app/htmlaman`: tanpa script, iframe, event handler atau link `javascript:`).
+- **Artikel dan kebijakan:** HTML disimpan apa adanya, ditampilkan setelah dibersihkan (`app/sanitasi`: tanpa script, iframe, event handler, style inline, link `javascript:` atau `//host`; link ke situs lain diberi `nofollow`).
 - **WhatsApp:** memakai wa-gateway (`WA_GATEWAY_URL`, `WA_GATEWAY_KEY`): status, QR, kode pairing, logout, kirim pesan tes dan daftar pesan terakhir. Satu gateway = satu nomor.
 
 Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next) dan `UPLOAD_DIR`.

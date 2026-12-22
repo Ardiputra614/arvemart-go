@@ -18,6 +18,7 @@ Sumber: repo `arvemart-nextjs` (Next.js full-stack: 94 rute API, halaman pembeli
 | 2 | Katalog layanan dan produk, checkout iPaymu, VIP Reseller, voucher, riwayat dan cek transaksi, job latar belakang, status realtime | selesai |
 | 3 | Admin: dasbor, produk, margin, layanan, kategori, provider, metode bayar, pengguna, transaksi, monitor, top up cash, voucher, banner, FAQ, profil aplikasi, WhatsApp, blog (pengelolaan) | selesai |
 | 4 | Blog (artikel, story, komentar, rating), banner, FAQ, halaman kebijakan, laporan untuk ARVE Agent | selesai |
+| 5 | Audit paritas, keamanan, ketahanan, performa, SEO, database asli dan kesiapan rilis | selesai (lihat bagian Tahap 5) |
 
 ## Catatan
 
@@ -70,7 +71,9 @@ Catatan untuk bagian lain:
 - `create-transaction` menghitung ulang harga di server; `user_id` dari sesi, bukan dari body; transaksi cash (`is_admin`) hanya untuk superadmin (403).
 - `/api/history` hanya milik pengguna yang login (401 tanpa login). `/api/history/{id}` dan halaman detail memberi data lengkap hanya ke pemilik (pengguna yang sama, admin, atau browser yang membuat pesanan tamu); orang lain melihat versi tanpa data pribadi (nomor disamarkan, tanpa SN, WA, email, harga pokok).
 - `/api/payment-status/update` hanya untuk superadmin (di Next pengguna bisa menandai transaksinya sendiri lunas).
-- Callback iPaymu ditolak bila `ReferenceId` atau nominal dari iPaymu tidak cocok dengan pesanan; status lunas tidak bisa turun lagi.
+- Callback iPaymu ditolak bila `ReferenceId` atau nominal dari iPaymu tidak cocok dengan pesanan; bila iPaymu tidak mengirim `ReferenceId`, `trx_id` harus sama dengan transaksi iPaymu yang dicatat saat pesanan dibuat. Status lunas tidak bisa turun lagi, juga saat dua callback datang bersamaan.
+- Status dicek lewat endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode -2/0/1/2/3/4/5/6/7). Next memanggil `/payment/` (endpoint pembuat pembayaran, tanpa `Status`) lalu memercayai status `berhasil` dari isi callback, sehingga callback palsu bisa melunasi pesanan. Di sini lunas hanya dari hasil cek (kode 1 atau 6). **Wajib diuji dengan sandbox iPaymu sebelum rilis** (lihat docs/RILIS.md).
+- Pesanan yang sudah kedaluwarsa tetapi tetap dibayar (VA masih berlaku) dibuka lagi dan dikirim, selama belum pernah dikirim ke provider. Kuota voucher dinaikkan/dikembalikan langsung di database (`used_count = used_count + 1`), jadi tidak terlewati saat banyak pesanan bersamaan.
 - Retry dibatasi: setelah 5 kali gagal saldo dikembalikan **sekali**, `next_retry_at` dikosongkan dan pesanan tidak dipesan ulang otomatis. Pesanan yang sudah diterima VIP (`VIP_PENDING`) tidak dikirim dua kali. Callback `error` VIP juga mengikuti batas retry.
 - Order id `ORD-<detik><4 angka acak>` (Next `ORD-<detik>` bisa bentrok).
 - Kode status HTTP bermakna (401/403/404/429), bentuk JSON-nya tetap.
@@ -108,3 +111,22 @@ Catatan untuk bagian lain:
 **Diuji** dengan SQLite, PostgreSQL 16 dan MariaDB 10.11 (strict): semua rute admin menolak tamu, pengguna biasa dan superadmin nonaktif (disapu dari daftar rute terdaftar); CRUD tiap sumber lewat form dan API; sync produk dan hitung ulang margin dengan VIP palsu; force retry; top up cash; upload/hapus ke Cloudinary palsu (tanda tangan dicek dengan contoh dokumentasi Cloudinary); audit log. Pengujian di PostgreSQL menemukan upsert `provider_categories` (juga dipakai sync tahap 2) yang menulis `updated_at` dua kali dan ditolak PostgreSQL; sudah diperbaiki.
 
 **Belum bisa dibuktikan tanpa kunci asli:** upload ke akun Cloudinary sungguhan, wa-gateway sungguhan, katalog dan saldo VIP Reseller sungguhan.
+
+## Tahap 5: audit sampai rilis
+
+Dokumen: [PARITAS.md](PARITAS.md) (dibuat `scripts/paritas.py` dari kode kedua repo: 214 item, 185 sama, 29 sengaja berbeda, 0 belum), [PERFORMA.md](PERFORMA.md) (angka hasil ukur), [RILIS.md](RILIS.md) (deploy, daftar periksa, kembali ke Next).
+
+Diperbaiki (setiap perbaikan punya tes yang gagal di kode lama, file `audit_*_test.go`):
+
+- **Pembayaran:** callback iPaymu palsu berisi `status=berhasil` bisa melunasi pesanan tanpa bayar (cek status memanggil `/payment/` yang tidak mengembalikan `Status`, lalu status dari isi callback dipercaya; perilaku Next). Kini cek lewat `POST /transaction`, lunas hanya dari hasil cek. `trx_id` milik pesanan lain ditolak walau iPaymu tidak mengirim `ReferenceId`. Callback pending yang terlambat tidak menurunkan status lunas. Pesanan kedaluwarsa yang tetap dibayar dibuka lagi dan dikirim; dua callback bersamaan tidak membuka lagi pesanan yang sudah sukses.
+- **Voucher:** kuota dinaikkan/dikembalikan di database (`used_count + 1`), 20 pesanan bersamaan dengan kuota 3 tepat memakai 3.
+- **Berhenti aman:** saat SIGTERM, order yang sedang dikirim ke VIP ditunggu sampai tersimpan sebelum database ditutup (sebelumnya bisa dipesan ulang setelah restart).
+- **Zona waktu:** sesi database dipaksa UTC (trigger `set_updated_at` PostgreSQL di server WIB mengisi `updated_at` 7 jam lebih maju sehingga cek status VIP tertunda). `waktu:utc` menimpa `updated_at` dengan waktu sekarang (ON UPDATE MySQL dan trigger PostgreSQL); kini satu UPDATE per tabel. `APP_ENV=PRODUCTION` dari `.env` Next kini dianggap production (sebelumnya: mode debug, robots.txt menutup situs, webhook VIP terbuka untuk semua IP).
+- **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`routes.Handler`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
+- **Paritas:** subdomain `blog.*` (middleware.ts), `/favicon.ico`, `/ads.txt`, nomor WA admin bawaan, `/path/` dialihkan 308 ke `/path`.
+- **Performa:** index `products.slug`, `transactions.provider_trx_id`, `next_retry_at`, `created_at`; cache tampilan dengan invalidasi; gzip. Halaman layanan 3,15 ms menjadi 1,4 ms, beranda 1,58 ms menjadi 0,65 ms (PERFORMA.md).
+- **Operasional:** `/readyz` (cek database).
+
+Diuji di SQLite, PostgreSQL 16 dan MariaDB 10.11 (mode strict, zona waktu server WIB), termasuk `go test -race`; migrasi di skema lama buatan Next diuji dengan `scripts/uji-skema-lama.py`.
+
+Belum bisa dibuktikan tanpa kunci/layanan asli: kode status endpoint cek transaksi iPaymu (sandbox), callback VIP dari IP asli, wa-gateway, Cloudinary, SMTP, Telegram. Lihat daftar periksa di RILIS.md.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/mail"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -255,6 +256,12 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		if ce, ok := IsCheckoutError(err); ok {
 			return Order{}, ce
 		}
+		var ue *url.Error
+		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) {
+			// gangguan jaringan: alamat server iPaymu tidak ditampilkan
+			s.Log.Warn("iPaymu tidak dapat dihubungi", "order", orderID, "error", err)
+			return Order{}, &CheckoutError{Status: 502, Message: "Layanan pembayaran tidak dapat dihubungi, coba lagi"}
+		}
 		return Order{}, &CheckoutError{Status: 500, Message: err.Error()}
 	}
 	t := s.newTransaction(b, q, orderID, userID)
@@ -271,6 +278,7 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.IpaymuResponse = strPtr(pay.json())
 	t.CreatedByRole = strPtr("user")
 	if err := s.Transactions().Create(ctx, &t); err != nil {
+		s.returnVoucher(ctx, q)
 		return Order{}, err
 	}
 	s.Publish(t)
@@ -367,8 +375,9 @@ func (s *Service) returnVoucher(ctx context.Context, q Quote) {
 	if q.voucherFound == nil {
 		return
 	}
-	_, _ = database.For[models.Voucher](s.DB).Where("id", q.voucherFound.ID).Where("used_count", ">", 0).
-		Update(ctx, map[string]any{"used_count": q.voucherFound.UsedCount - 1})
+	if err := ReleaseVoucher(context.WithoutCancel(ctx), s.DB, q.voucherFound.ID); err != nil {
+		s.Log.Warn("gagal mengembalikan kuota voucher", "voucher", q.voucherFound.Code, "error", err)
+	}
 }
 
 func strPtr(s string) *string {

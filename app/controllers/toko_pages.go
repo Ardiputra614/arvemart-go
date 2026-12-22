@@ -128,7 +128,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	if err != nil {
 		return err
 	}
-	profil := models.Profil(ctx)
+	profil := profilTampil(ctx)
 	path := "/" + svc.Slug
 	if pasca {
 		path += "/pascabayar"

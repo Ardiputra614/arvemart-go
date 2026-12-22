@@ -152,19 +152,28 @@ func (c *Client) Call(ctx context.Context, path string, payload any) (Data, erro
 	return out.Data, nil
 }
 
-// CheckStatus menanyakan status transaksi ke iPaymu (sumber kebenaran
-// untuk callback). Kode: 1 berhasil, 2 pending, 3 gagal.
+// StatusUnknown dipakai bila jawaban cek status tidak memuat Status.
+const StatusUnknown = -99
+
+// CheckStatus menanyakan status transaksi ke iPaymu lewat endpoint cek
+// transaksi v2 (POST /transaction), sumber kebenaran untuk callback. Kode
+// iPaymu: -2 kedaluwarsa, 0 pending, 1 berhasil, 2 batal, 3 refund,
+// 4 error, 5 gagal, 6 berhasil (belum settle), 7 escrow.
+//
+// Next memanggil "/payment/" (membuat sesi pembayaran baru) yang tidak
+// mengembalikan Status, sehingga status callback dipercaya begitu saja.
 func (c *Client) CheckStatus(ctx context.Context, transactionID string) (int, string, Data, error) {
-	d, err := c.Call(ctx, "/payment/", map[string]any{
-		"transactionId": transactionID,
-		"product":       []string{"Payment Check"},
-		"qty":           []int{1},
-		"price":         []int{0},
-	})
+	if strings.TrimSpace(transactionID) == "" {
+		return 0, "", nil, errors.New("iPaymu: trx_id kosong")
+	}
+	d, err := c.Call(ctx, "/transaction", map[string]any{"transactionId": transactionID})
 	if err != nil {
 		return 0, "", nil, err
 	}
-	status, _ := strconv.Atoi(d.String("Status"))
+	status, err := strconv.Atoi(d.String("Status"))
+	if err != nil {
+		status = StatusUnknown
+	}
 	desc, ok := d["StatusDesc"].(string)
 	if !ok {
 		desc = "Unknown"
@@ -172,20 +181,17 @@ func (c *Client) CheckStatus(ctx context.Context, transactionID string) (int, st
 	return status, desc, d, nil
 }
 
-// MapStatus mengubah kode status iPaymu menjadi payment_status transaksi.
-func MapStatus(verified int, fallback string) string {
+// MapStatus mengubah kode status hasil cek iPaymu menjadi payment_status.
+// Status callback (fallback) tidak pernah dipakai untuk menandai lunas,
+// karena isi callback bisa dipalsukan siapa saja: lunas hanya dari hasil
+// cek ke iPaymu.
+func MapStatus(verified int, _ string) string {
 	switch verified {
-	case 1:
+	case 1, 6:
 		return "settlement"
-	case 2:
-		return "pending"
-	case 3:
-		return "failed"
-	}
-	switch fallback {
-	case "berhasil":
-		return "settlement"
-	case "gagal":
+	case -2:
+		return "expired"
+	case 2, 3, 4, 5:
 		return "failed"
 	}
 	return "pending"

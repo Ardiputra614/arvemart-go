@@ -48,6 +48,10 @@ type Service struct {
 	syncing atomic.Bool
 	locks   sync.Map
 	bg      sync.WaitGroup
+	// running dipegang (baca) selama ProcessTopup berjalan; Drain
+	// menguncinya untuk menunggu proses yang sedang berjalan dan menolak
+	// proses baru saat aplikasi berhenti.
+	running sync.RWMutex
 }
 
 var (
@@ -122,9 +126,34 @@ func (s *Service) Go(fn func(ctx context.Context)) {
 // Wait menunggu semua pekerjaan latar belakang selesai.
 func (s *Service) Wait() { s.bg.Wait() }
 
+// Drain dipanggil saat aplikasi berhenti, sebelum database ditutup:
+// menolak proses topup baru lalu menunggu proses yang sedang berjalan
+// (misalnya order yang sedang dikirim ke VIP) dan notifikasi selesai,
+// paling lama timeout. Tanpa ini order yang sudah diterima VIP bisa gagal
+// dicatat lalu dipesan ulang setelah restart. Pesanan yang ditolak saat
+// berhenti tetap diproses jadwal retry (next_retry_at) setelah start lagi.
+func (s *Service) Drain(timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		s.running.Lock()
+		s.bg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		s.Log.Warn("[JOB] berhenti sebelum semua proses selesai", "tunggu", timeout)
+		return false
+	}
+}
+
 // rebind mengganti tanda ? dengan penanda milik database (misalnya $1).
-func (s *Service) rebind(q string) string {
-	if s.DB.Dialect.Placeholder(1) == "?" {
+func (s *Service) rebind(q string) string { return Rebind(s.DB, q) }
+
+// Rebind mengganti tanda ? di q dengan penanda milik database db.
+func Rebind(db *database.DB, q string) string {
+	if db.Dialect.Placeholder(1) == "?" {
 		return q
 	}
 	out := make([]byte, 0, len(q)+8)
@@ -132,7 +161,7 @@ func (s *Service) rebind(q string) string {
 	for i := 0; i < len(q); i++ {
 		if q[i] == '?' {
 			n++
-			out = append(out, s.DB.Dialect.Placeholder(n)...)
+			out = append(out, db.Dialect.Placeholder(n)...)
 			continue
 		}
 		out = append(out, q[i])

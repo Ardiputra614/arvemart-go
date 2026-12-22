@@ -13,6 +13,7 @@ import (
 
 	"github.com/Ardiputra614/arves-go/database"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/vip"
 )
@@ -320,6 +321,7 @@ func (s *Service) SyncProducts(ctx context.Context, t, provider string) SyncResu
 		return done(false, "Sinkronisasi sedang berjalan, coba lagi nanti")
 	}
 	defer s.syncing.Store(false)
+	defer cachedata.Bust() // harga dan status produk berubah
 
 	client := s.VIP()
 	if !client.Configured() {

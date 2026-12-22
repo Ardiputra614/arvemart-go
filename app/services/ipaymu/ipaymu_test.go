@@ -35,9 +35,15 @@ func TestSignAndVerify(t *testing.T) {
 }
 
 func TestHelpers(t *testing.T) {
-	if MapStatus(1, "") != "settlement" || MapStatus(2, "berhasil") != "pending" || MapStatus(3, "") != "failed" ||
-		MapStatus(0, "berhasil") != "settlement" || MapStatus(0, "gagal") != "failed" || MapStatus(0, "x") != "pending" {
-		t.Fatal("MapStatus salah")
+	for code, want := range map[int]string{1: "settlement", 6: "settlement", 0: "pending", 7: "pending", -2: "expired",
+		2: "failed", 3: "failed", 4: "failed", 5: "failed", StatusUnknown: "pending"} {
+		if got := MapStatus(code, "berhasil"); got != want {
+			t.Errorf("MapStatus(%d) = %q, ingin %q", code, got, want)
+		}
+	}
+	// Status dari isi callback tidak dipercaya untuk menandai lunas.
+	if MapStatus(StatusUnknown, "berhasil") == "settlement" {
+		t.Fatal("callback berhasil tanpa konfirmasi dianggap lunas")
 	}
 	for in, want := range map[string]string{"0812": "62812", "62812": "62812", "+62812": "62812", "812": "62812", "": "6281234567890"} {
 		if got := Phone(in); got != want {
@@ -88,8 +94,11 @@ func TestCallAndCheckStatus(t *testing.T) {
 			return
 		}
 		switch r.URL.Path {
-		case "/payment/":
+		case "/transaction":
 			_, _ = w.Write([]byte(`{"Status":200,"Data":{"Status":1,"StatusDesc":"Berhasil","ReferenceId":"ORD-1"}}`))
+		case "/payment/":
+			// endpoint pembuat pembayaran: tidak ada Status transaksi
+			_, _ = w.Write([]byte(`{"Status":200,"Data":{"SessionID":"s","Url":"u"}}`))
 		case "/gagal":
 			w.WriteHeader(400)
 			_, _ = w.Write([]byte(`{"Status":400,"Message":"unauthorized signature"}`))
@@ -102,6 +111,9 @@ func TestCallAndCheckStatus(t *testing.T) {
 	st, desc, d, err := c.CheckStatus(context.Background(), "77")
 	if err != nil || st != 1 || desc != "Berhasil" || d.String("ReferenceId") != "ORD-1" {
 		t.Fatalf("CheckStatus = %d %q %v %v", st, desc, d, err)
+	}
+	if _, _, _, err := c.CheckStatus(context.Background(), " "); err == nil {
+		t.Fatal("trx_id kosong harus ditolak sebelum memanggil iPaymu")
 	}
 	if _, err := c.Call(context.Background(), "/gagal", nil); err == nil || !strings.Contains(err.Error(), "unauthorized signature") {
 		t.Fatalf("error iPaymu = %v", err)
