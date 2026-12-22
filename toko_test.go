@@ -20,12 +20,11 @@ import (
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/routes"
 )
 
 func md5hex(s string) string { h := md5.Sum([]byte(s)); return hex.EncodeToString(h[:]) }
 
-func routesHandler(app *foundation.App) http.Handler { return routes.Handler(app) }
+func routesHandler(app *foundation.App) http.Handler { return app.Handler() }
 
 func TestCatalogAPIShapes(t *testing.T) {
 	e := setupToko(t)

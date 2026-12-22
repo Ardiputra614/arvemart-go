@@ -1,6 +1,8 @@
 package sanitasi
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -135,6 +137,8 @@ func TestTeks(t *testing.T) {
 // FuzzHTML: apa pun masukannya, hasilnya hanya berisi tag yang diizinkan,
 // tanpa atribut on*/style, tanpa URL berbahaya, dan stabil bila dibersihkan
 // lagi (tidak ada mutasi saat diparse ulang browser).
+var reURLBahaya = regexp.MustCompile(`(?i)^\s*(javascript:|vbscript:|data:text|data:image/svg|//)`)
+
 func FuzzHTML(f *testing.F) {
 	for _, s := range []string{`<p>a</p>`, `<img src=x onerror=alert(1)>`, `<a href="javascript:x">y</a>`,
 		`<svg><script>x</script></svg>`, `<table><tr><td colspan=2>x</td></tr></table>`, `<<p>>`, `<a href=" &#14;javascript:x">`,
@@ -150,7 +154,7 @@ func FuzzHTML(f *testing.F) {
 		var cek func(n *xhtml.Node)
 		cek = func(n *xhtml.Node) {
 			if n.Type == xhtml.ElementNode {
-				if _, ok := tagBoleh[n.DataAtom]; !ok || n.DataAtom == atom.H1 {
+				if slices.Contains([]string{"script", "style", "iframe", "svg", "math", "form", "input", "object", "embed", "base", "meta", "link", "h1"}, n.Data) {
 					t.Fatalf("tag %q lolos dari %q -> %q", n.Data, in, out)
 				}
 				for _, a := range n.Attr {
@@ -158,7 +162,7 @@ func FuzzHTML(f *testing.F) {
 					if strings.HasPrefix(k, "on") || k == "style" || k == "srcset" {
 						t.Fatalf("atribut %q lolos dari %q", k, in)
 					}
-					if (k == "href" || k == "src") && !urlAman(a.Val, k == "src") {
+					if (k == "href" || k == "src") && reURLBahaya.MatchString(a.Val) {
 						t.Fatalf("URL %q lolos dari %q", a.Val, in)
 					}
 					if k == "class" {

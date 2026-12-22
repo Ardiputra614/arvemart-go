@@ -95,7 +95,7 @@ Catatan untuk bagian lain:
 
 **Lainnya:** status realtime lewat SSE `/realtime` (channel `order.{order_id}` hanya status, `transactions` data disamarkan) menggantikan server WebSocket; QR dibuat di server (PNG); invoice berupa halaman cetak, bukan PDF jsPDF; job kedaluwarsa dan cek status VIP berjalan otomatis; tabel baru `schedule_locks` (migrasi bawaan ARVES).
 
-**Webhook tanpa CSRF:** `routes.Handler(app)` meneruskan webhook (selalu) dan POST API publik dari klien tanpa cookie sesi langsung ke router tanpa middleware sesi/CSRF. POST dari halaman toko sendiri (punya cookie) tetap wajib token CSRF.
+**Webhook tanpa CSRF:** `app.Stateless` di `routes/toko.go` menerima webhook (selalu) dan POST API publik dari klien tanpa cookie sesi, tanpa sesi dan CSRF. POST dari halaman toko sendiri (punya cookie) tetap wajib token CSRF.
 
 ## Tahap 3: admin
 
@@ -130,7 +130,7 @@ Diperbaiki (setiap perbaikan punya tes yang gagal di kode lama, file `audit_*_te
 - **Voucher:** kuota dinaikkan/dikembalikan di database (`used_count + 1`), 20 pesanan bersamaan dengan kuota 3 tepat memakai 3.
 - **Berhenti aman:** saat SIGTERM, order yang sedang dikirim ke VIP ditunggu sampai tersimpan sebelum database ditutup (sebelumnya bisa dipesan ulang setelah restart).
 - **Zona waktu:** sesi database dipaksa UTC (trigger `set_updated_at` PostgreSQL di server WIB mengisi `updated_at` 7 jam lebih maju sehingga cek status VIP tertunda). perintah lama `waktu:utc` (sekarang `arves time:utc`) menimpa `updated_at` dengan waktu sekarang (ON UPDATE MySQL dan trigger PostgreSQL); kini satu UPDATE per tabel. `APP_ENV=PRODUCTION` dari `.env` Next kini dianggap production (sebelumnya: mode debug, robots.txt menutup situs, webhook VIP terbuka untuk semua IP).
-- **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`routes.Handler`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
+- **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`app.Stateless`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
 - **Paritas:** subdomain `blog.*` (middleware.ts), `/favicon.ico`, `/ads.txt`, nomor WA admin bawaan, `/path/` dialihkan 308 ke `/path`.
 - **Performa:** index `products.slug`, `transactions.provider_trx_id`, `next_retry_at`, `created_at`; cache tampilan dengan invalidasi; gzip. Halaman layanan 3,15 ms menjadi 1,4 ms, beranda 1,58 ms menjadi 0,65 ms (PERFORMA.md).
 - **Operasional:** `/readyz` (cek database).

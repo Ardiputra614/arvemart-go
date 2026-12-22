@@ -23,7 +23,7 @@ func TestServeExitsOnSIGTERM(t *testing.T) {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(3)
 		}
-		if err := run(app, nil); err != nil {
+		if err := app.Run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(4)
 		}

@@ -26,7 +26,7 @@ func tripayUp(s *migrate.Schema) error {
 	d := dialect(s)
 	q := s.DB.Dialect.Quote
 	for _, c := range tripayColumns {
-		ok, err := hasColumn(s, d, "transactions", c.column)
+		ok, err := s.HasColumn("transactions", c.column)
 		if err != nil {
 			return err
 		}
@@ -41,7 +41,7 @@ func tripayUp(s *migrate.Schema) error {
 			return err
 		}
 	}
-	ok, err := hasIndex(s, "transactions", "idx_transactions_tripay_reference")
+	ok, err := s.HasIndex("transactions", "idx_transactions_tripay_reference")
 	if err != nil || ok {
 		return err
 	}
@@ -51,7 +51,7 @@ func tripayUp(s *migrate.Schema) error {
 func tripayDown(s *migrate.Schema) error {
 	d := dialect(s)
 	q := s.DB.Dialect.Quote
-	if ok, err := hasIndex(s, "transactions", "idx_transactions_tripay_reference"); err != nil {
+	if ok, err := s.HasIndex("transactions", "idx_transactions_tripay_reference"); err != nil {
 		return err
 	} else if ok {
 		drop := "DROP INDEX " + q("idx_transactions_tripay_reference")
@@ -64,7 +64,7 @@ func tripayDown(s *migrate.Schema) error {
 	}
 	for i := len(tripayColumns) - 1; i >= 0; i-- {
 		c := tripayColumns[i]
-		ok, err := hasColumn(s, d, "transactions", c.column)
+		ok, err := s.HasColumn("transactions", c.column)
 		if err != nil {
 			return err
 		}
