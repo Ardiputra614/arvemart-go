@@ -167,7 +167,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
 		"DualInput": svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat),
-		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": productJSONLD(h.App.Config.URL+path, svc, products),
+		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": knJSONLD(productJSONLD(h.App.Config.URL+path, svc, products)),
 	})
 }
 

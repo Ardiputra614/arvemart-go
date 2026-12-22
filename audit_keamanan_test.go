@@ -13,8 +13,6 @@ import (
 
 	"github.com/Ardiputra614/arves-go/arvestest"
 	"github.com/Ardiputra614/arves-go/foundation"
-
-	"arvemart-go/app/services/toko"
 )
 
 // Serangan CSRF: jalur tanpa CSRF di routes.Handler hanya untuk klien tanpa
@@ -164,7 +162,7 @@ func TestOldBcryptHashesCanLogin(t *testing.T) {
 	for i, h := range []string{"$2a$12$gwCWr9sbfC87zOHXepRhyeg80DKakZa4gVOgbcgVXoSU6BSQ6Kt2m", "$2b$12$gwCWr9sbfC87zOHXepRhyeg80DKakZa4gVOgbcgVXoSU6BSQ6Kt2m"} {
 		email := "lama" + strconv.Itoa(i) + "@contoh.id"
 		u := makeUser(t, app, email, "sementara1", true, true)
-		if _, err := app.DB.Exec(context.Background(), toko.Rebind(app.DB, "UPDATE users SET password = ? WHERE id = ?"), h, u.ID); err != nil {
+		if _, err := app.DB.Exec(context.Background(), "UPDATE users SET password = ? WHERE id = ?", h, u.ID); err != nil {
 			t.Fatal(err)
 		}
 		c := arvestest.New(t, routesHandler(app))
@@ -204,23 +202,6 @@ func TestAttackOrderIDGuessingRateLimited(t *testing.T) {
 	}
 	if !limited {
 		t.Fatal("320 tebakan order id per menit tidak dibatasi")
-	}
-}
-
-func TestUTCDSN(t *testing.T) {
-	for _, c := range []struct{ conn, in, want string }{
-		{"postgres", "postgres://u:p@h:5432/db?sslmode=disable", "postgres://u:p@h:5432/db?sslmode=disable&timezone=UTC"},
-		{"postgres", "postgres://u:p@h/db", "postgres://u:p@h/db?timezone=UTC"},
-		{"postgres", "host=h dbname=db", "host=h dbname=db timezone=UTC"},
-		{"postgres", "postgres://h/db?TimeZone=Asia/Jakarta", "postgres://h/db?TimeZone=Asia/Jakarta"},
-		{"mysql", "u:p@tcp(h:3306)/db?parseTime=true", "u:p@tcp(h:3306)/db?parseTime=true&time_zone=%27%2B00%3A00%27"},
-		{"mariadb", "u:p@tcp(h)/db", "u:p@tcp(h)/db?time_zone=%27%2B00%3A00%27"},
-		{"mysql", "u@tcp(h)/db?time_zone=%27%2B07%3A00%27", "u@tcp(h)/db?time_zone=%27%2B07%3A00%27"},
-		{"sqlite", "file:x.db", "file:x.db"},
-	} {
-		if got := utcDSN(c.conn, c.in); got != c.want {
-			t.Errorf("utcDSN(%s, %s) = %s, ingin %s", c.conn, c.in, got, c.want)
-		}
 	}
 }
 

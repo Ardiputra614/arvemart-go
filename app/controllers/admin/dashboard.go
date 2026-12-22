@@ -35,17 +35,9 @@ type Stats struct {
 	SuccessRate   float64 `json:"-"`
 }
 
+// sum menjumlahkan satu kolom dari semua transaksi yang sudah dibayar.
 func (a *Admin) sum(ctx context.Context, col string) (float64, error) {
-	rows, err := a.App.DB.Query(ctx, "SELECT COALESCE(SUM("+col+"), 0) FROM transactions WHERE deleted_at IS NULL AND payment_status IN ('settlement', 'success')") // arves:ignore col hanya konstanta
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
-	var v float64
-	if rows.Next() {
-		err = rows.Scan(&v)
-	}
-	return v, err
+	return a.txs().WhereIn("payment_status", paidStatuses...).Sum(ctx, col)
 }
 
 func (a *Admin) stats(ctx context.Context) (Stats, error) {

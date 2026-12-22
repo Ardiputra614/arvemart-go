@@ -155,25 +155,4 @@ func (s *Service) Drain(timeout time.Duration) bool {
 	}
 }
 
-// rebind mengganti tanda ? dengan penanda milik database (misalnya $1).
-func (s *Service) rebind(q string) string { return Rebind(s.DB, q) }
-
-// Rebind mengganti tanda ? di q dengan penanda milik database db.
-func Rebind(db *database.DB, q string) string {
-	if db.Dialect.Placeholder(1) == "?" {
-		return q
-	}
-	out := make([]byte, 0, len(q)+8)
-	n := 0
-	for i := 0; i < len(q); i++ {
-		if q[i] == '?' {
-			n++
-			out = append(out, db.Dialect.Placeholder(n)...)
-			continue
-		}
-		out = append(out, q[i])
-	}
-	return string(out)
-}
-
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

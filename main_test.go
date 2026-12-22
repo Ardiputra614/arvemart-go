@@ -16,7 +16,6 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 
 	"arvemart-go/app/models"
-	"arvemart-go/routes"
 )
 
 // setup membuat app dengan SQLite di memori. env berisi pasangan nama dan
@@ -46,7 +45,7 @@ func setup(t testing.TB, env ...string) (*foundation.App, *arvestest.Client) {
 	// dihapus. Di database asli jumlah koneksinya terbatas.
 	t.Cleanup(func() { _ = app.DB.Close() })
 	arvestest.RefreshDatabase(t, app.DB)
-	return app, arvestest.New(t, routes.Handler(app))
+	return app, arvestest.New(t, app.Handler())
 }
 
 func hash(token string) string {

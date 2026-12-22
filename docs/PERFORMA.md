@@ -52,7 +52,7 @@ Migrasi `2026_12_21_000001_index_kueri_utama` (hanya menambah index, dilewati bi
 | `arves.js` | 4 KB | 1,8 KB |
 | `admin.js` (hanya admin) | 5 KB | 2,3 KB |
 
-Kompresi gzip aktif untuk HTML, CSS, JS, JSON, XML dan SVG di atas 1 KB (`routes/kompres.go`); matikan dengan `COMPRESS=false` bila reverse proxy sudah mengompres. Gambar katalog memakai `loading="lazy"` dan ukuran tetap (atau wadah berukuran tetap) supaya tata letak tidak bergeser.
+Kompresi gzip aktif untuk HTML, CSS, JS, JSON, XML dan SVG di atas 1 KB (`middleware.Compress` ARVES GO); matikan dengan `COMPRESS=false` bila reverse proxy sudah mengompres. Gambar katalog memakai `loading="lazy"` dan ukuran tetap (atau wadah berukuran tetap) supaya tata letak tidak bergeser.
 
 ## Cache tampilan
 

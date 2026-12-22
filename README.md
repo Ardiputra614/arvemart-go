@@ -52,10 +52,10 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `routes/web.go` | URL akun dan beranda |
 | `routes/admin.go` | URL admin: halaman `/admin/...`, API `/api/admin/...` (hanya superadmin) dan `/uploads/...` |
 | `app/controllers/admin/` | admin: satu logika per aksi dipakai form HTML dan API JSON, upload gambar, audit log |
-| `app/sanitasi/` | satu-satunya pembersih HTML (allowlist) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
+| `app/sanitasi/` | satu-satunya jalan menampilkan HTML (lewat `htmlclean` ARVES GO, ditambah kelas CSS TipTap) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
-| `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
+| `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; webhook dan API publik tanpa sesi/CSRF lewat `app.Stateless`; gzip, garis miring akhir dan subdomain blog di `Bungkus` |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
 | `app/services/ipaymu/`, `tripay/`, `midtrans/`, `vip/`, `wa/` | klien iPaymu, Tripay, Midtrans, VIP Reseller, wa-gateway dan Telegram |
@@ -65,7 +65,6 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `resources/views/` | tampilan HTML |
 | `resources/css/app.css` | sumber Tailwind CSS (dibangun tanpa Node oleh `arves`) |
 | `app/cachedata/` | cache tampilan di memori (profil, kategori, layanan, metode bayar, banner, produk per layanan), dibuang saat admin mengubah data dan setelah sync |
-| `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt` |
 | `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
 
 ## Akun

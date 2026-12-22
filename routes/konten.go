@@ -26,7 +26,9 @@ func Konten(app *foundation.App, r *router.Router) {
 	batasView := middleware.RateLimit(60, time.Minute, nil)
 
 	r.Group("", func(g *router.Router) {
-		g.Use(controllers.CSPKonten(iklan != nil))
+		if iklan != nil { // skrip iklan memuat skrip dan iframe dari domain lain
+			g.Use(middleware.AllowCSP("script-src https:", "frame-src https:", "connect-src https:"))
+		}
 		g.Get("/blog", blog.Index).Name("blog.index")
 		g.Get("/blog/story", blog.Stories).Name("blog.stories")
 		g.Get("/blog/story/{slug}", blog.Story).Name("blog.story")
@@ -44,7 +46,6 @@ func Konten(app *foundation.App, r *router.Router) {
 	})
 
 	r.Group("", func(g *router.Router) {
-		g.Use(controllers.CSPKonten(false))
 		g.Get("/faq", hal.FAQ).Name("faq")
 		g.Get("/contact", hal.Contact).Name("contact")
 		g.Get("/privacy-policy", hal.Kebijakan("/privacy-policy")).Name("privacy-policy")

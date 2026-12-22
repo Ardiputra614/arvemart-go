@@ -245,7 +245,7 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 | `lib/voucher.ts` | lib/voucher.ts | sama | app/services/toko/voucher.go | Kuota dinaikkan/dikembalikan atomik di database. |
 | `lib/wa.ts` | lib/wa.ts | sengaja berbeda | app/services/wa | Isi pesan WA dan Telegram sama; dikirim lewat wa-gateway (WA_GATEWAY_URL), bukan WA engine. |
 | `lib/ws.ts` | lib/ws.ts | sengaja berbeda | /realtime (SSE, ARVES realtime) | Server-Sent Events menggantikan WebSocket; isi hanya status, data disamarkan. |
-| `instrumentation.ts` | instrumentation.ts | sama | main.go serve() + app/services/toko/service.go | Migrasi lewat arves migrate; backfill kategori provider dan jadwal berjalan di proses web (SCHEDULE_IN_WEB). |
+| `instrumentation.ts` | instrumentation.ts | sama | main.go newApp() + app/services/toko/service.go | Migrasi lewat arves migrate; backfill kategori provider dan jadwal berjalan di proses web (SCHEDULE_IN_WEB). |
 | `middleware.ts` | middleware.ts | sama | routes/toko.go blogHost | Subdomain blog.* menampilkan /blog. |
 | `storage/app/wa-engine/server.js` | storage/app/wa-engine/server.js | sengaja berbeda | wa-gateway (repo terpisah) | WA engine Node diganti wa-gateway sendiri (wa.arvepos.com). |
 

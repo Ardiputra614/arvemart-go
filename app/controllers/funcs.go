@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Ardiputra614/arves-go/view"
+
 	"arvemart-go/app/sanitasi"
 	"arvemart-go/app/services/wa"
 )
@@ -73,17 +75,11 @@ func toTime(v any) time.Time {
 	return time.Time{}
 }
 
-var bulan = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
-
 // TanggalID memformat waktu gaya Indonesia, kosong untuk waktu nol.
 func TanggalID(t time.Time, loc *time.Location, short bool) string {
 	if t.IsZero() {
 		return "-"
 	}
 	t = t.In(loc)
-	m := bulan[t.Month()-1]
-	if short {
-		m = m[:3]
-	}
-	return strconv.Itoa(t.Day()) + " " + m + " " + strconv.Itoa(t.Year()) + " " + t.Format("15.04")
+	return view.Date(t, "id", !short) + " " + t.Format("15.04")
 }

@@ -88,7 +88,7 @@ func skemaUp(s *migrate.Schema) error {
 		}
 	}
 	for _, c := range addColumns {
-		ok, err := hasColumn(s, d, c.table, c.column)
+		ok, err := s.HasColumn(c.table, c.column)
 		if err != nil {
 			return err
 		}
@@ -167,19 +167,6 @@ func stripComments(s string) string {
 		lines = append(lines, l)
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
-}
-
-func hasColumn(s *migrate.Schema, d, table, column string) (bool, error) {
-	var q string
-	switch d {
-	case "mysql":
-		q = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?"
-	case "postgres":
-		q = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2"
-	default:
-		q = "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?"
-	}
-	return count(s.Ctx, s.DB, q, table, column)
 }
 
 func count(ctx context.Context, db *database.DB, q string, args ...any) (bool, error) {

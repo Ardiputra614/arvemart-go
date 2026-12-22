@@ -213,14 +213,7 @@ func (a *Admin) txStats(ctx context.Context) (TxStats, error) {
 	if s.Pending, err = a.txs().Where("payment_status", "pending").Count(ctx); err != nil {
 		return s, err
 	}
-	rows, err := a.App.DB.Query(ctx, "SELECT COALESCE(SUM(gross_amount), 0) FROM transactions WHERE deleted_at IS NULL AND payment_status = 'settlement'")
-	if err != nil {
-		return s, err
-	}
-	defer rows.Close()
-	if rows.Next() {
-		err = rows.Scan(&s.Revenue)
-	}
+	s.Revenue, err = a.txs().Where("payment_status", "settlement").Sum(ctx, "gross_amount")
 	return s, err
 }
 

@@ -43,7 +43,7 @@ func (h HalamanController) FAQ(c *web.Context) error {
 		isi, polos := konten.TeksKebijakan(f.Answer)
 		list = append(list, knFAQView{ID: f.ID, Tanya: f.Question, Jawab: knHTML(isi), Polos: polos})
 	}
-	var ld []template.JS
+	var ld []template.HTML
 	if len(faqs) > 0 {
 		ld = append(ld, knJSONLD(konten.FAQPage(faqs)))
 	}
@@ -96,7 +96,7 @@ func (h HalamanController) Contact(c *web.Context) error {
 			"Telepon": knStrip(p.BusinessPhone), "Email": knStrip(p.BusinessEmail), "Alamat": knStrip(p.BusinessAddress),
 			"WA": wa, "Facebook": knLinkSosial(p.Facebook), "Instagram": knLinkSosial(p.Instagram), "Twitter": knLinkSosial(p.Twitter),
 		},
-		"JSONLD": []template.JS{knJSONLD(ld)},
+		"JSONLD": []template.HTML{knJSONLD(ld)},
 	})
 }
 
@@ -141,10 +141,10 @@ func (h HalamanController) Kebijakan(path string) web.Handler {
 				meta.Description = d
 			}
 		}
-		ld := konten.Breadcrumb(konten.Remah{Nama: "Beranda", URL: h.link("/")}, konten.Remah{Nama: k.Judul, URL: h.link(path)})
+		ld := seo.Breadcrumbs(seo.Crumb{Name: "Beranda", URL: h.link("/")}, seo.Crumb{Name: k.Judul, URL: h.link(path)})
 		return page(c, "pages/kebijakan", meta, web.Map{
 			"Judul": k.Judul, "Isi": knHTML(isi), "Polos": polos, "Kosong": strings.TrimSpace(isi) == "",
-			"JSONLD": []template.JS{knJSONLD(ld)},
+			"JSONLD": []template.HTML{knJSONLD(ld)},
 		})
 	}
 }

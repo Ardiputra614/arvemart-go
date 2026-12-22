@@ -22,21 +22,10 @@ var auditIndexes = []struct{ name, table, column string }{
 	{"idx_transactions_created_at", "transactions", "created_at"},
 }
 
-func hasIndex(s *migrate.Schema, table, name string) (bool, error) {
-	switch dialect(s) {
-	case "mysql":
-		return count(s.Ctx, s.DB, "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?", table, name)
-	case "postgres":
-		return count(s.Ctx, s.DB, "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND tablename = $1 AND indexname = $2", table, name)
-	default:
-		return count(s.Ctx, s.DB, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?", table, name)
-	}
-}
-
 func indexUp(s *migrate.Schema) error {
 	q := s.DB.Dialect.Quote
 	for _, ix := range auditIndexes {
-		ok, err := hasIndex(s, ix.table, ix.name)
+		ok, err := s.HasIndex(ix.table, ix.name)
 		if err != nil {
 			return err
 		}
@@ -53,7 +42,7 @@ func indexUp(s *migrate.Schema) error {
 func indexDown(s *migrate.Schema) error {
 	q := s.DB.Dialect.Quote
 	for _, ix := range auditIndexes {
-		ok, err := hasIndex(s, ix.table, ix.name)
+		ok, err := s.HasIndex(ix.table, ix.name)
 		if err != nil || !ok {
 			if err != nil {
 				return err

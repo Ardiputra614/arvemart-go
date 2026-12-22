@@ -36,10 +36,11 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Tidak ada atribusi alat AI di commit, branch atau PR.
 - Setiap perubahan ikut memperbarui README dan docs terkait.
 - Logika toko (checkout, voucher, margin, sync produk/saldo, topup dan retry) ada di `app/services/toko`; admin memakai fungsi yang sama lewat `toko.Of(app)`, jangan menyalin rumusnya.
-- Server memakai `routes.Handler(app)` (lihat `serve()` di main.go dan `setup()` di main_test.go): webhook dan API publik tanpa cookie melewati sesi/CSRF. Tambah path webhook baru di `routes/toko.go`.
+- Webhook dan API publik tanpa cookie melewati sesi/CSRF lewat `app.Stateless` di `routes/toko.go`; tambah path webhook baru di sana. Middleware untuk semua permintaan (gzip, garis miring akhir, subdomain blog) ada di `routes.Bungkus` lewat `app.Wrap`. Tes selalu memakai `app.Handler()`. Jadwal di proses web (`app.ScheduleInWeb`) dan `app.OnStop` diatur di `newApp`.
 - Toko memakai WIB (`toko.Jakarta`) untuk cut off, kedaluwarsa iPaymu dan tampilan; database tetap UTC.
 - Tes tidak boleh memanggil layanan asli: pakai server palsu di `toko_fake_test.go` (`setupToko`).
 - Admin ada di `app/controllers/admin` (rute di `routes/admin.go`). Semua rute `/admin` dan `/api/admin` lewat `Guard` (hanya superadmin aktif); `TestAdminRoutesRejectGuestsAndUsers` menyapu semua rute terdaftar, jadi rute admin baru otomatis ikut diuji. Satu logika per aksi (`Op`) dipakai form dan API JSON.
+- SQL mentah memakai `?` di semua database (tidak perlu Rebind); hitungan lewat `Sum`/`Avg`/`CountBy`, kolom dan index lewat `s.HasColumn`/`s.HasIndex`.
 - HTML dari admin (artikel, cerita, kebijakan, FAQ) disimpan apa adanya dan hanya ditampilkan setelah lewat satu pembersih: `app/sanitasi` (`sanitasi.HTML`, di view `aman`; `konten.BersihkanHTML` memanggilnya). Jangan pakai `template.HTML`/`safeHTML` untuk teks lain.
 - Tes bisa dijalankan di database asli: `TEST_DB_CONNECTION=postgres TEST_DB_DSN=... go test -p 1 .` (database kosong khusus tes).
 - Data tampilan yang sering dibaca lewat `app/cachedata` (`cachedata.Remember`). Perubahan admin otomatis membuang cache (`admin.Guard`); kode lain yang mengubah kategori/layanan/produk/metode bayar/profil/banner di luar admin wajib memanggil `cachedata.Bust()`. Harga checkout selalu dari database, jangan dari cache.
