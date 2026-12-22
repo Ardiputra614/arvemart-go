@@ -9,10 +9,12 @@ bisa diganti kapan saja tanpa memutus pesanan yang masih pending.
 
 1. Daftar di **dashboard.midtrans.com** (data usaha, rekening pencairan). Selama verifikasi, mode Sandbox sudah bisa dipakai.
 2. **Settings > Access Keys**: salin **Server Key**. Sandbox diawali `SB-Mid-server-`. Client Key tidak dipakai.
-3. URL notifikasi dikirim per transaksi (header `X-Override-Notification` = `APP_URL` + `/api/webhook/midtrans`), jadi satu
-   akun Midtrans bisa dipakai bersama web lain (misalnya Lirasa). Bila akun hanya untuk toko ini, isi juga **Settings >
-   Payment > Notification URL** dengan `https://DOMAIN/api/webhook/midtrans` sebagai cadangan. Redirect URL boleh kosong;
-   halaman selesai Snap dikirim per transaksi ke `/history/{orderid}`. `APP_URL` wajib alamat publik https.
+3. **Settings > Payment > Notification URL**: isi `https://DOMAIN/api/webhook/midtrans` (untuk arvemart.com:
+   `https://arvemart.com/api/webhook/midtrans`). Server juga mengirim URL ini per transaksi (header `X-Override-Notification`
+   = `APP_URL` + `/api/webhook/midtrans`), jadi `APP_URL` wajib alamat publik https. Redirect URL boleh kosong; halaman
+   selesai Snap dikirim per transaksi ke `/history/{orderid}`.
+   Pakai akun/merchant Midtrans khusus ARVEMART (kunci di env ARVEMART sendiri). Satu akun untuk beberapa usaha hanya bila
+   Midtrans mengizinkannya.
 4. Aktifkan metode bayar yang dipakai (VA BCA/BNI/BRI/CIMB/Permata, QRIS, Alfamart/Indomaret, GoPay/ShopeePay, dll.).
 5. Isi `.env` lalu restart:
    ```
