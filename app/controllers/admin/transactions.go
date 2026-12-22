@@ -1,0 +1,245 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// Transaksi (app/api/admin/transactions) dan halaman detail dengan aksi
+// admin: perbaiki nomor tujuan (RC 54/02) dan paksa proses ulang.
+
+var jsonCols = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response"}
+
+// txListCols adalah kolom daftar transaksi admin, sama dengan Next.
+var txListCols = []string{"id", "order_id", "transaction_id", "user_id", "customer_no", "customer_name", "product_name", "product_type",
+	"category_name", "buyer_sku_code", "gross_amount", "selling_price", "purchase_price", "profit", "profit_margin", "fee", "admin_fee",
+	"application_fee", "payment_type", "payment_method_name", "payment_status", "digiflazz_status", "status_message", "serial_number",
+	"ref_id", "provider", "provider_name", "provider_trx_id", "retry_count", "last_error_code", "voucher_code", "voucher_discount",
+	"is_admin", "admin_note", "paid_at", "created_at", "updated_at"}
+
+func (a *Admin) txs() *database.Query[models.Transaction] {
+	return database.For[models.Transaction](a.App.DB)
+}
+
+// txFull adalah transaksi lengkap; kolom JSON dikirim sebagai objek.
+func txFull(t models.Transaction) map[string]any {
+	m := toMap(t)
+	for _, k := range jsonCols {
+		if s, ok := m[k].(string); ok {
+			var v any
+			if json.Unmarshal([]byte(s), &v) == nil {
+				m[k] = v
+			}
+		}
+	}
+	return m
+}
+
+func pickCols(m map[string]any, cols []string) map[string]any {
+	out := make(map[string]any, len(cols))
+	for _, k := range cols {
+		out[k] = m[k]
+	}
+	return out
+}
+
+func (a *Admin) txQuery(c *web.Context) *database.Query[models.Transaction] {
+	q := a.txs()
+	if s := strings.TrimSpace(c.Query("search")); s != "" {
+		q = q.WhereContains(s, "order_id", "customer_no", "customer_name", "product_name", "buyer_sku_code")
+	}
+	for _, k := range []string{"payment_status", "product_type", "provider", "digiflazz_status"} {
+		if v := strings.TrimSpace(c.Query(k)); v != "" {
+			q = q.Where(k, v)
+		}
+	}
+	if from, ok := parseDate(c.Query("from")); ok {
+		q = q.Where("created_at", ">=", from)
+	}
+	if to, ok := parseDate(c.Query("to")); ok {
+		q = q.Where("created_at", "<", to.AddDate(0, 0, 1))
+	}
+	return q
+}
+
+func (a *Admin) listTransactions(c *web.Context) (Out, error) {
+	page := max(1, atoi(c.Query("page"), 1))
+	limit := atoi(c.Query("limit"), 25)
+	if limit < 1 {
+		limit = 25
+	}
+	limit = min(limit, 100)
+	rows, err := a.txQuery(c).OrderBy("-created_at").OrderBy("-id").Limit(limit).Offset((page - 1) * limit).Get(c.Context())
+	if err != nil {
+		return Out{}, err
+	}
+	data := make([]map[string]any, 0, len(rows))
+	for _, t := range rows {
+		data = append(data, pickCols(toMap(t), txListCols))
+	}
+	return Out{Message: "Berhasil", Data: data, Extra: web.Map{"meta": web.Map{"page": page, "limit": limit}}}, nil
+}
+
+// findTx mencari transaksi dari order_id atau id.
+func (a *Admin) findTx(ctx context.Context, key string) (models.Transaction, error) {
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 100 {
+		return models.Transaction{}, notFound("Transaksi tidak ditemukan")
+	}
+	t, err := a.txs().Where("order_id", key).First(ctx)
+	if database.IsNotFound(err) {
+		if id, perr := strconv.ParseInt(key, 10, 64); perr == nil && id > 0 {
+			t, err = a.txs().Where("id", id).First(ctx)
+		}
+	}
+	if database.IsNotFound(err) {
+		return t, notFound("Transaksi tidak ditemukan")
+	}
+	return t, err
+}
+
+func (a *Admin) showTransaction(c *web.Context) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	return Out{Message: "Berhasil", Data: txFull(t)}, nil
+}
+
+// ---- aksi admin ----
+
+var retryRC = []string{"54", "02"}
+
+// retryWithNumber mengganti nomor tujuan lalu memproses ulang (form di
+// detail transaksi untuk RC 54/02, sama dengan tombol "Kirim" di Next).
+func (a *Admin) retryWithNumber(c *web.Context, in *Input) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	no := in.Str("customer_no")
+	if no == "" || len(no) > 100 {
+		return Out{}, failOn(http.StatusBadRequest, "customer_no", "Masukkan nomor tujuan baru")
+	}
+	if t.PaymentStatus != "settlement" {
+		return Out{}, fail(http.StatusBadRequest, "Transaksi belum dibayar")
+	}
+	if t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses" {
+		return Out{}, fail(http.StatusBadRequest, "Transaksi sudah berhasil")
+	}
+	if rc := deref(t.LastErrorCode); rc != "" && !slices.Contains(retryRC, rc) {
+		return Out{}, fail(http.StatusBadRequest, "RC "+rc+" tidak bisa diproses ulang dengan nomor baru")
+	}
+	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no, in.Str("provider"))
+	if err != nil {
+		return Out{}, err
+	}
+	a.audit(c, "transaction.retry_with_number", "transaction", t.OrderID, web.Map{"customer_no": t.CustomerNo}, web.Map{"customer_no": no}, nil)
+	return Out{Message: "Nomor diperbarui, transaksi diproses ulang", Data: txFull(fresh)}, nil
+}
+
+func (a *Admin) TransactionsPage(c *web.Context) error {
+	page := max(1, atoi(c.Query("page"), 1))
+	const per = 10
+	q := a.txQuery(c)
+	total, err := q.Count(c.Context())
+	if err != nil {
+		return err
+	}
+	rows, err := q.OrderBy("-created_at").OrderBy("-id").Limit(per).Offset((page - 1) * per).Get(c.Context())
+	if err != nil {
+		return err
+	}
+	stats, err := a.txStats(c.Context())
+	if err != nil {
+		return err
+	}
+	return a.render(c, "admin/transactions", "Transaction", web.Map{
+		"Rows": rows, "Stats": stats, "Pager": pager(c, "/admin/transaction", page, per, total),
+		"Search": c.Query("search"), "Status": c.Query("payment_status"), "Type": c.Query("product_type"),
+		"From": c.Query("from"), "To": c.Query("to"),
+		"Statuses": []string{"pending", "settlement", "success", "failed", "expire"},
+		"Types":    []string{"prepaid", "postpaid", "socialmedia", "gamefeature"},
+	})
+}
+
+// TxStats adalah kartu ringkasan di halaman transaksi.
+type TxStats struct {
+	Total, Success, Pending int64
+	Revenue                 float64
+}
+
+func (a *Admin) txStats(ctx context.Context) (TxStats, error) {
+	var s TxStats
+	var err error
+	if s.Total, err = a.txs().Count(ctx); err != nil {
+		return s, err
+	}
+	if s.Success, err = a.txs().Where("payment_status", "settlement").Count(ctx); err != nil {
+		return s, err
+	}
+	if s.Pending, err = a.txs().Where("payment_status", "pending").Count(ctx); err != nil {
+		return s, err
+	}
+	rows, err := a.App.DB.Query(ctx, "SELECT COALESCE(SUM(gross_amount), 0) FROM transactions WHERE deleted_at IS NULL AND payment_status = 'settlement'")
+	if err != nil {
+		return s, err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		err = rows.Scan(&s.Revenue)
+	}
+	return s, err
+}
+
+// TxJSON adalah blok JSON (request/response provider) untuk detail.
+type TxJSON struct {
+	Label, Text string
+}
+
+func pretty(p *string) string {
+	if p == nil || *p == "" {
+		return ""
+	}
+	var v any
+	if json.Unmarshal([]byte(*p), &v) != nil {
+		return *p
+	}
+	b, _ := json.MarshalIndent(v, "", "  ")
+	return string(b)
+}
+
+func (a *Admin) TransactionPage(c *web.Context) error {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return web.Abort(http.StatusNotFound, "Transaksi tidak ditemukan")
+	}
+	blocks := []TxJSON{}
+	for _, b := range []struct {
+		label string
+		val   *string
+	}{{"Request provider", t.DigiflazzRequest}, {"Response provider", t.DigiflazzResponse}, {"Callback provider", t.DigiflazzCallback}, {"Response iPaymu", t.IpaymuResponse}} {
+		if s := pretty(b.val); s != "" {
+			blocks = append(blocks, TxJSON{b.label, s})
+		}
+	}
+	rc := deref(t.LastErrorCode)
+	done := t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses"
+	meta := toko.MetaFor(t)
+	return a.render(c, "admin/transaction", "Transaksi "+t.OrderID, web.Map{
+		"T": t, "JSON": blocks, "RC": rc, "RCText": toko.ErrorDescription(rc),
+		"CanFixNumber": !done && t.PaymentStatus == "settlement" && (rc == "54" || rc == "02"),
+		"CanForce":     !done && (t.DigiflazzStatus == "pending" || t.DigiflazzStatus == "processing") && rc != "54" && rc != "02",
+		"Meta":         meta,
+	})
+}

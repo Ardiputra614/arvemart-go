@@ -1,0 +1,47 @@
+{{/* layout: admin */}}
+<div class="mb-5">
+  <h1>Transaction</h1>
+  <p class="m-0 text-sm text-gray-500">Semua transaksi pembeli dan top up admin</p>
+</div>
+<div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Transaksi</p><p class="text-2xl font-bold">{{num .Stats.Total}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Total Pendapatan</p><p class="text-2xl font-bold">{{rp .Stats.Revenue}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Sukses</p><p class="text-2xl font-bold text-emerald-600">{{num .Stats.Success}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Pending</p><p class="text-2xl font-bold text-amber-600">{{num .Stats.Pending}}</p></div>
+</div>
+<form method="get" action="/admin/transaction" class="adm-card mb-5 grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6" role="search">
+  <input type="search" name="search" value="{{.Search}}" placeholder="Cari order, nomor, produk..." class="adm-input xl:col-span-2" aria-label="Cari">
+  <select name="payment_status" class="adm-input" data-autosubmit aria-label="Status bayar">
+    <option value="">Semua Status</option>
+    {{range $v := $.Statuses}}<option value="{{$v}}"{{if eq $v $.Status}} selected{{end}}>{{$v}}</option>{{end}}
+  </select>
+  <select name="product_type" class="adm-input" data-autosubmit aria-label="Tipe produk">
+    <option value="">Semua Tipe</option>
+    {{range $v := $.Types}}<option value="{{$v}}"{{if eq $v $.Type}} selected{{end}}>{{$v}}</option>{{end}}
+  </select>
+  <input type="date" name="from" value="{{.From}}" class="adm-input" aria-label="Dari tanggal">
+  <div class="flex gap-2"><input type="date" name="to" value="{{.To}}" class="adm-input" aria-label="Sampai tanggal"><button class="adm-btn adm-btn-dark">Filter</button></div>
+</form>
+<div class="adm-card overflow-hidden p-0">
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th>Order</th><th>Produk</th><th>Tujuan</th><th>Total</th><th>Bayar</th><th>Provider</th><th>Tanggal</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><a href="/admin/transaction/{{.OrderID}}" class="font-mono text-xs no-underline hover:underline">{{.OrderID}}</a>{{if .IsAdmin}} <span class="adm-badge tone-indigo">Admin</span>{{end}}</td>
+        <td><span class="font-medium">{{str .ProductName}}</span><div class="text-xs text-gray-500">{{str .ProductType}} · {{.BuyerSKUCode}}</div></td>
+        <td class="font-mono text-xs">{{.CustomerNo}}<div class="font-sans text-gray-500">{{str .CustomerName}}</div></td>
+        <td class="font-semibold">{{rp .GrossAmount}}</td>
+        <td>{{template "components/admin-status" .PaymentStatus}}<div class="text-xs text-gray-500">{{str .PaymentMethodName}}</div></td>
+        <td>{{template "components/admin-status" .DigiflazzStatus}}{{with .LastErrorCode}}<div class="text-xs text-red-600">RC {{.}}</div>{{end}}</td>
+        <td class="text-xs text-gray-500">{{tglp .CreatedAt}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="p-10 text-center text-gray-500">Belum ada transaksi</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "components/admin-pager" .Pager}}
+</div>

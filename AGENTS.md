@@ -39,3 +39,6 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Server memakai `routes.Handler(app)` (lihat `serve()` di main.go dan `setup()` di main_test.go): webhook dan API publik tanpa cookie melewati sesi/CSRF. Tambah path webhook baru di `routes/toko.go`.
 - Toko memakai WIB (`toko.Jakarta`) untuk cut off, kedaluwarsa iPaymu dan tampilan; database tetap UTC.
 - Tes tidak boleh memanggil layanan asli: pakai server palsu di `toko_fake_test.go` (`setupToko`).
+- Admin ada di `app/controllers/admin` (rute di `routes/admin.go`). Semua rute `/admin` dan `/api/admin` lewat `Guard` (hanya superadmin aktif); `TestAdminRoutesRejectGuestsAndUsers` menyapu semua rute terdaftar, jadi rute admin baru otomatis ikut diuji. Satu logika per aksi (`Op`) dipakai form dan API JSON.
+- HTML dari admin (artikel, kebijakan) disimpan apa adanya dan ditampilkan lewat `aman` (`app/htmlaman`), jangan `safeHTML` langsung.
+- Tes bisa dijalankan di database asli: `TEST_DB_CONNECTION=postgres TEST_DB_DSN=... go test -p 1 .` (database kosong khusus tes).

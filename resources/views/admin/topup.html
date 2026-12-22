@@ -1,0 +1,23 @@
+{{/* layout: admin */}}
+<div class="mb-5">
+  <h1>Top up</h1>
+  <p class="m-0 text-sm text-gray-500">Buat transaksi cash oleh admin. Transaksi langsung lunas dan diproses ke provider.</p>
+</div>
+<form method="get" action="/admin/topup" class="adm-card mb-5 flex flex-col gap-3 md:flex-row" role="search">
+  <input type="search" name="search" value="{{.Search}}" placeholder="Cari layanan..." class="adm-input" aria-label="Cari layanan">
+  <select name="category_id" class="adm-input md:w-64" data-autosubmit aria-label="Kategori">
+    <option value="">Semua Kategori</option>
+    {{range .Cats}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $.Cat}} selected{{end}}>{{.Name}}</option>{{end}}
+  </select>
+  <button class="adm-btn adm-btn-dark">Cari</button>
+</form>
+<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+  {{range .Services}}
+  <a href="/admin/topup/{{.Slug}}" class="adm-card flex flex-col items-center gap-3 text-center no-underline transition hover:-translate-y-0.5 hover:shadow-md">
+    {{with str .Logo}}<img src="{{.}}" alt="" class="h-16 w-16 rounded-xl object-contain" loading="lazy" width="64" height="64">{{else}}<span class="flex h-16 w-16 items-center justify-center rounded-xl bg-gray-100 text-2xl font-bold text-gray-400">?</span>{{end}}
+    <span class="text-sm font-semibold text-gray-900">{{.Name}}</span>
+  </a>
+  {{else}}
+  <p class="col-span-full py-10 text-center text-gray-500">Layanan tidak ditemukan</p>
+  {{end}}
+</div>

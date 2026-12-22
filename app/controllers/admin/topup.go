@@ -1,0 +1,153 @@
+package admin
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/controllers"
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// Top up oleh admin (app/admin/topup dan topup/[slug]): transaksi cash yang
+// langsung lunas lalu diproses ke provider lewat toko.CheckoutCash.
+
+func (a *Admin) TopupPage(c *web.Context) error {
+	q := a.services().Where("is_active", true).OrderBy("name")
+	if s := strings.TrimSpace(c.Query("search")); s != "" {
+		q = q.WhereContains(s, "name", "slug", "description")
+	}
+	if cat, _ := strconv.ParseInt(c.Query("category_id"), 10, 64); cat > 0 {
+		q = q.Where("category_id", cat)
+	}
+	rows, err := q.Get(c.Context())
+	if err != nil {
+		return err
+	}
+	cats, err := a.categories().Where("is_active", true).OrderBy("name").Get(c.Context())
+	if err != nil {
+		return err
+	}
+	return a.render(c, "admin/topup", "Top up", web.Map{"Services": rows, "Cats": cats, "Search": c.Query("search"), "Cat": c.Query("category_id")})
+}
+
+type topupView struct {
+	Service  models.Service
+	Category models.Category
+	Products []models.Product
+	Fee      float64
+}
+
+func (a *Admin) topupData(ctx context.Context, slug string) (topupView, error) {
+	var v topupView
+	s, err := a.services().Where("slug", slug).Where("is_active", true).First(ctx)
+	if err != nil {
+		return v, err
+	}
+	v.Service = s
+	v.Category, _ = a.categories().WithTrashed().Find(ctx, s.CategoryID)
+	if v.Products, err = controllers.ServiceProducts(ctx, slug); err != nil {
+		return v, err
+	}
+	v.Fee = toko.ApplicationFee(models.Profil(ctx))
+	return v, nil
+}
+
+func (a *Admin) TopupForm(c *web.Context) error { return a.showTopup(c, nil, nil) }
+
+func (a *Admin) showTopup(c *web.Context, in *Input, err error) error {
+	v, derr := a.topupData(c.Context(), c.Param("slug"))
+	if database.IsNotFound(derr) {
+		return web.Abort(http.StatusNotFound, "Service tidak ditemukan")
+	}
+	if derr != nil {
+		return derr
+	}
+	val := func(k string) string {
+		if in != nil {
+			return in.Str(k)
+		}
+		return ""
+	}
+	data := web.Map{"V": v, "Error": "", "Old": map[string]string{
+		"product_id": val("product_id"), "field1": val("field1"), "field2": val("field2"), "customer_name": val("customer_name"),
+		"wa_pembeli": val("wa_pembeli"), "customer_note": val("customer_note"), "voucher_code": val("voucher_code"),
+	}}
+	if err != nil {
+		msg := "Gagal melakukan topup"
+		status := http.StatusBadRequest
+		if e, ok := asErr(err); ok {
+			msg, status = e.Msg, e.Status
+		} else if ce, ok := toko.IsCheckoutError(err); ok {
+			msg, status = ce.Message, ce.Status
+		} else {
+			a.log().Error("[ADMIN] topup: "+err.Error(), "slug", v.Service.Slug)
+			msg, status = "Terjadi kesalahan server", http.StatusInternalServerError
+		}
+		data["Error"] = msg
+		c.Status(status)
+	}
+	return a.render(c, "admin/topup-form", "Top up "+v.Service.Name, data)
+}
+
+// Topup membuat transaksi cash admin.
+func (a *Admin) Topup(c *web.Context) error {
+	in := read(c)
+	v, err := a.topupData(c.Context(), c.Param("slug"))
+	if database.IsNotFound(err) {
+		return web.Abort(http.StatusNotFound, "Service tidak ditemukan")
+	}
+	if err != nil {
+		return err
+	}
+	f1, f2 := in.Str("field1"), in.Str("field2")
+	no := f1
+	switch {
+	case v.Service.CustomerNoFormat == "dua_input" && (f1 == "" || f2 == ""):
+		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label+" dan "+deref(v.Service.Field2Label)))
+	case v.Service.CustomerNoFormat == "dua_input":
+		no = f1 + "|" + f2
+	case f1 == "":
+		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label))
+	}
+	if len(no) > 100 {
+		return a.showTopup(c, in, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang"))
+	}
+	if in.Str("customer_name") == "" || !in.Truthy("agree", false) {
+		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi semua data terlebih dahulu"))
+	}
+	pid := in.Int("product_id")
+	ok := false
+	for _, p := range v.Products {
+		if p.ID == pid {
+			ok = true
+		}
+	}
+	if !ok {
+		return a.showTopup(c, in, fail(http.StatusBadRequest, "Pilih produk terlebih dahulu"))
+	}
+	admin := me(c)
+	body := toko.Body{
+		"product_id": float64(pid), "product_name": "-", "customer_no": no, "customer_name": in.Str("customer_name"),
+		"wa_pembeli": in.Str("wa_pembeli"), "admin_note": in.Str("customer_note"), "application_fee": v.Fee,
+		"user_id": float64(admin.ID), "category_id": float64(v.Category.ID), "category_name": v.Category.Name,
+		"quantity": in.Num("quantity"),
+	}
+	if code := strings.ToUpper(in.Str("voucher_code")); code != "" {
+		// CheckoutCash memakai voucher bila voucher_discount > 0; nilai
+		// diskonnya dihitung ulang di server.
+		body["voucher_code"], body["voucher_discount"] = code, float64(1)
+	}
+	t, err := a.Svc.CheckoutCash(context.WithoutCancel(c.Context()), body, admin.ID)
+	if err != nil {
+		return a.showTopup(c, in, err)
+	}
+	a.audit(c, "transaction.create_cash", "transaction", t.OrderID, nil, web.Map{"product_id": pid, "customer_no": no, "gross_amount": t.GrossAmount}, nil)
+	c.Session().Flash("status", "Topup berhasil! Order "+t.OrderID+" sedang diproses.")
+	return c.Redirect("/admin/transaction/" + t.OrderID)
+}

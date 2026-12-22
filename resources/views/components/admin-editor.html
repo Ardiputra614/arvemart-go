@@ -1,0 +1,28 @@
+{{- /* Editor isi (blog, kebijakan): kotak edit dengan toolbar; isinya
+       disalin ke textarea tersembunyi saat form dikirim oleh admin.js.
+       Isi awal yang ditampilkan sudah dibersihkan (aman). */ -}}
+<div data-editor{{if .Upload}} data-upload="{{.Upload}}"{{end}}>
+  <div class="flex flex-wrap gap-1 rounded-t-lg border border-b-0 border-gray-300 bg-gray-50 p-2" role="toolbar" aria-label="Format teks">
+    <button type="button" class="adm-tool" data-cmd="bold"><b>B</b></button>
+    <button type="button" class="adm-tool" data-cmd="italic"><i>I</i></button>
+    <button type="button" class="adm-tool" data-cmd="underline"><u>U</u></button>
+    <button type="button" class="adm-tool" data-cmd="strikeThrough"><s>S</s></button>
+    <button type="button" class="adm-tool" data-cmd="formatBlock" data-arg="h2">H2</button>
+    <button type="button" class="adm-tool" data-cmd="formatBlock" data-arg="h3">H3</button>
+    <button type="button" class="adm-tool" data-cmd="formatBlock" data-arg="p">Teks</button>
+    <button type="button" class="adm-tool" data-cmd="insertUnorderedList">• List</button>
+    <button type="button" class="adm-tool" data-cmd="insertOrderedList">1. List</button>
+    <button type="button" class="adm-tool" data-cmd="formatBlock" data-arg="blockquote">Kutipan</button>
+    <button type="button" class="adm-tool" data-cmd="insertHorizontalRule">Garis</button>
+    <button type="button" class="adm-tool" data-cmd="justifyLeft">Kiri</button>
+    <button type="button" class="adm-tool" data-cmd="justifyCenter">Tengah</button>
+    <button type="button" class="adm-tool" data-cmd="justifyRight">Kanan</button>
+    <button type="button" class="adm-tool" data-cmd="createLink">Link</button>
+    {{if .Upload}}<button type="button" class="adm-tool" data-cmd="image">Gambar</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-editor-file>{{end}}
+    <button type="button" class="adm-tool" data-cmd="undo">Undo</button>
+    <button type="button" class="adm-tool" data-cmd="redo">Redo</button>
+    <button type="button" class="adm-tool" data-cmd="source">HTML</button>
+  </div>
+  <div class="adm-editor adm-prose" contenteditable="true" data-editor-area role="textbox" aria-multiline="true" aria-label="{{.Label}}">{{aman .Value}}</div>
+  <textarea id="f-{{.Name}}" name="{{.Name}}" rows="12" class="adm-input hidden font-mono text-xs" data-editor-source>{{.Value}}</textarea>
+</div>

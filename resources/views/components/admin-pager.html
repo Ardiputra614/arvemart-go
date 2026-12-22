@@ -1,0 +1,10 @@
+{{- with .}}
+<div class="flex flex-col items-center justify-between gap-3 border-t border-gray-100 p-4 md:flex-row">
+  <div class="text-sm text-gray-500">Total: {{.Total}} data</div>
+  <div class="flex items-center gap-3">
+    {{if .Prev}}<a href="{{.Prev}}" class="adm-btn adm-btn-plain">Prev</a>{{else}}<span class="adm-btn adm-btn-plain opacity-50">Prev</span>{{end}}
+    <span class="text-sm">Page {{.Page}} / {{.Last}}</span>
+    {{if .Next}}<a href="{{.Next}}" class="adm-btn adm-btn-plain">Next</a>{{else}}<span class="adm-btn adm-btn-plain opacity-50">Next</span>{{end}}
+  </div>
+</div>
+{{- end}}
