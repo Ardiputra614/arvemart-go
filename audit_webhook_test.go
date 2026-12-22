@@ -72,6 +72,23 @@ func TestAttackReuseOtherOrdersIpaymuPayment(t *testing.T) {
 	}
 }
 
+// Serangan: pembayaran iPaymu dengan nominal kurang atau nol tidak melunasi
+// pesanan.
+func TestAttackIpaymuAmountTooLow(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	order, trx := e.newOrder(t, s, "1")
+	for _, amount := range []float64{0, 1, 1000} {
+		e.ip.mu.Lock()
+		e.ip.status[trx], e.ip.amounts[trx] = 1, amount
+		e.ip.mu.Unlock()
+		e.callback(t, order, trx, "berhasil").AssertStatus(400).AssertSee("Amount mismatch")
+	}
+	if tr := e.tx(t, order); tr.PaymentStatus != "pending" {
+		t.Fatalf("nominal kurang dianggap lunas: %s", tr.PaymentStatus)
+	}
+}
+
 // Pesanan yang sudah ditandai kedaluwarsa lalu ternyata dibayar (VA masih
 // berlaku) dibuka lagi dan dikirim, bukan dibiarkan "Gagal" dengan uang
 // pembeli sudah masuk.

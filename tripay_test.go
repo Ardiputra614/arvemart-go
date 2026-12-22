@@ -17,7 +17,6 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/app/services/tripay"
 )
 
 const (
@@ -62,7 +61,7 @@ func newFakeTripay(t *testing.T) *fakeTripay {
 			f.creates = append(f.creates, b)
 			ref, _ := b["merchant_ref"].(string)
 			amount := int64(b["amount"].(float64))
-			if b["signature"] != tripay.Signature(tpMerchant, ref, amount, tpPrivate) {
+			if b["signature"] != tpSign(tpMerchant, ref, amount, tpPrivate) {
 				w.WriteHeader(400)
 				_, _ = w.Write([]byte(`{"success":false,"message":"Invalid signature"}`))
 				return
@@ -129,7 +128,7 @@ func (f *fakeTripay) pay(reference, status string) ([]byte, string) {
 	x.status = status
 	raw, _ := json.Marshal(map[string]any{"reference": reference, "merchant_ref": x.merchantRef, "payment_method_code": x.method,
 		"total_amount": x.amount, "status": status, "is_closed_payment": 1})
-	return raw, tripay.CallbackSignature(raw, tpPrivate)
+	return raw, tpCallbackSign(raw, tpPrivate)
 }
 
 func (f *fakeTripay) last() map[string]any {
@@ -224,7 +223,7 @@ func TestTripayCallbackSettlesOnceAfterDetailCheck(t *testing.T) {
 
 	// Callback bertanda tangan benar yang mengaku PAID, tetapi detail masih UNPAID.
 	fake, _ := json.Marshal(map[string]any{"reference": ref, "merchant_ref": orderID, "status": "PAID"})
-	e.tpCallback(t, fake, tripay.CallbackSignature(fake, tpPrivate)).AssertOK().AssertSee(`"status":"pending"`)
+	e.tpCallback(t, fake, tpCallbackSign(fake, tpPrivate)).AssertOK().AssertSee(`"status":"pending"`)
 	if tr := e.tx(t, orderID); tr.PaymentStatus != "pending" || e.vip.orderCount() != 0 {
 		t.Fatal("isi callback tidak boleh melunasi")
 	}
@@ -260,13 +259,13 @@ func TestTripayAttackForgedOrForeignCallback(t *testing.T) {
 
 	victim, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "2")
 	// Tanda tangan salah, tanpa tanda tangan, dan body tidak lengkap ditolak.
-	e.tpCallback(t, raw, tripay.CallbackSignature(raw, "kunci-palsu")).AssertStatus(401)
+	e.tpCallback(t, raw, tpCallbackSign(raw, "kunci-palsu")).AssertStatus(401)
 	e.tpCallback(t, raw, "").AssertStatus(401)
 	empty := []byte(`{"status":"PAID"}`)
-	e.tpCallback(t, empty, tripay.CallbackSignature(empty, tpPrivate)).AssertStatus(400)
+	e.tpCallback(t, empty, tpCallbackSign(empty, tpPrivate)).AssertStatus(400)
 	// Reference pesanan lain yang sudah lunas dipakai untuk pesanan korban.
 	foreign, _ := json.Marshal(map[string]any{"reference": paidRef, "merchant_ref": victim, "status": "PAID"})
-	e.tpCallback(t, foreign, tripay.CallbackSignature(foreign, tpPrivate)).AssertStatus(400).AssertSee("Reference mismatch")
+	e.tpCallback(t, foreign, tpCallbackSign(foreign, tpPrivate)).AssertStatus(400).AssertSee("Reference mismatch")
 	if tr := e.tx(t, victim); tr.PaymentStatus != "pending" || e.vip.orderCount() != 1 {
 		t.Fatalf("pembayaran pesanan lain dipakai ulang: %s, %d order", tr.PaymentStatus, e.vip.orderCount())
 	}
@@ -303,7 +302,7 @@ func TestTripayAttackForgedOrForeignCallback(t *testing.T) {
 
 	// Pesanan tidak dikenal: 200 supaya tidak diulang, tanpa perubahan apa pun.
 	unknown := []byte(`{"reference":"DEV-T99999","merchant_ref":"ORD-TIDAK-ADA","status":"PAID"}`)
-	e.tpCallback(t, unknown, tripay.CallbackSignature(unknown, tpPrivate)).AssertOK().AssertSee(`"success":true`)
+	e.tpCallback(t, unknown, tpCallbackSign(unknown, tpPrivate)).AssertOK().AssertSee(`"success":true`)
 
 	// Setelah Tripay normal lagi, callback yang sama melunasi pesanan korban.
 	e.tpCallback(t, vraw, vsig).AssertOK().AssertSee("settlement")
@@ -385,7 +384,7 @@ func TestOldIpaymuOrderSettlesAfterSwitchToTripay(t *testing.T) {
 	setupTripayEnv(t)
 
 	cb, _ := json.Marshal(map[string]any{"reference": "DEV-T00001", "merchant_ref": orderID, "status": "PAID"})
-	e.tpCallback(t, cb, tripay.CallbackSignature(cb, tpPrivate)).AssertOK()
+	e.tpCallback(t, cb, tpCallbackSign(cb, tpPrivate)).AssertOK()
 	if e.tx(t, orderID).PaymentStatus != "pending" {
 		t.Fatal("callback Tripay tidak boleh melunasi pesanan iPaymu")
 	}
@@ -421,7 +420,7 @@ func TestTripayCreateRejectedAndNotConfigured(t *testing.T) {
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertStatus(500).AssertSee("Tripay credentials not configured")
 	// Tanpa private key, callback apa pun ditolak.
 	raw := []byte(`{"reference":"DEV-T1","merchant_ref":"ORD-1","status":"PAID"}`)
-	e.tpCallback(t, raw, tripay.CallbackSignature(raw, "")).AssertStatus(401)
+	e.tpCallback(t, raw, tpCallbackSign(raw, "")).AssertStatus(401)
 }
 
 // PAYMENT_GATEWAY kosong: Tripay bila kuncinya lengkap, lalu Midtrans, lalu

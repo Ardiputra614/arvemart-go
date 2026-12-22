@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/Ardiputra614/arves-go/packages/wagateway"
 )
 
 func TestSendSkipsWithoutEnv(t *testing.T) {
@@ -55,8 +57,8 @@ func TestFormatting(t *testing.T) {
 		}
 	}
 	for in, want := range map[string]string{"+62 812": "62812", "0812": "62812", "812": "62812", "": ""} {
-		if got := CleanPhone(in); got != want {
-			t.Errorf("CleanPhone(%q) = %q", in, got)
+		if got := wagateway.Phone(in); got != want {
+			t.Errorf("Phone(%q) = %q", in, got)
 		}
 	}
 	tx := Tx{OrderID: "ORD-1", ProductName: "86 Diamonds", CustomerNo: "123", GrossAmount: 21140}

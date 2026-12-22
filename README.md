@@ -72,7 +72,8 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; webhook dan API publik tanpa sesi/CSRF lewat `app.Stateless`; gzip, garis miring akhir dan subdomain blog di `Bungkus` |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
-| `app/services/ipaymu/`, `tripay/`, `midtrans/`, `vip/`, `wa/` | klien iPaymu, Tripay, Midtrans, VIP Reseller, wa-gateway dan Telegram |
+| `app/services/toko/gateway.go` | penghubung ke paket `payment` ARVES GO (Tripay, Midtrans, iPaymu) |
+| `app/services/vip/`, `wa/` | klien VIP Reseller, isi pesan WhatsApp (dikirim lewat paket `wagateway` ARVES GO) dan Telegram |
 | `public/js/toko.js` | JavaScript kecil tanpa framework (pencarian, form pesanan, status realtime, salin, hitung mundur); dipasang ulang setiap pindah halaman |
 | `app/models/` | model tabel lama (`users`, `email_verifieds`, `password_resets`, `profil_aplikasis`) |
 | `database/migrations/sql/` | skema dasar MySQL dan PostgreSQL, disalin dari `arvemart-nextjs` |

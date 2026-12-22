@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/Ardiputra614/arves-go/arvestest"
+	"github.com/Ardiputra614/arves-go/packages/payment"
 
-	"arvemart-go/app/services/midtrans"
 	"arvemart-go/app/services/toko"
 )
 
@@ -117,7 +117,7 @@ func newFakeMidtrans(t *testing.T) *fakeMidtrans {
 
 // pay mengubah status transaksi di Midtrans (seperti pembeli membayar) dan
 // mengembalikan notifikasi bertanda tangan yang akan dikirim Midtrans.
-func (f *fakeMidtrans) pay(orderID, status, fraud string) midtrans.Notification {
+func (f *fakeMidtrans) pay(orderID, status, fraud string) mtNotification {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	x, ok := f.tx[orderID]
@@ -131,8 +131,8 @@ func (f *fakeMidtrans) pay(orderID, status, fraud string) midtrans.Notification 
 		code = "200"
 	}
 	gross := fmt.Sprintf("%d.00", x.gross)
-	return midtrans.Notification{OrderID: orderID, StatusCode: code, GrossAmount: gross, TransactionID: "mt-" + orderID,
-		TransactionStatus: status, FraudStatus: fraud, SignatureKey: midtrans.Signature(orderID, code, gross, mtKey)}
+	return mtNotification{OrderID: orderID, StatusCode: code, GrossAmount: gross, TransactionID: "mt-" + orderID,
+		TransactionStatus: status, FraudStatus: fraud, SignatureKey: mtSign(orderID, code, gross, mtKey)}
 }
 
 func setupMidtransToko(t *testing.T) (*tokoEnv, *fakeMidtrans) {
@@ -229,12 +229,12 @@ func TestMidtransSnapForOtherMethods(t *testing.T) {
 }
 
 func TestMidtransSnapFallsBackWhenChannelInactive(t *testing.T) {
-	c := midtrans.FromEnv()
+	c := payment.MidtransFromEnv()
 	mt := newFakeMidtrans(t)
 	mt.snapDeny = true
 	c.ServerKey, c.APIURL, c.SnapURL = mtKey, mt.srv.URL, mt.srv.URL
-	p, err := c.Create(context.Background(), midtrans.Charge{OrderID: "ORD-1", Amount: 10000, Product: "x", Method: "gopay", Type: "ewallet"})
-	if err != nil || !p.Snap || p.SnapToken != "snap-tok" {
+	p, err := c.Create(context.Background(), payment.Order{ID: "ORD-1", Amount: 10000, Item: "x", Method: "gopay"})
+	if err != nil || p.Method != "snap" || p.Token != "snap-tok" {
 		t.Fatalf("Snap harus dicoba ulang tanpa enabled_payments: %v %+v", err, p)
 	}
 }
@@ -249,7 +249,7 @@ func TestMidtransNotificationSettlesOnceAfterStatusCheck(t *testing.T) {
 	n := mt.pay(orderID, "pending", "")
 	fake := n
 	fake.TransactionStatus, fake.StatusCode = "settlement", "200"
-	fake.SignatureKey = midtrans.Signature(orderID, "200", n.GrossAmount, mtKey)
+	fake.SignatureKey = mtSign(orderID, "200", n.GrossAmount, mtKey)
 	e.notify(t, fake).AssertOK().AssertSee(`"status":"pending"`)
 	if tr := e.tx(t, orderID); tr.PaymentStatus != "pending" || e.vip.orderCount() != 0 {
 		t.Fatalf("isi notifikasi tidak boleh melunasi: %s", tr.PaymentStatus)
@@ -282,9 +282,9 @@ func TestMidtransAttackForgedOrMismatchedNotification(t *testing.T) {
 
 	n := mt.pay(orderID, "settlement", "accept")
 	bad := n
-	bad.SignatureKey = midtrans.Signature(orderID, n.StatusCode, n.GrossAmount, "kunci-palsu")
+	bad.SignatureKey = mtSign(orderID, n.StatusCode, n.GrossAmount, "kunci-palsu")
 	e.notify(t, bad).AssertStatus(401)
-	e.notify(t, map[string]any{"order_id": orderID}).AssertStatus(400)
+	e.notify(t, map[string]any{"order_id": orderID}).AssertStatus(401) // tanpa tanda tangan
 	if tr := e.tx(t, orderID); tr.PaymentStatus != "pending" {
 		t.Fatal("notifikasi palsu mengubah status")
 	}
@@ -315,8 +315,8 @@ func TestMidtransAttackForgedOrMismatchedNotification(t *testing.T) {
 	mt.mu.Unlock()
 
 	// Pesanan tidak dikenal (tombol tes dashboard): 200 dan diabaikan.
-	unknown := midtrans.Notification{OrderID: "tes-dashboard", StatusCode: "200", GrossAmount: "10000.00", TransactionStatus: "settlement",
-		SignatureKey: midtrans.Signature("tes-dashboard", "200", "10000.00", mtKey)}
+	unknown := mtNotification{OrderID: "tes-dashboard", StatusCode: "200", GrossAmount: "10000.00", TransactionStatus: "settlement",
+		SignatureKey: mtSign("tes-dashboard", "200", "10000.00", mtKey)}
 	e.notify(t, unknown).AssertOK().AssertSee("ignored")
 }
 
@@ -375,8 +375,8 @@ func TestOldIpaymuOrderSettlesAfterSwitch(t *testing.T) {
 
 	tr := e.tx(t, orderID)
 	gross := fmt.Sprintf("%.2f", tr.GrossAmount)
-	e.notify(t, midtrans.Notification{OrderID: orderID, StatusCode: "200", GrossAmount: gross, TransactionStatus: "settlement",
-		SignatureKey: midtrans.Signature(orderID, "200", gross, mtKey)}).AssertOK().AssertSee("ignored")
+	e.notify(t, mtNotification{OrderID: orderID, StatusCode: "200", GrossAmount: gross, TransactionStatus: "settlement",
+		SignatureKey: mtSign(orderID, "200", gross, mtKey)}).AssertOK().AssertSee("ignored")
 	if e.tx(t, orderID).PaymentStatus != "pending" {
 		t.Fatal("notifikasi Midtrans tidak boleh melunasi pesanan iPaymu")
 	}

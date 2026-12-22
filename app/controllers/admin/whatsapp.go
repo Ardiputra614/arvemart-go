@@ -5,9 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/packages/wagateway"
 	"github.com/Ardiputra614/arves-go/web"
-
-	"arvemart-go/app/services/wa"
 )
 
 // Halaman WhatsApp. Next menjalankan WA engine Node sendiri (banyak
@@ -18,7 +17,7 @@ import (
 
 func (a *Admin) WhatsAppPage(c *web.Context) error {
 	client := a.WA()
-	data := web.Map{"Configured": client.Configured(), "Error": "", "Status": wa.GatewayStatus{}, "Messages": []wa.Message{},
+	data := web.Map{"Configured": client.Configured(), "Error": "", "Status": wagateway.Status{}, "Messages": []wagateway.Message{},
 		"State": "", "StateTone": "gray", "Filter": c.Query("status"),
 		"Statuses": []string{"queued", "sending", "sent", "delivered", "read", "failed", "cancelled"}}
 	if client.Configured() {
@@ -62,7 +61,7 @@ func (a *Admin) WhatsAppQR(c *web.Context) error {
 	png, err := a.WA().QR(c.Context())
 	if err != nil {
 		status := http.StatusBadGateway
-		if errors.Is(err, wa.ErrNoQR) {
+		if errors.Is(err, wagateway.ErrNoQR) {
 			status = http.StatusNotFound
 		}
 		return web.Abort(status, err.Error())
@@ -75,7 +74,7 @@ func (a *Admin) WhatsAppQR(c *web.Context) error {
 }
 
 func (a *Admin) waPairing(c *web.Context, in *Input) (Out, error) {
-	phone := wa.CleanPhone(in.Str("phone"))
+	phone := wagateway.Phone(in.Str("phone"))
 	if len(phone) < 9 || len(phone) > 16 {
 		return Out{}, fail(http.StatusBadRequest, "Nomor WhatsApp tidak valid")
 	}
@@ -96,7 +95,7 @@ func (a *Admin) waLogout(c *web.Context, _ *Input) (Out, error) {
 
 func (a *Admin) waSend(c *web.Context, in *Input) (Out, error) {
 	to, text := in.Str("to"), strings.TrimSpace(in.Raw("text"))
-	if wa.CleanPhone(to) == "" {
+	if wagateway.Phone(to) == "" {
 		return Out{}, fail(http.StatusBadRequest, "Nomor tujuan wajib diisi")
 	}
 	if text == "" {
@@ -105,7 +104,7 @@ func (a *Admin) waSend(c *web.Context, in *Input) (Out, error) {
 	if len(text) > 4096 {
 		return Out{}, fail(http.StatusBadRequest, "Pesan maksimal 4096 karakter")
 	}
-	m, err := a.WA().Queue(c.Context(), to, text)
+	m, err := a.WA().Client.Send(c.Context(), to, text, "")
 	if err != nil {
 		return Out{}, fail(http.StatusBadGateway, err.Error())
 	}

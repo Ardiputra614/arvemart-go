@@ -8,22 +8,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/Ardiputra614/arves-go/packages/wagateway"
 )
 
-// Client mengirim pesan ke wa-gateway: POST {URL}/api/messages dengan
-// header Authorization: Bearer {Key} dan body {to, text, ref}.
+// Client mengirim pesan lewat paket wagateway ARVES GO, dengan aturan toko:
+// tanpa konfigurasi pesan dilewati, dan kegagalan dicatat di log.
 type Client struct {
-	URL  string
-	Key  string
-	HTTP *http.Client
-	Log  *slog.Logger
+	*wagateway.Client
+	Log *slog.Logger
 }
 
 // FromEnv membuat klien dari WA_GATEWAY_URL dan WA_GATEWAY_KEY.
@@ -31,73 +31,25 @@ func FromEnv(log *slog.Logger) *Client {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Client{
-		URL:  strings.TrimRight(strings.TrimSpace(os.Getenv("WA_GATEWAY_URL")), "/"),
-		Key:  strings.TrimSpace(os.Getenv("WA_GATEWAY_KEY")),
-		HTTP: &http.Client{Timeout: 15 * time.Second},
-		Log:  log,
-	}
-}
-
-// CleanPhone menormalkan nomor pembeli ke 62xxx seperti cleanWaPembeli.
-func CleanPhone(phone string) string {
-	var b strings.Builder
-	for _, r := range phone {
-		if r >= '0' && r <= '9' {
-			b.WriteRune(r)
-		}
-	}
-	p := b.String()
-	switch {
-	case p == "":
-		return ""
-	case strings.HasPrefix(p, "0"):
-		return "62" + p[1:]
-	case strings.HasPrefix(p, "62"):
-		return p
-	}
-	return "62" + p
+	return &Client{Client: wagateway.FromEnv(), Log: log}
 }
 
 // Send memasukkan pesan ke antrean wa-gateway. ref membuat pesan yang sama
 // tidak terkirim dua kali walau dipanggil ulang (job aman diulang).
 // Gagal kirim hanya dicatat, tidak menggagalkan proses transaksi.
 func (c *Client) Send(ctx context.Context, to, text, ref string) error {
-	if c.URL == "" || c.Key == "" {
+	if !c.Configured() {
 		c.Log.Info("[WA] WA_GATEWAY_URL atau WA_GATEWAY_KEY kosong, notifikasi dilewati", "ref", ref)
 		return nil
 	}
-	target := CleanPhone(to)
-	if target == "" {
+	_, err := c.Client.Send(ctx, to, text, ref)
+	if errors.Is(err, wagateway.ErrPhone) {
 		return nil
 	}
-	body := map[string]string{"to": target, "text": text}
-	if ref != "" {
-		if len(ref) > 128 {
-			ref = ref[:128]
-		}
-		body["ref"] = ref
-	}
-	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/api/messages", bytes.NewReader(b))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.Key)
-	res, err := c.HTTP.Do(req)
 	if err != nil {
 		c.Log.Warn("[WA] gagal kirim notifikasi", "ref", ref, "error", err)
-		return err
 	}
-	defer res.Body.Close()
-	if res.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		err := fmt.Errorf("wa-gateway menjawab %d: %s", res.StatusCode, strings.TrimSpace(string(msg)))
-		c.Log.Warn("[WA] notifikasi ditolak", "ref", ref, "error", err)
-		return err
-	}
-	return nil
+	return err
 }
 
 // Tx adalah data transaksi yang dipakai di pesan.

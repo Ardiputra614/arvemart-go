@@ -18,7 +18,6 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/toko"
 )
 
@@ -59,7 +58,7 @@ func newFakeIpaymu(t *testing.T) *fakeIpaymu {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if r.Header.Get("signature") != ipaymu.Sign("VA123", "KEYIPAYMU", raw) || r.Header.Get("va") != "VA123" {
+		if r.Header.Get("signature") != ipSign("VA123", "KEYIPAYMU", raw) || r.Header.Get("va") != "VA123" {
 			f.badSigs++
 			w.WriteHeader(401)
 			_, _ = w.Write([]byte(`{"Status":401,"Message":"unauthorized"}`))

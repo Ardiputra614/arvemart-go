@@ -1,27 +1,28 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/app/services/tripay"
 )
 
-// tripayType memetakan grup channel Tripay ke tipe metode toko (menentukan
+// tripayType memetakan jenis channel Tripay ke tipe metode toko (menentukan
 // apakah halaman pesanan menampilkan nomor VA, kode gerai, QR atau tombol).
-func tripayType(ch tripay.PaymentChannel) string {
-	switch {
-	case strings.HasPrefix(ch.Code, "QRIS"):
+func tripayType(ch payment.Channel) string {
+	switch ch.Kind {
+	case payment.QRIS:
 		return "qris"
-	case strings.EqualFold(ch.Group, "Virtual Account"):
+	case payment.VA:
 		return "bank_transfer"
-	case strings.EqualFold(ch.Group, "Convenience Store"):
+	case payment.Store:
 		return "cstore"
 	}
 	return "ewallet"
@@ -30,8 +31,8 @@ func tripayType(ch tripay.PaymentChannel) string {
 // tripayFee adalah biaya yang ditanggung merchant, ditambahkan toko ke total
 // pesanan. Biaya yang diatur "dibebankan ke pembeli" di dashboard Tripay
 // ditambahkan Tripay sendiri, jadi tidak ikut supaya tidak dobel.
-func tripayFee(ch tripay.PaymentChannel) (feeType string, nominal, percent float64) {
-	nominal, percent = ch.FeeMerchant.Values()
+func tripayFee(ch payment.Channel) (feeType string, nominal, percent float64) {
+	nominal, percent = ch.FeeMerchant.Flat, ch.FeeMerchant.Percent
 	switch {
 	case nominal > 0 && percent > 0:
 		return "mixed", nominal, percent
@@ -50,7 +51,10 @@ func (a *Admin) syncTripayMethods(c *web.Context, _ *Input) (Out, error) {
 	if a.Svc.ActiveGateway() != toko.GatewayTripay {
 		return Out{}, fail(http.StatusConflict, "Gateway aktif bukan Tripay. Isi PAYMENT_GATEWAY=tripay dan kunci Tripay dulu.")
 	}
-	channels, err := a.Svc.Tripay().PaymentChannels(ctx)
+	channels, err := a.Svc.Tripay().Channels(ctx)
+	if errors.Is(err, payment.ErrUnreachable) {
+		return Out{}, fail(http.StatusBadGateway, "Tripay tidak bisa dihubungi, coba lagi")
+	}
 	if err != nil {
 		return Out{}, fail(http.StatusBadGateway, err.Error())
 	}
@@ -71,18 +75,18 @@ func (a *Admin) syncTripayMethods(c *web.Context, _ *Input) (Out, error) {
 	for _, ch := range channels {
 		seen = append(seen, ch.Code)
 		feeType, nominal, percent := tripayFee(ch)
-		if flat, pct := ch.FeeCustomer.Values(); ch.Active && (flat > 0 || pct > 0) {
+		if ch.Active && (ch.FeeCustomer.Flat > 0 || ch.FeeCustomer.Percent > 0) {
 			billed = append(billed, ch.Code)
 		}
 		found := false
 		for _, m := range rows {
-			if m.Type == toko.TypeCardIntl || tripay.Channel(m.Code) != ch.Code {
+			if m.Type == toko.TypeCardIntl || payment.TripayCode(m.Code) != ch.Code {
 				continue
 			}
 			found = true
 			vals := map[string]any{"fee_type": feeType, "nominal_fee": nominal, "percentage_fee": percent, "is_active": ch.Active}
-			if deref(m.Logo) == "" && ch.IconURL != "" {
-				vals["logo"] = ch.IconURL
+			if deref(m.Logo) == "" && ch.Icon != "" {
+				vals["logo"] = ch.Icon
 			}
 			if _, err := a.methods().Where("id", m.ID).Update(ctx, vals); err != nil {
 				return Out{}, err
@@ -95,8 +99,8 @@ func (a *Admin) syncTripayMethods(c *web.Context, _ *Input) (Out, error) {
 		order++
 		m := models.PaymentMethod{Name: ch.Name, Code: ch.Code, Type: tripayType(ch), FeeType: feeType,
 			NominalFee: nominal, PercentageFee: percent, IsActive: true, SortOrder: order}
-		if ch.IconURL != "" {
-			m.Logo = &ch.IconURL
+		if ch.Icon != "" {
+			m.Logo = &ch.Icon
 		}
 		if err := a.methods().Create(ctx, &m); err != nil {
 			return Out{}, err
@@ -104,7 +108,7 @@ func (a *Admin) syncTripayMethods(c *web.Context, _ *Input) (Out, error) {
 		added++
 	}
 	for _, m := range rows {
-		if !m.IsActive || m.Type == toko.TypeCardIntl || m.Type == "cash" || slices.Contains(seen, tripay.Channel(m.Code)) {
+		if !m.IsActive || m.Type == toko.TypeCardIntl || m.Type == "cash" || slices.Contains(seen, payment.TripayCode(m.Code)) {
 			continue
 		}
 		if _, err := a.methods().Where("id", m.ID).Update(ctx, map[string]any{"is_active": false}); err != nil {

@@ -226,7 +226,7 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 | `lib/auth.ts` | lib/auth.ts | sengaja berbeda | ARVES auth + app/controllers/auth.go | Sesi cookie terenkripsi menggantikan JWT; hash bcrypt lama tetap diterima (diuji). |
 | `lib/cloudinary.ts` | lib/cloudinary.ts | sama | app/services/cloudinary |  |
 | `lib/db.ts` | lib/db.ts | sama | ARVES database (MySQL/MariaDB/PostgreSQL/SQLite) | Angka DECIMAL dan JSON dikirim sebagai angka/objek seperti typeCast Next. |
-| `lib/ipaymu.ts` | lib/ipaymu.ts | sengaja berbeda | app/services/ipaymu | Tanda tangan dan payload sama; cek status lewat /transaction dengan kode status v2 (Next memakai /payment/). |
+| `lib/ipaymu.ts` | lib/ipaymu.ts | sengaja berbeda | app/services/toko/gateway.go | Tanda tangan dan payload sama; cek status lewat /transaction dengan kode status v2 (Next memakai /payment/). |
 | `lib/jobs.ts` | lib/jobs.ts | sama | app/services/toko/topup.go, service.go | Backoff 1/3/5/10/15 menit, 5x; jadwal retry tiap menit, sync tiap 10 menit; ditambah lease antar-proses, cek status VIP 5 menit, kedaluwarsa otomatis, Drain saat berhenti. |
 | `lib/mail.ts` | lib/mail.ts | sama | app/controllers/auth.go (ARVES mail) | Isi email verifikasi dan reset; env SMTP_* Next menjadi MAIL_* (lihat docs/RILIS.md). |
 | `lib/margin.ts` | lib/margin.ts | sama | app/services/toko/margin.go |  |
