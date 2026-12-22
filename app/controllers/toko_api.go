@@ -1,0 +1,278 @@
+package controllers
+
+import (
+	"context"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/foundation"
+	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+// TokoAPI melayani API publik katalog dan transaksi dengan path dan bentuk
+// JSON yang sama dengan app/api di arvemart-nextjs.
+type TokoAPI struct {
+	App *foundation.App
+	Svc *toko.Service
+}
+
+func atoiDefault(s string, def int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+// activeCategories adalah kategori aktif, urut id.
+func activeCategories(ctx context.Context) ([]models.Category, error) {
+	return database.For[models.Category](database.Default()).Where("is_active", true).OrderBy("id").Get(ctx)
+}
+
+// categoryMap memuat kategori dari id layanan dalam satu query.
+func categoryMap(ctx context.Context, svcs []models.Service) (map[int64]models.Category, error) {
+	ids := make([]any, 0, len(svcs))
+	seen := map[int64]bool{}
+	for _, s := range svcs {
+		if !seen[s.CategoryID] {
+			seen[s.CategoryID] = true
+			ids = append(ids, s.CategoryID)
+		}
+	}
+	out := map[int64]models.Category{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	cats, err := database.For[models.Category](database.Default()).WhereIn("id", ids...).Get(ctx)
+	for _, c := range cats {
+		out[c.ID] = c
+	}
+	return out, err
+}
+
+func withCategories(ctx context.Context, svcs []models.Service) ([]map[string]any, error) {
+	cats, err := categoryMap(ctx, svcs)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]map[string]any, 0, len(svcs))
+	for _, s := range svcs {
+		var cat *models.Category
+		if c, ok := cats[s.CategoryID]; ok {
+			cat = &c
+		}
+		data = append(data, serviceMap(s, cat))
+	}
+	return data, nil
+}
+
+// Categories: GET /api/categories.
+func (h TokoAPI) Categories(c *web.Context) error {
+	rows, err := activeCategories(c.Context())
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+}
+
+// activeServices adalah layanan aktif.
+func activeServices() *database.Query[models.Service] {
+	return database.For[models.Service](database.Default()).Where("is_active", true)
+}
+
+// Services: GET /api/services?page=&limit=&category_id=.
+func (h TokoAPI) Services(c *web.Context) error {
+	page := max(atoiDefault(c.Query("page"), 1), 1)
+	limit := min(max(atoiDefault(c.Query("limit"), 20), 1), 100)
+	q := activeServices()
+	if id := strings.TrimSpace(c.Query("category_id")); id != "" {
+		q = q.Where("category_id", atoiDefault(id, 0))
+	}
+	total, err := q.Count(c.Context())
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
+	rows, err := q.OrderBy("-id").Limit(limit).Offset((page - 1) * limit).Get(c.Context())
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
+	data, err := withCategories(c.Context(), rows)
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": data, "meta": web.Map{
+		"page": page, "limit": limit, "total": total, "total_page": int(math.Ceil(float64(total) / float64(limit))),
+	}})
+}
+
+// SearchServices mencari layanan aktif berdasarkan nama, slug atau nama
+// kategori (paling banyak 10).
+func SearchServices(ctx context.Context, text string) ([]map[string]any, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return []map[string]any{}, nil
+	}
+	if len(text) > 100 {
+		text = text[:100]
+	}
+	like := "%" + database.EscapeLike(strings.ToLower(text)) + "%"
+	q := activeServices().WhereRaw("LOWER(name) LIKE ? ESCAPE '!' OR LOWER(slug) LIKE ? ESCAPE '!' OR category_id IN "+
+		"(SELECT id FROM categories WHERE LOWER(name) LIKE ? ESCAPE '!' AND deleted_at IS NULL)", like, like, like)
+	rows, err := q.OrderBy("name").Limit(10).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := categoryMap(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, 0, len(rows))
+	for _, s := range rows {
+		m := toMap(s)
+		if c, ok := all[s.CategoryID]; ok {
+			m["category_name"] = c.Name
+		} else {
+			m["category_name"] = nil
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// Search: GET /api/services/search?q=.
+func (h TokoAPI) Search(c *web.Context) error {
+	data, err := SearchServices(c.Context(), c.Query("q"))
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + err.Error()})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
+}
+
+// PopularServices adalah 6 layanan populer dengan view terbanyak.
+func PopularServices(ctx context.Context) ([]models.Service, error) {
+	return activeServices().Where("is_popular", true).OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
+}
+
+// Popular: GET /api/services/popular.
+func (h TokoAPI) Popular(c *web.Context) error {
+	rows, err := PopularServices(c.Context())
+	if err == nil {
+		var data []map[string]any
+		if data, err = withCategories(c.Context(), rows); err == nil {
+			return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
+		}
+	}
+	return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+}
+
+// FindService mengambil layanan (aktif atau tidak, seperti Next) beserta kategorinya.
+func FindService(ctx context.Context, slug string) (models.Service, *models.Category, error) {
+	s, err := database.For[models.Service](database.Default()).Where("slug", slug).First(ctx)
+	if err != nil {
+		return s, nil, err
+	}
+	cat, err := database.For[models.Category](database.Default()).Find(ctx, s.CategoryID)
+	if err != nil {
+		return s, nil, nil
+	}
+	return s, &cat, nil
+}
+
+// Service: GET /api/service/{slug}.
+func (h TokoAPI) Service(c *web.Context) error {
+	s, cat, err := FindService(c.Context(), c.Param("slug"))
+	if err != nil {
+		return c.JSON(404, web.Map{"message": "Data tidak ada"})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": serviceMap(s, cat)})
+}
+
+// ServiceProducts adalah produk sebuah layanan (products.slug sama dengan
+// slug layanan) yang aktif di provider dan di admin, termurah dulu, tanpa
+// nama ganda (normalized_name atau buyer_sku_code).
+func ServiceProducts(ctx context.Context, slug string) ([]models.Product, error) {
+	rows, err := database.For[models.Product](database.Default()).
+		Where("seller_product_status", true).Where("buyer_product_status", true).Where("is_active", true).
+		Where("slug", slug).OrderBy("selling_price").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := make([]models.Product, 0, len(rows))
+	for _, p := range rows {
+		key := ""
+		if p.NormalizedName != nil {
+			key = *p.NormalizedName
+		}
+		if key == "" {
+			key = p.BuyerSKUCode
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// Products: GET /api/products/{slug}.
+func (h TokoAPI) Products(c *web.Context) error {
+	rows, err := ServiceProducts(c.Context(), c.Param("slug"))
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + err.Error()})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+}
+
+// Pasca: GET /api/pasca/{slug}.
+func (h TokoAPI) Pasca(c *web.Context) error {
+	rows, err := database.For[models.ProductPasca](database.Default()).Where("slug", c.Param("slug")).OrderBy("id").Get(c.Context())
+	if err != nil {
+		return c.JSON(404, web.Map{"message": "Data tidak ada"})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+}
+
+// ActivePaymentMethods adalah metode bayar aktif menurut sort_order.
+func ActivePaymentMethods(ctx context.Context) ([]models.PaymentMethod, error) {
+	return database.For[models.PaymentMethod](database.Default()).Where("is_active", true).OrderBy("sort_order").OrderBy("id").Get(ctx)
+}
+
+// PaymentMethods: GET /api/payment-method.
+func (h TokoAPI) PaymentMethods(c *web.Context) error {
+	rows, err := ActivePaymentMethods(c.Context())
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+}
+
+// RecentTransactions: GET /api/transactions/recent. Transaksi pending atau
+// 5 menit terakhir, disamarkan.
+func (h TokoAPI) RecentTransactions(c *web.Context) error {
+	rows, err := h.recent(c.Context())
+	if err != nil {
+		return c.JSON(500, web.Map{"code": 500, "message": "Gagal mengambil data transaksi"})
+	}
+	return c.JSON(200, web.Map{"code": 200, "data": rows})
+}
+
+func (h TokoAPI) recent(ctx context.Context) ([]toko.PublicRow, error) {
+	since := h.Svc.Now().UTC().Add(-5 * 60 * 1e9)
+	rows, err := h.Svc.Transactions().WhereRaw("payment_status = ? OR created_at > ?", "pending", since).
+		OrderBy("-created_at").OrderBy("-id").Limit(20).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]toko.PublicRow, 0, len(rows))
+	for _, t := range rows {
+		out = append(out, h.Svc.Mask(t))
+	}
+	return out, nil
+}

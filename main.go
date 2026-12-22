@@ -2,16 +2,31 @@
 package main
 
 import (
+	"context"
 	"embed"
+	"errors"
+	"fmt"
 	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
 
 	"github.com/Ardiputra614/arves-go/config"
 	"github.com/Ardiputra614/arves-go/errs"
 	"github.com/Ardiputra614/arves-go/foundation"
+	"github.com/Ardiputra614/arves-go/web"
 	_ "github.com/go-sql-driver/mysql" // DB_CONNECTION=mysql atau mariadb
 	_ "github.com/jackc/pgx/v5/stdlib" // DB_CONNECTION=postgres
 
+	"arvemart-go/app/console"
+	"arvemart-go/app/controllers"
 	"arvemart-go/app/providers"
+	"arvemart-go/app/services/toko"
 	_ "arvemart-go/database/migrations"
 	_ "arvemart-go/database/seeders"
 	"arvemart-go/routes"
@@ -23,10 +38,17 @@ var views embed.FS
 //go:embed public
 var public embed.FS
 
+// csp sama dengan bawaan ARVES GO, tetapi gambar boleh dari https (logo,
+// banner dan ikon disimpan di Cloudinary).
+const csp = "default-src 'self'; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+
 func main() {
 	app, err := newApp()
 	if err != nil {
 		errs.Exit(err)
+	}
+	if len(os.Args) < 2 || os.Args[1] == "serve" {
+		errs.Exit(serve(app))
 	}
 	errs.Exit(app.Start())
 }
@@ -39,11 +61,73 @@ func newApp() (*foundation.App, error) {
 	}
 	viewFS, _ := fs.Sub(views, "resources/views")
 	publicFS, _ := fs.Sub(public, "public")
-	app, err := foundation.New(cfg, foundation.Options{Views: viewFS, Public: publicFS})
+	app, err := foundation.New(cfg, foundation.Options{Views: viewFS, Public: publicFS, CSP: csp,
+		Funcs: controllers.Funcs(toko.Jakarta)})
 	if err != nil {
 		return nil, err
 	}
 	routes.Web(app)
 	providers.Register(app)
+	console.Register(app)
 	return app, nil
+}
+
+// serve menjalankan server seperti app.Run, dengan dua tambahan: handler
+// dari routes.Handler (webhook tanpa CSRF) dan jadwal latar belakang
+// (proses retry, cek status, kedaluwarsa, sync produk) di proses yang sama,
+// seperti instrumentation.ts di arvemart-nextjs. Isi SCHEDULE_IN_WEB=false
+// jika jadwal dijalankan terpisah dengan "arves schedule:work".
+func serve(app *foundation.App) error {
+	if err := app.Router.Err(); err != nil {
+		return err
+	}
+	addr := net.JoinHostPort("", strconv.Itoa(app.Config.Port))
+	srv := &http.Server{
+		Addr: addr, Handler: routes.Handler(app),
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 1 << 20,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	closing := make(chan struct{})
+	srv.BaseContext = func(net.Listener) context.Context { return web.WithClosing(context.Background(), closing) }
+	srv.RegisterOnShutdown(func() { close(closing) })
+
+	scheduled := make(chan struct{})
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("SCHEDULE_IN_WEB")), "false") {
+		close(scheduled)
+	} else {
+		go func() {
+			defer close(scheduled)
+			if err := app.Schedule.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				app.Logger.Error("jadwal berhenti", "error", err)
+			}
+		}()
+	}
+
+	failed := make(chan error, 1)
+	go func() {
+		app.Logger.Info(fmt.Sprintf("%s running at http://localhost%s", app.Config.Name, addr), "env", app.Config.Env)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			failed <- errs.New("ARV-HTTP-001", addr).Wrap(err)
+		}
+	}()
+	select {
+	case err := <-failed:
+		stop()
+		<-scheduled
+		return err
+	case <-ctx.Done():
+	}
+	app.Logger.Info("stopping")
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := srv.Shutdown(shutdown)
+	<-scheduled
+	if app.DB != nil {
+		if cerr := app.DB.Close(); err == nil {
+			err = cerr
+		}
+	}
+	return err
 }

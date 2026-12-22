@@ -16,9 +16,12 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 
 	"arvemart-go/app/models"
+	"arvemart-go/routes"
 )
 
-func setup(t *testing.T) (*foundation.App, *arvestest.Client) {
+// setup membuat app dengan SQLite di memori. env berisi pasangan nama dan
+// nilai yang menimpa bawaan tes (mis. "APP_ENV", "production").
+func setup(t *testing.T, env ...string) (*foundation.App, *arvestest.Client) {
 	t.Helper()
 	t.Setenv("DB_CONNECTION", "sqlite")
 	t.Setenv("DB_DSN", "file:"+t.Name()+"?mode=memory&cache=shared")
@@ -26,12 +29,15 @@ func setup(t *testing.T) (*foundation.App, *arvestest.Client) {
 	t.Setenv("APP_ENV", "testing")
 	t.Setenv("MAIL_DRIVER", "log")
 	t.Setenv("LOG_LEVEL", "error")
+	for i := 0; i+1 < len(env); i += 2 {
+		t.Setenv(env[i], env[i+1])
+	}
 	app, err := newApp()
 	if err != nil {
 		t.Fatal(err)
 	}
 	arvestest.RefreshDatabase(t, app.DB)
-	return app, arvestest.New(t, app.Handler())
+	return app, arvestest.New(t, routes.Handler(app))
 }
 
 func hash(token string) string {
@@ -55,7 +61,7 @@ func makeUser(t *testing.T, app *foundation.App, email, password string, verifie
 
 func TestPublicPagesAndSEO(t *testing.T) {
 	_, c := setup(t)
-	c.Get("/").AssertOK().AssertSee("<title>", "ARVEMART", `rel="canonical"`, "Masuk", "Daftar")
+	c.Get("/").AssertOK().AssertSee("<title>", "ARVEMART", `rel="canonical"`, "Login", "Cek Transaksi")
 	c.Get("/login").AssertOK().AssertSee("noindex")
 	c.Get("/register").AssertOK().AssertSee("no_hp")
 	c.Get("/forgot-password").AssertOK()
@@ -114,7 +120,7 @@ func TestRegisterVerifyLogin(t *testing.T) {
 
 	c.Post("/login", arvestest.Form{"email": "budi@contoh.com", "password": "salah"}).AssertRedirect("/login")
 	c.Post("/login", arvestest.Form{"email": "budi@contoh.com", "password": "rahasia1"}).AssertRedirect("/")
-	c.Get("/").AssertSee("Budi", "Keluar")
+	c.Get("/").AssertSee("Budi", "Logout", "History")
 	c.Get("/profile").AssertOK().AssertSee("budi@contoh.com")
 }
 

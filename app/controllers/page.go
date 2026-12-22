@@ -23,7 +23,13 @@ func page(c *web.Context, name string, meta seo.Meta, data web.Map) error {
 	data["SEO"] = meta
 	data["Title"] = meta.Title
 	data["Profil"] = profil
-	data["User"] = currentUser(c)
+	user := currentUser(c)
+	data["User"] = user
+	data["Initials"] = ""
+	if user != nil {
+		data["Initials"] = initials(user.Name)
+	}
+	data["Shell"] = shellFor(c, profil)
 	return c.View(name, data)
 }
 

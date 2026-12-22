@@ -1,0 +1,281 @@
+<script type="application/ld+json">{{.JSONLD}}</script>
+<div class="min-h-screen bg-page" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
+  {{if .IsPasca}}<div class="container mx-auto max-w-7xl px-4 pt-6"><div class="mb-0 overflow-hidden rounded-2xl bg-panel shadow-xl">{{end}}
+  <div class="{{if not .IsPasca}}mt-2 {{end}}bg-linear-to-br from-[#1F2937] via-[#374151] to-[#4B5563] p-6 md:p-8">
+    <div class="flex flex-col items-center space-y-4 md:flex-row md:space-y-0 md:space-x-6">
+      <div class="relative bg-white">
+        {{if .Logo}}<img src="{{.Logo}}" alt="{{.Service.Name}} Logo" width="120" height="120" class="h-24 w-24 rounded-xl border-4 border-white/20 object-cover shadow-2xl md:h-28 md:w-28">{{end}}
+        <div class="absolute -right-2 -bottom-2 rounded-full bg-linear-to-br from-amber-500 to-gray-600 px-3 py-1 text-xs font-bold text-white">{{if .IsPLN}}PLN{{else}}TOP UP{{end}}</div>
+      </div>
+      <div class="text-center md:text-left">
+        <h1 class="mb-2 text-3xl font-bold text-white md:text-4xl">{{.Service.Name}}</h1>
+        <p class="m-0 text-lg text-gray-300">{{.Desc}}</p>
+        {{with .Notes}}<p class="mt-2 text-sm text-gray-400">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </div>
+  {{if .IsPasca}}</div></div>{{end}}
+
+  {{if not .IsPasca}}
+  <div class="mt-2 flex justify-center gap-2 md:hidden" data-view-toggle hidden>
+    <button type="button" class="chip bg-gray-600 text-white" data-view="topup">Topup</button>
+    <button type="button" class="chip bg-gray-800 text-white" data-view="info">Keterangan</button>
+  </div>
+  {{end}}
+
+  <div class="container mx-auto max-w-7xl px-4 py-6">
+    {{if not .IsPasca}}
+    <div class="mt-2 mb-2 overflow-hidden rounded-2xl bg-panel shadow-lg md:hidden" data-view-panel="info">
+      <div class="p-6">
+        <h2 class="mt-0 mb-4 text-xl font-bold text-gray-100">Keterangan</h2>
+        <div class="whitespace-pre-wrap text-white">{{if .HowTo}}{{.HowTo}}{{else}}-{{end}}</div>
+      </div>
+    </div>
+    {{end}}
+
+    <form method="post" action="{{.Action}}" id="pesan" data-view-panel="topup" data-order-form novalidate>
+      {{csrf_field .}}
+      {{with error . "form"}}<p class="alert mb-4" role="alert">{{.}}</p>{{end}}
+      <div class="lg:flex lg:space-x-6">
+        <div class="space-y-6 lg:w-8/12">
+          <section class="panel">
+            <div class="mb-6 flex items-center">
+              <div class="step bg-linear-to-br from-blue-500 to-gray-700">1</div>
+              <h2 class="m-0 text-2xl font-bold text-gray-100">Data {{if .IsPLN}}PLN{{else}}Akun{{end}}</h2>
+            </div>
+            <div class="space-y-4">
+              <div class="space-y-2">
+                <label for="field1" class="block text-sm font-medium text-gray-200">{{if .Service.Field1Label}}{{.Service.Field1Label}}{{else}}ID Pelanggan{{end}} *</label>
+                <div class="flex gap-2">
+                  <div class="relative flex-1">
+                    <input type="text" id="field1" name="field1" value="{{old . "field1"}}" required maxlength="100" autocomplete="off"
+                      placeholder="{{if .Service.Field1Placeholder}}{{.Service.Field1Placeholder}}{{else}}Masukkan data{{end}}" class="field pl-10" data-field="1">
+                    <span class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">{{template "components/icon" dict "N" "user" "C" "h-5 w-5"}}</span>
+                  </div>
+                  {{if .IsPLN}}
+                  <button type="button" class="min-w-20 shrink-0 cursor-pointer rounded-lg border-0 bg-linear-to-br from-blue-500 to-violet-500 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50" data-pln-check>Cek PLN</button>
+                  {{end}}
+                </div>
+                <small class="err">{{error . "field1"}}</small>
+                {{with .Example}}<p class="text-xs text-gray-400">Contoh: {{.}}</p>{{end}}
+              </div>
+
+              <div class="mt-4" data-quantity hidden>
+                <p class="mb-1 text-xs text-gray-400">Jumlah (<span data-quantity-name></span>)</p>
+                <div class="flex items-center gap-3">
+                  <button type="button" class="h-12 shrink-0 cursor-pointer rounded-lg border-0 bg-panel2 px-4 text-lg font-bold text-white disabled:opacity-40" data-qty="-1" aria-label="Kurangi">−</button>
+                  <input type="number" inputmode="numeric" name="quantity" value="{{with old . "quantity"}}{{.}}{{else}}1{{end}}" min="1" class="h-12 flex-1 rounded-lg border border-gray-700 bg-gray-800 px-4 text-center text-lg font-bold text-white" data-qty-input aria-label="Jumlah">
+                  <button type="button" class="h-12 shrink-0 cursor-pointer rounded-lg border-0 bg-panel2 px-4 text-lg font-bold text-white disabled:opacity-40" data-qty="1" aria-label="Tambah">+</button>
+                </div>
+                <p class="mt-1 text-xs text-gray-400" data-qty-range></p>
+              </div>
+
+              {{if .IsPLN}}<div data-pln-result></div>{{end}}
+
+              {{if .DualInput}}
+              <div class="space-y-2">
+                <label for="field2" class="block text-sm font-medium text-gray-200">{{.Field2Label}} *</label>
+                <div class="relative">
+                  <input type="text" id="field2" name="field2" value="{{old . "field2"}}" required maxlength="100" autocomplete="off"
+                    placeholder="{{if .Field2Placeholder}}{{.Field2Placeholder}}{{else}}Masukkan data{{end}}" class="field pl-10" data-field="2">
+                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">{{template "components/icon" dict "N" "user" "C" "h-5 w-5"}}</span>
+                </div>
+                <small class="err">{{error . "field2"}}</small>
+              </div>
+              {{end}}
+
+              {{if not .IsPLN}}
+              <div class="rounded-xl border border-green-500/40 bg-green-500/10 p-4" data-preview hidden>
+                <div class="flex items-center">
+                  <div class="mr-3 flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-white">{{template "components/icon" dict "N" "check" "C" "h-4 w-4"}}</div>
+                  <div>
+                    <p class="m-0 font-semibold text-gray-100">Data sudah terisi</p>
+                    <p class="m-0 font-mono text-sm break-all text-gray-300" data-preview-text></p>
+                  </div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+          </section>
+
+          <section class="panel" id="nominal">
+            <div class="mb-6 flex items-center">
+              <div class="step bg-linear-to-br from-violet-500 to-gray-700">2</div>
+              <h2 class="m-0 text-2xl font-bold text-gray-100">Pilih Nominal</h2>
+              <div class="ml-auto text-sm text-gray-400">{{.ProductCount}} produk</div>
+            </div>
+            <small class="err">{{error . "product_id"}}</small>
+            {{if .Groups}}
+            <div class="mb-6 flex gap-2 overflow-x-auto" role="tablist">
+              {{range $i, $g := .Groups}}<button type="button" role="tab" class="chip {{if eq $i 0}}chip-on{{else}}chip-off{{end}}" data-tab="{{$g.Key}}">{{$g.Name}}</button>{{end}}
+            </div>
+            {{range $i, $g := .Groups}}
+            <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" data-tab-panel="{{$g.Key}}">
+              {{range $g.Products}}
+              {{if .Available}}
+              <label class="product">
+                <input type="radio" name="product_id" value="{{.ID}}" class="sr-only" required {{if eq (print (old $ "product_id")) (print .ID)}}checked{{end}}
+                  data-price="{{.Price}}" data-name="{{.Name}}" data-type="{{.Type}}" data-min="{{.Min}}" data-max="{{.Max}}">
+                <span class="tick">✓</span>
+                <span class="mb-2 line-clamp-2 block font-bold text-gray-100">{{.Name}}</span>
+                <span class="block text-lg font-bold text-white">{{rp .Price}}</span>
+              </label>
+              {{else}}
+              <div class="product-off">
+                <span class="absolute top-2 right-2 rounded-full bg-red-500/20 px-2 py-1 text-xs font-medium text-red-400">TIDAK AKTIF</span>
+                <span class="mb-2 line-clamp-2 block font-bold text-gray-400">{{.Name}}</span>
+                <span class="block text-lg font-bold text-gray-500">{{rp .Price}}</span>
+              </div>
+              {{end}}
+              {{end}}
+            </div>
+            {{end}}
+            {{else}}
+            <div class="text-center text-gray-400">Tidak ada produk</div>
+            {{end}}
+          </section>
+
+          <section class="panel" id="pembayaran">
+            <div class="mb-6 flex items-center">
+              <div class="step bg-linear-to-br from-pink-500 to-gray-700">3</div>
+              <h2 class="m-0 text-2xl font-bold text-gray-100">Metode Pembayaran</h2>
+            </div>
+            <small class="err">{{error . "payment_method_id"}}</small>
+            <div class="space-y-3">
+              {{range .MethodGroups}}
+              <details class="acc">
+                <summary><span>{{.Label}}</span><span class="acc-plus">+</span><span class="acc-minus">−</span></summary>
+                <div class="grid gap-3 p-4 sm:grid-cols-1 lg:grid-cols-2">
+                  {{range .Methods}}
+                  <label class="method">
+                    <input type="radio" name="payment_method_id" value="{{.ID}}" class="sr-only" required {{if eq (print (old $ "payment_method_id")) (print .ID)}}checked{{end}}
+                      data-name="{{.Name}}" data-fee-type="{{.FeeType}}" data-nominal="{{.NominalFee}}" data-percent="{{.PercentageFee}}">
+                    {{with str .Logo}}<img src="{{.}}" alt="" width="32" height="32" class="mr-3 h-8 w-8 object-contain" loading="lazy">{{end}}
+                    <span class="flex-grow">
+                      <span class="block font-semibold text-gray-100">{{.Name}}</span>
+                      {{if $.IsPasca}}
+                      {{if or (gt .PercentageFee 0.0) (gt .NominalFee 0.0)}}<span class="mt-1 block text-xs text-gray-400">{{if gt .PercentageFee 0.0}}Fee {{.PercentageFee}}% {{end}}{{if gt .NominalFee 0.0}}+ Rp{{num .NominalFee}}{{end}}</span>{{end}}
+                      {{else}}
+                      <span class="mt-1 block text-xs text-gray-400" data-method-total>Total Rp0</span>
+                      {{end}}
+                    </span>
+                    <span class="tick">✓</span>
+                  </label>
+                  {{end}}
+                </div>
+              </details>
+              {{end}}
+            </div>
+          </section>
+
+          <section class="panel" id="pembeli">
+            <div class="mb-6 flex items-center">
+              <div class="step bg-linear-to-br from-amber-500 to-gray-700">4</div>
+              <h2 class="m-0 text-2xl font-bold text-gray-100">Data Pembeli</h2>
+            </div>
+            <div class="space-y-4">
+              {{if not .IsPLN}}
+              <div>
+                <label for="customer_name" class="mb-2 block text-sm font-medium text-gray-200">Nama Pelanggan <span class="text-red-400">*</span></label>
+                <input type="text" id="customer_name" name="customer_name" value="{{with old . "customer_name"}}{{.}}{{else}}{{.DefName}}{{end}}" maxlength="255" required autocomplete="name"
+                  placeholder="Masukkan nama lengkap pelanggan" class="field" data-name-input>
+                <small class="err">{{error . "customer_name"}}</small>
+              </div>
+              {{end}}
+              <div>
+                <label for="wa_pembeli" class="mb-2 block text-sm font-medium text-gray-200">Nomor WhatsApp <span class="text-red-400">*</span></label>
+                <div class="relative">
+                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">+62</span>
+                  <input type="tel" id="wa_pembeli" name="wa_pembeli" value="{{with old . "wa_pembeli"}}{{.}}{{else}}{{.DefWA}}{{end}}" maxlength="20" required autocomplete="tel"
+                    placeholder="81234567890" class="field pl-16 focus:border-green-500 focus:ring-green-500/30" data-wa-input>
+                </div>
+                <p class="mt-1 text-xs text-gray-400">Untuk notifikasi status transaksi</p>
+                <small class="err">{{error . "wa_pembeli"}}</small>
+              </div>
+              <div>
+                <label for="email" class="mb-2 block text-sm font-medium text-gray-200">Email</label>
+                <input type="email" id="email" name="email" value="{{with old . "email"}}{{.}}{{else}}{{.DefEmail}}{{end}}" maxlength="255" autocomplete="email"
+                  placeholder="contoh@email.com" class="field">
+                <small class="err">{{error . "email"}}</small>
+              </div>
+              {{if .IsPLN}}
+              <div class="mt-4 rounded-lg border border-blue-500/30 bg-blue-500/10 p-4" data-pln-buyer hidden>
+                <p class="mb-1 text-sm font-medium text-blue-400">Data Pelanggan PLN</p>
+                <p class="m-0 text-white" data-pln-name></p>
+                <p class="mt-2 text-xs text-gray-400">Nama akan otomatis terisi</p>
+              </div>
+              {{end}}
+            </div>
+          </section>
+        </div>
+
+        <div class="lg:w-4/12">
+          {{if not .IsPasca}}
+          <div class="sticky top-6 mt-2 mb-2 hidden overflow-hidden rounded-2xl bg-panel shadow-lg md:mt-0 md:flex">
+            <div class="p-6">
+              <h2 class="mt-0 mb-4 text-xl font-bold text-gray-100">Keterangan</h2>
+              <div class="whitespace-pre-wrap text-white">{{if .HowTo}}{{.HowTo}}{{else}}-{{end}}</div>
+            </div>
+          </div>
+          {{end}}
+          <div class="sticky top-6 mt-4 overflow-hidden rounded-2xl bg-panel shadow-lg md:mt-0">
+            <div class="p-6">
+              <h2 class="mt-0 mb-4 text-xl font-bold text-gray-100">Konfirmasi Pembayaran</h2>
+              <div class="rounded-xl border border-dashed border-panel2 p-6 text-center" data-empty hidden>
+                <p class="m-0 text-gray-400">Pilih produk terlebih dahulu</p>
+              </div>
+              <div data-summary>
+                {{if not .IsPasca}}
+                <div class="mb-4 rounded-lg bg-panel2 p-3">
+                  <label for="voucher_code" class="mb-2 block text-xs text-gray-400">Kode Voucher</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="voucher_code" name="voucher_code" value="{{old . "voucher_code"}}" maxlength="50" placeholder="Masukkan kode" autocomplete="off"
+                      class="flex-1 rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white uppercase focus:border-blue-500 focus:outline-none" data-voucher-input>
+                    <button type="button" class="cursor-pointer rounded-lg border-0 bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" data-voucher-apply>Pakai</button>
+                    <button type="button" class="cursor-pointer rounded-lg border-0 bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700" data-voucher-remove hidden>X</button>
+                  </div>
+                  <small class="err">{{error . "voucher_code"}}</small>
+                </div>
+                {{end}}
+                <div class="overflow-hidden rounded-lg border border-panel2">
+                  <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold text-gray-100" data-sum-product>-</h3></div>
+                  <div class="space-y-3 p-4">
+                    <div class="border-b border-panel2 pb-3" data-sum-account hidden>
+                      <p class="mb-1 text-xs text-gray-400">{{if .IsPLN}}Pelanggan PLN{{else}}Data Akun{{end}}</p>
+                      {{if .IsPLN}}<p class="m-0 text-sm font-semibold text-green-400" data-sum-pln-name></p>{{end}}
+                      <p class="m-0 font-mono text-sm font-semibold break-all text-gray-200" data-sum-account-text></p>
+                    </div>
+                    <div class="border-b border-panel2 pb-3" data-sum-name hidden>
+                      <p class="mb-1 text-xs text-gray-400">Nama Pelanggan</p>
+                      <p class="m-0 text-sm text-gray-200" data-sum-name-text></p>
+                    </div>
+                    <div class="border-b border-panel2 pb-3" data-sum-method hidden>
+                      <p class="mb-1 text-xs text-gray-400">Metode Pembayaran</p>
+                      <p class="m-0 text-sm font-semibold text-gray-200" data-sum-method-text></p>
+                    </div>
+                    <div class="row-line"><span class="text-sm text-gray-400">Harga</span><span class="font-semibold text-white" data-sum-price>Rp 0</span></div>
+                    <div class="row-line" data-sum-fee-row hidden><span class="text-sm text-gray-400">Biaya</span><span class="font-semibold text-red-500" data-sum-fee></span></div>
+                    {{if gt .AppFee 0.0}}<div class="row-line"><span class="text-sm text-gray-400">Biaya Layanan</span><span class="font-semibold text-red-500">{{rp .AppFee}}</span></div>{{end}}
+                    <div class="row-line" data-sum-discount-row hidden><span class="text-sm text-green-400">Diskon Voucher</span><span class="font-semibold text-emerald-500" data-sum-discount></span></div>
+                    <div class="row-line border-t border-panel2 pt-3"><span class="text-lg font-bold text-gray-100">Total</span><span class="text-xl font-bold text-emerald-500" data-sum-total>Rp 0</span></div>
+                  </div>
+                </div>
+                {{if .IsPLN}}
+                <div class="mt-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3" data-pln-warning>
+                  <p class="m-0 text-center text-xs text-yellow-400">⚡ Cek nomor PLN terlebih dahulu</p>
+                </div>
+                {{end}}
+                <label class="mt-4 mb-3 flex cursor-pointer items-start gap-2">
+                  <input type="checkbox" name="agreed" value="1" required class="mt-1 h-4 w-4 shrink-0" {{if old . "agreed"}}checked{{end}} data-agree>
+                  <span class="text-sm text-gray-400">Saya menyetujui <a href="/term-condition" class="text-blue-400 hover:underline">syarat dan ketentuan</a> yang berlaku</span>
+                </label>
+                <small class="err">{{error . "agreed"}}</small>
+                <button type="submit" class="mt-4 w-full cursor-pointer rounded-xl border-0 bg-linear-to-br from-emerald-500 to-blue-500 py-3 text-lg font-bold text-white shadow-lg transition-all hover:scale-[1.02] disabled:cursor-not-allowed disabled:bg-none disabled:bg-gray-700 disabled:text-gray-500 disabled:hover:scale-100" data-submit>Pesan Sekarang</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

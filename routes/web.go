@@ -46,6 +46,10 @@ func Web(app *foundation.App) {
 		l.Post("/reset-password", a.Reset).Name("password.update")
 	})
 
+	Toko(app)
+	Admin(app)
+	Konten(app)
+
 	r.Group("", func(g *router.Router) {
 		g.Use(auth.Required("/login"))
 		g.Post("/logout", a.Logout).Name("logout")

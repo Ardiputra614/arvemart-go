@@ -35,3 +35,7 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Render halaman lewat `page()` di app/controllers/page.go supaya layout selalu mendapat `User`, `Profil` dan `SEO`.
 - Tidak ada atribusi alat AI di commit, branch atau PR.
 - Setiap perubahan ikut memperbarui README dan docs terkait.
+- Logika toko (checkout, voucher, margin, sync produk/saldo, topup dan retry) ada di `app/services/toko`; admin memakai fungsi yang sama lewat `toko.Of(app)`, jangan menyalin rumusnya.
+- Server memakai `routes.Handler(app)` (lihat `serve()` di main.go dan `setup()` di main_test.go): webhook dan API publik tanpa cookie melewati sesi/CSRF. Tambah path webhook baru di `routes/toko.go`.
+- Toko memakai WIB (`toko.Jakarta`) untuk cut off, kedaluwarsa iPaymu dan tampilan; database tetap UTC.
+- Tes tidak boleh memanggil layanan asli: pakai server palsu di `toko_fake_test.go` (`setupToko`).
