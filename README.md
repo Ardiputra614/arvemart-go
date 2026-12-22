@@ -74,6 +74,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 - Masuk hanya setelah email terverifikasi dan akun aktif. Peran `user` atau `superadmin` sama seperti sebelumnya.
 - Lupa password: link reset berlaku 1 jam dan hanya sekali pakai.
 - Sesi memakai cookie terenkripsi ARVES GO. Cookie login lama (JWT) tidak terbaca, jadi pengguna perlu masuk sekali lagi setelah pindah.
+- **Verifikasi dua langkah (2FA) admin:** nyalakan di `/admin/keamanan` (pindai QR dengan aplikasi authenticator, simpan 8 kode cadangan). Setelah itu login meminta kode setelah password. Dashboard mengingatkan admin yang belum menyalakannya. Lima kode salah berturut-turut membuat kode akun itu ditolak 15 menit. HP dan kode cadangan hilang? Jalankan `./arvemart admin:2fa-mati --email EMAIL` di server.
 - Perangkat yang masuk dicatat di tabel `user_sessions`: logout berlaku di server, ganti password mengeluarkan perangkat lain, reset password mengeluarkan semuanya, dan akun yang dinonaktifkan atau dihapus langsung keluar.
 
 Isi `MAIL_*` di `.env` supaya email benar-benar terkirim. Dengan `MAIL_DRIVER=log`, isi email (termasuk link) tampil di log.

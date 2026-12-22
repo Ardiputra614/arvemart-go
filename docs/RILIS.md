@@ -45,7 +45,8 @@ Opsional: `COMPRESS=false` bila reverse proxy sudah mengompres; `SCHEDULE_IN_WEB
 2. Hentikan aplikasi Next (supaya tidak ada dua aplikasi yang memproses pesanan yang sama).
 3. `./arvemart migrate` — aman di database lama: hanya membuat yang belum ada. Diuji di skema buatan `lib/schema.ts`/`lib/schema-pg.ts` dengan `scripts/uji-skema-lama.py`. Index baru dibuat dengan `CREATE INDEX` biasa (InnoDB dan PostgreSQL tetap melayani baca selama pembuatan; untuk tabel `transactions` yang sangat besar jalankan di jam sepi).
 4. **Sekali saja, hanya bila data lama ditulis dalam WIB** (Next di MySQL memakai `timezone: "+07:00"`, jadi data MySQL dari Next hampir pasti WIB). Lihat dulu contohnya dengan `./arvemart time:utc --from=+07:00` (tidak mengubah apa pun), lalu jalankan `./arvemart time:utc --from=+07:00 --yes`. Semua tabel digeser ke UTC dalam satu transaksi, jadi kalau gagal di tengah tidak ada yang berubah, dan perintahnya menolak dijalankan dua kali (tabel `arves_flags`). Untuk PostgreSQL periksa dulu satu transaksi yang jamnya diketahui; jalankan hanya bila tersimpan sebagai WIB. Perintah lama `waktu:utc` sudah dihapus; bila pernah dijalankan, `migrate` memindahkan tandanya sehingga `time:utc` menolak menggeser dua kali.
-5. Pengguna perlu masuk ulang sekali (cookie JWT lama tidak dipakai). Password lama tetap berlaku.
+5. Setelah masuk, setiap admin menyalakan verifikasi dua langkah di `/admin/keamanan` dan menyimpan kode cadangannya.
+6. Pengguna perlu masuk ulang sekali (cookie JWT lama tidak dipakai). Password lama tetap berlaku.
 
 ## 4. Jadwal dan antrean
 

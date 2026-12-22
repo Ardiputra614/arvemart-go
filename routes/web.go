@@ -52,11 +52,13 @@ func halaman(app *foundation.App, r *router.Router) {
 	r.Group("", func(g *router.Router) {
 		g.Use(auth.Guest("/"))
 		g.Get("/login", a.ShowLogin).Name("login")
+		g.Get("/login/kode", a.ShowCode).Name("login.code")
 		g.Get("/register", a.ShowRegister).Name("register")
 		g.Get("/forgot-password", a.ShowForgot).Name("password.request")
 		g.Group("", func(l *router.Router) {
 			l.Use(middleware.RateLimit(10, time.Minute, nil))
 			l.Post("/login", a.Login).Name("login.store")
+			l.Post("/login/kode", a.Code).Name("login.code.store")
 			l.Post("/register", a.Register).Name("register.store")
 			l.Post("/forgot-password", a.SendReset).Name("password.email")
 		})

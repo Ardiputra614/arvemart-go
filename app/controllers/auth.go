@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"html/template"
 	"log/slog"
 	"net/url"
@@ -42,6 +43,10 @@ type loginForm struct {
 	Email    string `form:"email" validate:"required,email"`
 	Password string `form:"password" validate:"required"`
 	Remember bool   `form:"remember"`
+}
+
+type codeForm struct {
+	Kode string `form:"kode" validate:"required,max=20"`
 }
 
 type emailForm struct {
@@ -101,7 +106,7 @@ func (AuthController) ShowLogin(c *web.Context) error {
 
 // Login memeriksa password. Pesan salah sama untuk email dan password
 // supaya orang lain tidak bisa menebak akun yang terdaftar.
-func (AuthController) Login(c *web.Context) error {
+func (a AuthController) Login(c *web.Context) error {
 	var f loginForm
 	if err := c.Validate(&f); err != nil {
 		return err
@@ -124,11 +129,62 @@ func (AuthController) Login(c *web.Context) error {
 	if !u.IsActive {
 		return fieldError("email", "Akun kamu dinonaktifkan")
 	}
-	auth.Login(c, u.ID)
+	remember := time.Duration(0)
 	if f.Remember {
-		auth.Remember(c, 30*24*time.Hour)
+		remember = 30 * 24 * time.Hour
+	}
+	on, err := auth.TwoFactorOn(c.Context(), a.App.DB, u.ID)
+	if err != nil {
+		return err
+	}
+	if on {
+		auth.BeginTwoFactor(c, u.ID, remember)
+		return c.Redirect("/login/kode")
+	}
+	auth.Login(c, u.ID)
+	if remember > 0 {
+		auth.Remember(c, remember)
 	}
 	return c.Redirect(auth.Intended(c, "/"))
+}
+
+// ShowCode meminta kode dari aplikasi authenticator setelah password benar.
+func (AuthController) ShowCode(c *web.Context) error {
+	if _, ok := auth.PendingTwoFactor(c); !ok {
+		return c.Redirect("/login")
+	}
+	return page(c, "auth/kode", noIndex("Kode verifikasi"), nil)
+}
+
+// Code memeriksa kode lalu memasukkan pengguna. Tebakan dibatasi per akun
+// oleh auth.CheckTwoFactor, selain batas per IP di rutenya.
+func (a AuthController) Code(c *web.Context) error {
+	id, ok := auth.PendingTwoFactor(c)
+	if !ok {
+		return c.Redirect("/login")
+	}
+	var f codeForm
+	if err := c.Validate(&f); err != nil {
+		return err
+	}
+	u, err := models.Users().Find(c.Context(), id)
+	if err != nil || !u.IsActive {
+		auth.Logout(c)
+		return c.Redirect("/login")
+	}
+	ok, err = auth.CheckTwoFactor(c.Context(), a.App.DB, id, f.Kode)
+	if errors.Is(err, auth.ErrTwoFactorPaused) {
+		return fieldError("kode", "Terlalu banyak kode salah. Coba lagi 15 menit lagi.")
+	} else if err != nil {
+		return err
+	}
+	if !ok {
+		return fieldError("kode", "Kode salah atau sudah dipakai")
+	}
+	if !auth.FinishTwoFactor(c) {
+		return c.Redirect("/login")
+	}
+	return c.Redirect("/")
 }
 
 // Logout mengakhiri sesi.

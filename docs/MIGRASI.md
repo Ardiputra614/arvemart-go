@@ -80,6 +80,7 @@ Catatan untuk bagian lain:
 - Sync produk tidak menimpa `slug` produk/pascabayar yang sudah ada (slug menghubungkan produk ke halaman layanan). Produk nonaktif dan gangguan tidak bisa dipesan.
 - Pesanan yang jawabannya tidak diterima dari VIP ditandai `VIP_CHECK` dan menunggu admin, tidak dikirim ulang otomatis seperti di Next (bisa terpesan dua kali). Lihat docs/RILIS.md.
 - Password baru minimal 8 dan paling banyak 72 karakter (Next: 6). Password lama yang lebih pendek tetap bisa dipakai masuk.
+- Admin bisa memakai verifikasi dua langkah (`/admin/keamanan`, tabel baru `user_two_factors`); Next tidak punya.
 - Ganti atau reset password mengeluarkan semua perangkat lain, logout berlaku di server, dan akun yang dinonaktifkan atau dihapus langsung keluar (tabel baru `user_sessions`).
 - Jadwal cadangan: transaksi yang baru lunas diberi `next_retry_at` (+2 menit) supaya tetap diproses bila job antrean hilang saat restart.
 

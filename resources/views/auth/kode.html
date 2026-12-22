@@ -1,0 +1,11 @@
+<div class="auth">
+  <h1>Kode verifikasi</h1>
+  <form method="post" action="/login/kode" class="card form">
+    {{csrf_field .}}
+    <p>Buka aplikasi authenticator di HP kamu, lalu masukkan kode 6 angka. HP hilang? Pakai salah satu kode cadangan.</p>
+    <label>Kode <input name="kode" required maxlength="20" autocomplete="one-time-code" autofocus></label>
+    <small class="err">{{error . "kode"}}</small>
+    <button class="btn">Masuk</button>
+    <p><a href="{{route "login"}}">Kembali ke halaman masuk</a></p>
+  </form>
+</div>

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/web"
 
@@ -195,8 +196,12 @@ func (a *Admin) DashboardPage(c *web.Context) error {
 		recent = append(recent, r)
 	}
 	now := time.Now().In(toko.Jakarta)
+	on, err := auth.TwoFactorOn(c.Context(), a.App.DB, me(c).ID)
+	if err != nil {
+		return err
+	}
 	return a.render(c, "admin/dashboard", "Dashboard", web.Map{
-		"S": s, "Rate": fmt.Sprintf("%.1f", s.SuccessRate), "RateInt": int(s.SuccessRate), "Recent": recent,
+		"S": s, "Rate": fmt.Sprintf("%.1f", s.SuccessRate), "RateInt": int(s.SuccessRate), "Recent": recent, "TwoFactorOff": !on,
 		"Updated": now.Format("15.04"), "From": now.Format("2006-01") + "-01", "To": now.Format("2006-01-02"),
 	})
 }

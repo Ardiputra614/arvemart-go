@@ -9,13 +9,15 @@ import (
 )
 
 // auth.RegisterMigrations membuat tabel user_sessions (perangkat yang
-// sedang masuk), dipakai auth.Track.
+// sedang masuk), dipakai auth.Track. auth.RegisterTwoFactorMigrations membuat
+// user_two_factors (verifikasi dua langkah admin).
 //
 // Perintah lama waktu:utc sudah diganti `arves time:utc`. Bila waktu:utc
 // pernah dijalankan (tanda di app_flags), tandanya dipindah ke arves_flags
 // supaya time:utc menolak menggeser waktu yang sama dua kali.
 func init() {
 	auth.RegisterMigrations()
+	auth.RegisterTwoFactorMigrations()
 	migrate.Register("2026_12_23_000001_tanda_waktu_utc", moveUTCFlag, func(*migrate.Schema) error { return nil })
 }
 

@@ -221,6 +221,9 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/profil-aplikasi/saldo/sync-vip", act("syncSaldoVIP", "/admin/profil-aplikasi"))
 	g.Get("/profile", a.ProfilePage).Name("admin.profile")
 	g.Post("/profile", a.SaveProfile)
+	g.Get("/keamanan", a.SecurityPage).Name("admin.security")
+	g.Post("/keamanan/nyalakan", a.EnableTwoFactor)
+	g.Post("/keamanan/matikan", a.DisableTwoFactor)
 
 	g.Get("/topup", a.TopupPage).Name("admin.topup")
 	g.Get("/topup/{slug}", a.TopupForm)
