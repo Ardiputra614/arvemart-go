@@ -192,6 +192,10 @@ func TestTripayClosedPaymentShownOnOwnPage(t *testing.T) {
 	c.Get("/history/"+va).AssertOK().AssertSee("Menunggu Pembayaran", "880812345678")
 
 	qris, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "222")
+	// QRIS hanya boleh 10 sampai 60 menit di Tripay.
+	if exp := int64(tp.last()["expired_time"].(float64)); exp > time.Now().Add(61*time.Minute).Unix() || exp < time.Now().Add(59*time.Minute).Unix() {
+		t.Fatalf("QRIS harus berlaku 60 menit: %d", exp)
+	}
 	if q := toko.QRString(e.tx(t, qris)); !strings.HasPrefix(q, "00020101021226670016COM.NOBUBANK") || len(q) < 300 {
 		t.Fatalf("QRIS panjang harus utuh: %d", len(q))
 	}

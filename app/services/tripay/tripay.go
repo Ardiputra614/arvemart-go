@@ -148,6 +148,40 @@ func Channel(code string) string {
 	return strings.ToUpper(code)
 }
 
+// expiryLimits: batas bayar minimum dan maksimum (menit) per channel, dari tabel
+// "Daftar Channel & Biaya" (kolom Min Expired dan Max Expired) di
+// https://tripay.co.id/developer. Tripay menolak expired_time di luar rentang ini.
+var expiryLimits = map[string][2]int{
+	"QRIS": {10, 60}, "QRISC": {10, 1440}, "QRIS2": {10, 1440}, "QRIS_SHOPEEPAY": {10, 60},
+	"PERMATAVA": {60, 4320}, "MANDIRIVA": {60, 4320},
+	"BNIVA": {15, 1440}, "OTHERBANKVA": {15, 1440},
+	"BCAVA": {15, 4320}, "CIMBVA": {15, 4320}, "OCBCVA": {15, 4320}, "DANAMONVA": {15, 4320}, "BCASVA": {15, 4320}, "JATIMVA": {15, 4320},
+	"MUAMALATVA": {60, 180}, "BSIVA": {60, 180},
+	"ALFAMART": {60, 1440}, "ALFAMIDI": {60, 1440}, "INDOMARET": {15, 4320},
+	"OVO": {15, 4320}, "DANA": {15, 60}, "SHOPEEPAY": {15, 60},
+}
+
+// Expiry memotong batas bayar yang diinginkan ke rentang channel metode itu
+// (kode metode toko atau kode channel Tripay). Channel yang tidak ada di tabel
+// (mis. BRIVA) memakai want, paling lama 24 jam, batas bawaan Tripay.
+func Expiry(method string, want time.Duration) time.Duration {
+	if want <= 0 {
+		want = 24 * time.Hour
+	}
+	lim, ok := expiryLimits[Channel(method)]
+	if !ok {
+		lim = [2]int{1, 1440}
+	}
+	lo, hi := time.Duration(lim[0])*time.Minute, time.Duration(lim[1])*time.Minute
+	if want > hi {
+		return hi
+	}
+	if want < lo {
+		return lo
+	}
+	return want
+}
+
 // Request adalah permintaan transaksi closed payment.
 type Request struct {
 	Method      string // kode metode toko atau kode channel Tripay
@@ -159,7 +193,7 @@ type Request struct {
 	Phone       string
 	CallbackURL string
 	ReturnURL   string
-	Expiry      time.Duration
+	Expiry      time.Duration // dipotong ke rentang channel (lihat Expiry)
 	Now         time.Time
 }
 
@@ -202,10 +236,7 @@ func (c *Client) Create(ctx context.Context, r Request) (Transaction, error) {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	exp := r.Expiry
-	if exp <= 0 {
-		exp = 24 * time.Hour
-	}
+	exp := Expiry(r.Method, r.Expiry)
 	name := strings.TrimSpace(r.Name)
 	if name == "" {
 		name = "Pelanggan"

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"testing"
+	"time"
 )
 
 func TestSignatures(t *testing.T) {
@@ -73,5 +74,32 @@ func TestParse(t *testing.T) {
 	}
 	if _, msg, err := parse([]byte(`{"success":false,"message":"Invalid signature"}`)); err == nil || msg != "Invalid signature" {
 		t.Fatal("success false harus error dengan pesan Tripay")
+	}
+}
+
+func TestExpiryPerChannel(t *testing.T) {
+	day := 24 * time.Hour
+	cases := []struct {
+		method    string
+		want, got time.Duration
+	}{
+		{"qris", day, time.Hour},
+		{"QRIS", day, time.Hour},
+		{"dana", day, time.Hour},
+		{"shopeepay", day, time.Hour},
+		{"bsi", day, 3 * time.Hour},
+		{"muamalat", day, 3 * time.Hour},
+		{"bmi", day, 3 * time.Hour},
+		{"bca", day, day},
+		{"bca", 5 * time.Minute, 15 * time.Minute},
+		{"alfamart", day, day},
+		{"bri", day, day},     // BRIVA tidak ada di tabel: bawaan Tripay 24 jam
+		{"bri", 3 * day, day}, // dan paling lama 24 jam
+		{"qris", 0, time.Hour},
+	}
+	for _, c := range cases {
+		if g := Expiry(c.method, c.want); g != c.got {
+			t.Errorf("%s %v: dapat %v, harus %v", c.method, c.want, g, c.got)
+		}
 	}
 }
