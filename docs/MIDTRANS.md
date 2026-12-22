@@ -1,7 +1,8 @@
 # Midtrans
 
-Midtrans dipakai sebagai gateway pembayaran sementara selama verifikasi iPaymu belum selesai. Pilihan gateway untuk pesanan
-**baru** diatur dengan `PAYMENT_GATEWAY` (`midtrans` atau `ipaymu`, bawaan `ipaymu`). Pesanan yang sudah ada tetap diselesaikan
+Midtrans adalah pilihan gateway kedua (bawaan Tripay, lihat docs/TRIPAY.md) dan jalur **kartu kredit/debit internasional**
+untuk pembeli luar negeri. Pilihan gateway untuk pesanan **baru** diatur dengan `PAYMENT_GATEWAY` (`tripay`, `midtrans`,
+`ipaymu`); bila kosong: Tripay bila kuncinya lengkap, lalu Midtrans bila server key ada, lalu iPaymu. Pesanan yang sudah ada tetap diselesaikan
 lewat gateway yang membuatnya: pesanan Midtrans dikenali dari kolom `midtrans_order_id`, sisanya iPaymu. Jadi `PAYMENT_GATEWAY`
 bisa diganti kapan saja tanpa memutus pesanan yang masih pending.
 
@@ -23,6 +24,14 @@ bisa diganti kapan saja tanpa memutus pesanan yang masih pending.
    MIDTRANS_IS_PRODUCTION=        # kosong: sandbox bila key diawali SB-, selain itu production
    ```
 6. Biaya per metode di admin > Payment Method mengikuti tarif gateway yang aktif; sesuaikan bila tarif Midtrans berbeda.
+
+## Kartu internasional
+
+Metode **Kartu Kredit/Debit Internasional** (jenis `kartu_internasional`) selalu lewat Midtrans, juga saat gateway bawaan Tripay:
+Snap hanya menampilkan kartu (`enabled_payments: credit_card`, `credit_card.secure: true` untuk 3D Secure) dan tidak jatuh ke
+metode lain. Menurut dokumentasi Midtrans, pembayaran hanya dalam IDR, kartu yang terbit di luar negeri bisa diterima, dan
+Visa/Mastercard yang mengonversi mata uangnya. Minta Midtrans mengaktifkan kartu kredit di akun (biasanya perlu dokumen usaha
+tambahan) sebelum metode ini dipakai di production. Metode disembunyikan selama `MIDTRANS_SERVER_KEY` kosong.
 
 ## Metode bayar
 

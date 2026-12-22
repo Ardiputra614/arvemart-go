@@ -140,7 +140,8 @@ func TestAdminProvidersAndPaymentMethods(t *testing.T) {
 		t.Fatal("metode bayar harus dinonaktifkan")
 	}
 	all := jsonMap(t, c.Get("/api/admin/payment-method"))["data"].([]any)
-	if len(all) != 6 || all[0].(map[string]any)["code"] != "mandiri" || all[5].(map[string]any)["code"] != "ovo" {
+	// Baris ke-7 adalah kartu internasional dari migrasi (sort_order 900).
+	if len(all) != 7 || all[0].(map[string]any)["code"] != "mandiri" || all[5].(map[string]any)["code"] != "ovo" || all[6].(map[string]any)["code"] != "card_intl" {
 		t.Fatalf("urutan metode bayar = %d", len(all))
 	}
 }

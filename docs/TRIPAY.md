@@ -1,7 +1,10 @@
 # Tripay
 
-Tripay adalah gateway yang kemungkinan besar dipakai selama verifikasi iPaymu belum selesai. Gateway untuk pesanan **baru**
-dipilih dengan `PAYMENT_GATEWAY=tripay` (pilihan lain: `midtrans`, `ipaymu` bawaan). Pesanan yang sudah ada tetap diselesaikan
+Tripay adalah gateway bawaan untuk pesanan **baru**. Bila `PAYMENT_GATEWAY` kosong, toko memakai Tripay selama
+`TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY` dan `TRIPAY_MERCHANT_CODE` terisi; bila kunci Tripay belum lengkap, toko memakai Midtrans
+(bila `MIDTRANS_SERVER_KEY` ada), lalu iPaymu. Jadi server yang belum punya kunci Tripay tidak rusak setelah update.
+`PAYMENT_GATEWAY` yang diisi (`tripay`, `midtrans`, `ipaymu`) selalu dipakai, walau kuncinya kosong (checkout lalu menolak
+dengan pesan "credentials not configured"). Pesanan yang sudah ada tetap diselesaikan
 lewat gateway yang membuatnya: pesanan Tripay dikenali dari kolom `tripay_reference`, pesanan Midtrans dari `midtrans_order_id`,
 sisanya iPaymu. `PAYMENT_GATEWAY` bisa diganti kapan saja tanpa memutus pesanan yang masih pending.
 
@@ -29,6 +32,17 @@ sisanya iPaymu. `PAYMENT_GATEWAY` bisa diganti kapan saja tanpa memutus pesanan 
 6. Biaya per metode di admin > Payment Method mengikuti tarif gateway yang aktif; sesuaikan dengan tarif Tripay. Bila biaya
    Tripay dibebankan ke pembeli di dashboard Tripay, pembeli membayar tagihan toko ditambah biaya itu.
 7. Setelah merchant disetujui, ganti ke kunci production (API key tanpa `DEV-`) dan uji satu pesanan nominal kecil.
+
+## Pembeli luar negeri
+
+Tripay melayani pembeli di Indonesia (VA, QRIS, gerai, e-wallet lokal). Dashboard Tripay punya channel kartu kredit, tetapi
+dokumentasi dan syarat Tripay yang terbaca tidak menyebut kartu yang terbit di luar negeri, jadi toko tidak memakainya untuk
+pembeli luar negeri. Untuk mereka ada metode **Kartu Kredit/Debit Internasional (Visa, Mastercard, JCB, Amex)** (jenis
+`kartu_internasional`, kode `card_intl`, ditambah migrasi `2026_12_22_000002_kartu_internasional`). Metode ini selalu lewat
+halaman Snap Midtrans khusus kartu dengan 3D Secure, apa pun `PAYMENT_GATEWAY`, dan hanya tampil bila `MIDTRANS_SERVER_KEY`
+terisi. Harga tetap rupiah karena Midtrans hanya menerima IDR; jaringan kartu (Visa/Mastercard) mengonversi ke mata uang kartu
+pembeli. Kartu kredit di Midtrans perlu diaktifkan terpisah oleh Midtrans (lihat docs/MIDTRANS.md). Biaya metode bawaan
+Rp2.000 + 2,9%; sesuaikan di admin > Payment Method.
 
 ## Metode bayar
 

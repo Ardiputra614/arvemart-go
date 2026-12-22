@@ -24,7 +24,7 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli | – |
 | `DB_CONNECTION` | `mysql`, `mariadb` atau `postgres` | `DB_DRIVER` |
 | `DB_DSN` | MySQL/MariaDB: `user:pass@tcp(host:3306)/arvemart?parseTime=true`; PostgreSQL: `postgres://user:pass@host:5432/arvemart?sslmode=disable`. Zona waktu sesi otomatis UTC | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` |
-| `PAYMENT_GATEWAY` | `tripay` atau `midtrans` selama verifikasi iPaymu belum selesai, atau `ipaymu` (bawaan) | – |
+| `PAYMENT_GATEWAY` | kosong = Tripay bila kuncinya lengkap, lalu Midtrans, lalu iPaymu; atau isi `tripay`, `midtrans`, `ipaymu`. Kartu internasional selalu lewat Midtrans | – |
 | `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`, `TRIPAY_MERCHANT_CODE`, `TRIPAY_IS_PRODUCTION` | dari dashboard Tripay; lihat docs/TRIPAY.md. Jalankan `migrate` (kolom `tripay_*`) | – |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Server Key dari dashboard Midtrans; lihat docs/MIDTRANS.md | – |
 | `IPAYMU_VA`, `IPAYMU_API_KEY` | sama dengan Next. `IPAYMU_SANDBOX` kosong = production saat `APP_ENV=production` | sama |

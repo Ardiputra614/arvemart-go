@@ -143,6 +143,9 @@ type Charge struct {
 	// qris, cstore, lainnya).
 	Method, Type string
 	Expiry       time.Duration
+	// Strict: Snap hanya menampilkan metode itu dan tidak dicoba ulang
+	// dengan semua metode bila metode belum aktif (untuk kartu internasional).
+	Strict bool
 }
 
 // Payment adalah hasil pembuatan pembayaran.
@@ -230,7 +233,7 @@ func truncRunes(s string, n int) string {
 var snapPayments = map[string]string{
 	"gopay": "gopay", "shopeepay": "shopeepay", "mandiri": "echannel", "bca": "bca_va", "bni": "bni_va",
 	"bri": "bri_va", "permata": "permata_va", "cimb": "cimb_va", "alfamart": "alfamart", "indomaret": "indomaret",
-	"kredivo": "kredivo", "akulaku": "akulaku", "qris": "other_qris",
+	"kredivo": "kredivo", "akulaku": "akulaku", "qris": "other_qris", "credit_card": "credit_card",
 }
 
 // Create membuat pembayaran: Core API untuk VA (BCA, BNI, BRI, CIMB,
@@ -302,8 +305,11 @@ func (c *Client) snap(ctx context.Context, ch Charge) (Payment, error) {
 	if ep := snapPayments[ch.Method]; ep != "" {
 		body["enabled_payments"] = []string{ep}
 	}
+	if ch.Method == "credit_card" {
+		body["credit_card"] = map[string]any{"secure": true} // 3D Secure
+	}
 	p, err := c.snapCall(ctx, body, ch.NotifyURL)
-	if err != nil && body["enabled_payments"] != nil {
+	if err != nil && body["enabled_payments"] != nil && !ch.Strict {
 		// Metode itu belum aktif di akun Midtrans: tampilkan semua metode
 		// yang aktif supaya pembeli tetap bisa membayar.
 		delete(body, "enabled_payments")

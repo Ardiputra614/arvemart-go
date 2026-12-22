@@ -33,14 +33,46 @@ var (
 	ErrNotMidtrans = errors.New("pesanan tidak dibuat lewat Midtrans")
 )
 
-// Gateway membaca PAYMENT_GATEWAY: "tripay", "midtrans" atau "ipaymu"
-// (bawaan).
-func Gateway() string {
+// TypeCardIntl adalah jenis metode bayar untuk pembeli luar negeri: kartu
+// kredit/debit internasional (Visa, Mastercard, JCB, Amex) lewat halaman
+// Snap Midtrans, apa pun PAYMENT_GATEWAY. Harga tetap dalam rupiah; jaringan
+// kartu mengonversi ke mata uang kartu pembeli.
+const TypeCardIntl = "kartu_internasional"
+
+// ActiveGateway adalah gateway untuk pesanan baru. PAYMENT_GATEWAY yang
+// diisi (tripay, midtrans, ipaymu) selalu dipakai. Bila kosong: Tripay bila
+// kuncinya lengkap, lalu Midtrans bila server key ada, selain itu iPaymu,
+// supaya server yang belum punya kunci Tripay tetap bisa menerima bayaran.
+func (s *Service) ActiveGateway() string {
 	switch g := strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_GATEWAY"))); g {
-	case GatewayMidtrans, GatewayTripay:
+	case GatewayMidtrans, GatewayTripay, GatewayIPaymu:
 		return g
 	}
+	switch {
+	case s.Tripay().Configured():
+		return GatewayTripay
+	case s.Midtrans().Configured():
+		return GatewayMidtrans
+	}
 	return GatewayIPaymu
+}
+
+// CardIntlAvailable: kartu internasional tersedia bila Midtrans dikonfigurasi.
+func CardIntlAvailable() bool { return midtrans.FromEnv().Configured() }
+
+// VisibleMethods menyembunyikan metode kartu internasional bila Midtrans
+// belum dikonfigurasi.
+func VisibleMethods(rows []models.PaymentMethod) []models.PaymentMethod {
+	if CardIntlAvailable() {
+		return rows
+	}
+	out := make([]models.PaymentMethod, 0, len(rows))
+	for _, m := range rows {
+		if m.Type != TypeCardIntl {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // IsMidtrans memberi tahu apakah pesanan dibuat lewat Midtrans.
@@ -112,6 +144,10 @@ func (s *Service) createMidtransPayment(ctx context.Context, c *midtrans.Client,
 		OrderID: orderID, Amount: int64(math.Round(q.Gross)), Product: q.Product.ProductName,
 		Name: b.Str("customer_name"), Email: b.Str("email"), Phone: ipaymu.Phone(b.Str("wa_pembeli")),
 		FinishURL: baseURL + "/history/" + orderID, NotifyURL: baseURL + "/api/webhook/midtrans", Method: strings.ToLower(q.Method.Code), Type: q.Method.Type, Expiry: expiry,
+	}
+	if q.Method.Type == TypeCardIntl {
+		// Hanya kartu, dengan 3D Secure; tidak jatuh ke metode lain.
+		ch.Method, ch.Strict = "credit_card", true
 	}
 	mp, err := c.Create(ctx, ch)
 	if err != nil {

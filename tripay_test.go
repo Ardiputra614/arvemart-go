@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/Ardiputra614/arves-go/arvestest"
+	"github.com/Ardiputra614/arves-go/database"
 
+	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/tripay"
 )
@@ -416,4 +418,93 @@ func TestTripayCreateRejectedAndNotConfigured(t *testing.T) {
 	// Tanpa private key, callback apa pun ditolak.
 	raw := []byte(`{"reference":"DEV-T1","merchant_ref":"ORD-1","status":"PAID"}`)
 	e.tpCallback(t, raw, tripay.CallbackSignature(raw, "")).AssertStatus(401)
+}
+
+// PAYMENT_GATEWAY kosong: Tripay bila kuncinya lengkap, lalu Midtrans, lalu
+// iPaymu, supaya server tanpa kunci Tripay tetap bisa menerima bayaran.
+func TestDefaultGatewayPrefersTripay(t *testing.T) {
+	e, _ := setupTripayToko(t)
+	s := e.seed(t)
+	c := arvestest.New(t, routesHandler(e.app))
+	t.Setenv("PAYMENT_GATEWAY", "")
+	mt := newFakeMidtrans(t)
+	t.Setenv("MIDTRANS_SERVER_KEY", mtKey)
+	t.Setenv("MIDTRANS_API_URL", mt.srv.URL)
+	t.Setenv("MIDTRANS_SNAP_URL", mt.srv.URL)
+
+	if id, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "1"); !toko.IsTripay(e.tx(t, id)) {
+		t.Fatal("bawaan harus Tripay bila kuncinya lengkap")
+	}
+	t.Setenv("TRIPAY_PRIVATE_KEY", "")
+	if id, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "2"); !toko.IsMidtrans(e.tx(t, id)) {
+		t.Fatal("tanpa kunci Tripay harus jatuh ke Midtrans")
+	}
+	t.Setenv("MIDTRANS_SERVER_KEY", "")
+	if tr := e.tx(t, func() string { id, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "3"); return id }()); toko.IsTripay(tr) || toko.IsMidtrans(tr) || tr.IpaymuSessionID == nil {
+		t.Fatal("tanpa kunci Tripay dan Midtrans harus iPaymu")
+	}
+	// PAYMENT_GATEWAY yang diisi selalu dipakai walau kuncinya kosong.
+	t.Setenv("PAYMENT_GATEWAY", "tripay")
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "4",
+		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertStatus(500).AssertSee("Tripay credentials not configured")
+}
+
+// Pembeli luar negeri memilih "Kartu Kredit/Debit Internasional": dibayar
+// lewat Snap Midtrans khusus kartu (3D Secure), walau gateway bawaan Tripay.
+func TestCardIntlForForeignBuyers(t *testing.T) {
+	e, tp := setupTripayToko(t)
+	s := e.seed(t)
+	c := arvestest.New(t, routesHandler(e.app))
+	ctx := context.Background()
+	card, err := database.For[models.PaymentMethod](e.app.DB).Where("code", "card_intl").First(ctx)
+	if err != nil || card.Type != toko.TypeCardIntl || !card.IsActive {
+		t.Fatalf("migrasi harus menambah metode kartu internasional: %v %+v", err, card)
+	}
+
+	// Tanpa Midtrans, metode kartu disembunyikan dan ditolak.
+	t.Setenv("MIDTRANS_SERVER_KEY", "")
+	arvestest.New(t, routesHandler(e.app)).Get("/api/payment-method").AssertOK().AssertDontSee("card_intl")
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "1",
+		"payment_method_name": "Kartu", "payment_method_id": card.ID}).AssertStatus(400).AssertSee("Metode pembayaran tidak tersedia")
+
+	mt := newFakeMidtrans(t)
+	t.Setenv("MIDTRANS_SERVER_KEY", mtKey)
+	t.Setenv("MIDTRANS_API_URL", mt.srv.URL)
+	t.Setenv("MIDTRANS_SNAP_URL", mt.srv.URL)
+	arvestest.New(t, routesHandler(e.app)).Get("/api/payment-method").AssertOK().AssertSee("card_intl", "Kartu Kredit/Debit Internasional")
+	orderID, url := e.mtOrder(t, c, s.diamond.ID, card.ID, "2")
+	tr := e.tx(t, orderID)
+	if !toko.IsMidtrans(tr) || toko.IsTripay(tr) || !strings.Contains(url, "snap-tok") || deref(tr.PaymentType) != toko.TypeCardIntl {
+		t.Fatalf("kartu internasional harus lewat Snap Midtrans: %q %+v", url, tr)
+	}
+	mt.mu.Lock()
+	snap := mt.snaps[len(mt.snaps)-1]
+	mt.mu.Unlock()
+	ep := snap["enabled_payments"].([]any)
+	if len(ep) != 1 || ep[0] != "credit_card" || snap["credit_card"].(map[string]any)["secure"] != true {
+		t.Fatalf("Snap harus khusus kartu dengan 3D Secure: %v", snap)
+	}
+	if td := snap["transaction_details"].(map[string]any); td["gross_amount"].(float64) != tr.GrossAmount {
+		t.Fatal("nominal harus rupiah sama dengan tagihan")
+	}
+	c.Get("/history/"+orderID).AssertOK().AssertSee("Pay Now", "3D Secure", "IDR")
+	tp.mu.Lock()
+	creates := len(tp.creates)
+	tp.mu.Unlock()
+	if creates != 0 {
+		t.Fatal("kartu internasional tidak boleh membuat transaksi Tripay")
+	}
+
+	// Lunas lewat notifikasi Midtrans yang dicek ulang.
+	e.notify(t, mt.pay(orderID, "capture", "accept")).AssertOK().AssertSee("settlement")
+	if tr := e.tx(t, orderID); tr.PaymentStatus != "settlement" || e.vip.orderCount() != 1 {
+		t.Fatalf("pembayaran kartu tidak lunas: %s", tr.PaymentStatus)
+	}
+
+	// Kartu belum aktif di akun Midtrans: tidak jatuh ke metode lain.
+	mt.mu.Lock()
+	mt.snapDeny = true
+	mt.mu.Unlock()
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "3",
+		"payment_method_name": "Kartu", "payment_method_id": card.ID}).AssertStatus(500)
 }

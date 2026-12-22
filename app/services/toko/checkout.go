@@ -157,7 +157,7 @@ func (s *Service) findMethod(ctx context.Context, b Body) (models.PaymentMethod,
 	} else {
 		m, err = q.Where("name", b.Str("payment_method_name")).First(ctx)
 	}
-	if database.IsNotFound(err) {
+	if database.IsNotFound(err) || (err == nil && m.Type == TypeCardIntl && !s.Midtrans().Configured()) {
 		return m, bad("Metode pembayaran tidak tersedia")
 	}
 	return m, err
@@ -236,7 +236,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err != nil {
 		return Order{}, err
 	}
-	gateway := Gateway()
+	cardIntl := q.Method.Type == TypeCardIntl
+	gateway := s.ActiveGateway()
+	if cardIntl {
+		gateway = GatewayMidtrans // pembeli luar negeri: kartu internasional lewat Midtrans
+	}
 	client := s.IPaymu()
 	var mt *midtrans.Client
 	var tp *tripay.Client

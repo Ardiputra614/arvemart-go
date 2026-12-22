@@ -13,7 +13,7 @@ import (
 // Metode pembayaran (app/api/admin/payment-method).
 
 var (
-	paymentTypes = []string{"bank_transfer", "qris", "ewallet", "cstore", "retail", "cash"}
+	paymentTypes = []string{"bank_transfer", "qris", "ewallet", "cstore", "retail", "cash", "kartu_internasional"}
 	feeTypes     = []string{"flat", "percentage", "mixed"}
 	paymentLogo  = imgCols{field: "logo", remove: "remove_logo", folder: "payment-methods", url: "logo", pid: "logo_public_id"}
 )
@@ -48,7 +48,7 @@ func (a *Admin) createMethod(c *web.Context, in *Input) (Out, error) {
 		errs["code"] = "Kode wajib diisi"
 	}
 	if !slices.Contains(paymentTypes, typ) {
-		errs["type"] = "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash"
+		errs["type"] = "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash, kartu_internasional"
 	}
 	if !slices.Contains(feeTypes, feeType) {
 		errs["fee_type"] = "Fee type harus salah satu dari: flat, percentage, mixed"
@@ -97,7 +97,7 @@ func (a *Admin) updateMethod(c *web.Context, in *Input) (Out, error) {
 	}
 	if in.Has("type") {
 		if !slices.Contains(paymentTypes, in.Str("type")) {
-			return Out{}, invalid1("type", "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash")
+			return Out{}, invalid1("type", "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash, kartu_internasional")
 		}
 		vals["type"] = in.Str("type")
 	}
