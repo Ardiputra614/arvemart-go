@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{seo_tags .}}
+  <meta name="csrf-token" content="{{csrf_token .}}">
+  <link rel="stylesheet" href="{{asset "app.css"}}">
+  {{range .JSONLD}}<script type="application/ld+json">{{.}}</script>
+  {{end}}
+</head>
+<body class="blog-body">
+  <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 py-2 text-xs text-slate-300">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4">
+      <div class="flex items-center gap-4">
+        <a href="{{route "home"}}" class="text-slate-300 no-underline hover:text-white">{{.Domain}}</a>
+        <span class="text-slate-600">|</span>
+        <span class="font-medium tracking-wide text-white">Blog</span>
+      </div>
+      <div class="hidden items-center gap-4 sm:flex">
+        <a href="{{route "blog.index"}}" class="text-slate-300 no-underline hover:text-white">Artikel</a>
+        <a href="{{route "blog.stories"}}" class="text-slate-300 no-underline hover:text-white">Cerita</a>
+      </div>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-50 border-b border-slate-100 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+      <a href="{{route "blog.index"}}" class="flex items-center gap-3 no-underline">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-500/20" aria-hidden="true">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg>
+        </span>
+        <span><span class="text-lg font-bold tracking-tight text-slate-900">ARVE</span><span class="text-lg font-light tracking-tight text-slate-400">Blog</span></span>
+      </a>
+      <nav class="hidden items-center gap-1 md:flex" aria-label="Blog">
+        <a href="{{route "blog.index"}}" class="blog-nav {{if eq .Nav "artikel"}}blog-nav-aktif{{end}}">Artikel</a>
+        <a href="{{route "blog.stories"}}" class="blog-nav {{if eq .Nav "cerita"}}blog-nav-aktif{{end}}">Cerita</a>
+      </nav>
+      <details class="relative md:hidden">
+        <summary class="cursor-pointer list-none rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Menu">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </summary>
+        <div class="absolute right-0 mt-2 w-44 space-y-1 rounded-xl border border-slate-100 bg-white p-2 shadow-lg">
+          <a href="{{route "blog.index"}}" class="block rounded-lg px-4 py-2.5 text-sm font-medium no-underline {{if eq .Nav "artikel"}}bg-violet-50 text-violet-700{{else}}text-slate-600{{end}}">Artikel</a>
+          <a href="{{route "blog.stories"}}" class="block rounded-lg px-4 py-2.5 text-sm font-medium no-underline {{if eq .Nav "cerita"}}bg-violet-50 text-violet-700{{else}}text-slate-600{{end}}">Cerita</a>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <main>{{template "content" .}}</main>
+
+  <footer class="mt-20 bg-slate-900 text-slate-400">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 py-12 md:flex-row">
+      <span class="font-semibold text-white">ARVE Blog</span>
+      <nav class="flex items-center gap-6 text-sm" aria-label="Tautan blog">
+        <a href="{{route "blog.index"}}" class="text-slate-400 no-underline hover:text-white">Artikel</a>
+        <a href="{{route "blog.stories"}}" class="text-slate-400 no-underline hover:text-white">Cerita</a>
+        <a href="{{route "home"}}" class="text-slate-400 no-underline hover:text-white">Kembali ke {{.Profil.ApplicationName}}</a>
+      </nav>
+      <p class="text-sm text-slate-500">&copy; {{.Tahun}} ARVE Blog. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>

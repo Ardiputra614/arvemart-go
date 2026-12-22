@@ -1,0 +1,55 @@
+{{/* layout: blog */}}
+<div class="mx-auto max-w-6xl px-4 py-8">
+  <div class="mb-12 text-center">
+    <span class="mb-4 inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-1.5 text-sm font-medium text-amber-700">Cerita Bersambung</span>
+    <h1 class="mb-3 text-3xl font-bold text-slate-900 md:text-4xl">Baca <span class="bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text text-transparent">Cerita</span> Terbaru</h1>
+    <p class="mx-auto max-w-lg text-slate-500">Nikmati cerita bersambung dengan banyak halaman. Setiap halaman punya rating dan komentar tersendiri.</p>
+  </div>
+
+  <form method="get" action="{{route "blog.stories"}}" class="mx-auto mb-8 max-w-xl" role="search">
+    {{with .Filter}}<input type="hidden" name="category" value="{{.}}">{{end}}
+    <label class="sr-only" for="cari-cerita">Cari cerita</label>
+    <input id="cari-cerita" type="search" name="search" value="{{.Cari}}" maxlength="100" placeholder="Cari cerita..." class="blog-cari blog-cari-amber">
+  </form>
+
+  <nav class="scrollbar-hide mb-8 flex gap-2 overflow-x-auto pb-2" aria-label="Kategori">
+    {{range .Kategori}}<a href="{{.URL}}" class="blog-chip {{if .Aktif}}blog-chip-aktif{{end}}"{{if .Aktif}} aria-current="page"{{end}}>{{.Nama}}</a>{{end}}
+  </nav>
+
+  {{template "components/blog/iklan" .Iklan}}
+
+  {{if .Cerita}}
+  <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {{range .Cerita}}
+    <a href="{{route "blog.story" .Slug}}" class="group overflow-hidden rounded-2xl border border-slate-100 bg-white no-underline transition-all duration-300 hover:border-slate-200 hover:shadow-xl hover:shadow-slate-200/50">
+      <div class="relative aspect-[3/4] overflow-hidden bg-slate-100">
+        {{if .Gambar}}<img src="{{.Gambar}}" alt="{{.Judul}}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy">
+        {{else}}<div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-50 to-orange-50 text-5xl text-amber-300" aria-hidden="true">&#128214;</div>{{end}}
+        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+        <div class="absolute right-0 bottom-0 left-0 p-5">
+          <div class="mb-2 flex items-center gap-2">
+            {{with .Kategori}}<span class="rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-medium text-slate-700">{{.}}</span>{{end}}
+            <span class="rounded-full bg-amber-500/90 px-2.5 py-0.5 text-xs font-medium text-white">{{.Halaman}} hal</span>
+          </div>
+          <h2 class="line-clamp-2 text-lg font-bold text-white group-hover:text-amber-300">{{.Judul}}</h2>
+        </div>
+      </div>
+      <div class="p-5">
+        {{with .Deskripsi}}<p class="mb-3 line-clamp-2 text-sm text-slate-500">{{.}}</p>{{end}}
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span><span class="text-amber-400">&#9733;</span> {{.Rating}} &middot; {{.Dilihat}} dibaca</span>
+          <span class="font-medium text-amber-600">Baca &rarr;</span>
+        </div>
+      </div>
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="py-20 text-center">
+    <h2 class="mb-2 text-lg font-semibold text-slate-700">{{if .Cari}}Cerita tidak ditemukan{{else}}Belum ada cerita{{end}}</h2>
+    <p class="text-sm text-slate-500">{{if .Cari}}Coba kata kunci lain.{{else}}Cerita menarik akan segera hadir!{{end}}</p>
+  </div>
+  {{end}}
+
+  {{template "components/blog/paginasi" .Paginasi}}
+</div>

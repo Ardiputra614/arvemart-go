@@ -1,0 +1,11 @@
+{{range .JSONLD}}<script type="application/ld+json">{{.}}</script>{{end}}
+<div class="mx-auto max-w-3xl">
+  <h1 class="mb-6 text-center text-2xl font-bold">{{.Judul}}</h1>
+  <div class="rounded-xl bg-white p-6 leading-relaxed shadow-sm">
+    {{if .Kosong}}
+    <p class="text-center text-slate-500">Data tidak ditemukan</p>
+    {{else}}
+    <div class="kebijakan-isi{{if .Polos}} whitespace-pre-wrap{{end}}">{{.Isi}}</div>
+    {{end}}
+  </div>
+</div>

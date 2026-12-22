@@ -1,0 +1,64 @@
+{{/* layout: blog */}}
+<div class="mx-auto max-w-6xl px-4 py-8">
+  <div class="mb-12 text-center">
+    <span class="mb-4 inline-flex items-center gap-2 rounded-full bg-violet-50 px-4 py-1.5 text-sm font-medium text-violet-700">Blog &amp; Artikel</span>
+    <h1 class="mb-3 text-3xl font-bold text-slate-900 md:text-4xl">Jelajahi Artikel <span class="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">Terbaru</span></h1>
+    <p class="mx-auto max-w-lg text-slate-500">Temukan artikel menarik seputar tips, trik, berita, dan panduan dari ARVE Blog.</p>
+  </div>
+
+  <form method="get" action="{{route "blog.index"}}" class="mx-auto mb-8 max-w-xl" role="search">
+    {{with .Filter}}<input type="hidden" name="category" value="{{.}}">{{end}}
+    <label class="sr-only" for="cari-artikel">Cari artikel</label>
+    <input id="cari-artikel" type="search" name="search" value="{{.Cari}}" maxlength="100" placeholder="Cari artikel..." class="blog-cari">
+  </form>
+
+  <nav class="scrollbar-hide mb-8 flex gap-2 overflow-x-auto pb-2" aria-label="Kategori">
+    {{range .Kategori}}<a href="{{.URL}}" class="blog-chip {{if .Aktif}}blog-chip-aktif{{end}}"{{if .Aktif}} aria-current="page"{{end}}>{{.Nama}}</a>{{end}}
+  </nav>
+
+  {{with .Utama}}
+  <a href="{{route "blog.show" .Slug}}" class="group mb-10 block no-underline">
+    <div class="relative aspect-[2/1] overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800">
+      {{with .Gambar}}<img src="{{.}}" alt="" class="absolute inset-0 h-full w-full object-cover opacity-40 transition duration-500 group-hover:opacity-50" fetchpriority="high">{{end}}
+      <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+      <div class="absolute right-0 bottom-0 left-0 p-6 md:p-10">
+        <div class="mb-3 flex items-center gap-3">
+          {{with .Kategori}}<span class="rounded-full bg-violet-600/80 px-3 py-1 text-xs font-medium text-white">{{.}}</span>{{end}}
+          <span class="text-xs text-white/60">{{.Tanggal}}</span>
+        </div>
+        <h2 class="mb-2 line-clamp-2 text-xl font-bold text-white group-hover:text-violet-300 sm:text-2xl md:text-3xl">{{.Judul}}</h2>
+        {{with .Ringkasan}}<p class="line-clamp-2 max-w-2xl text-sm text-white/70 md:text-base">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </a>
+  {{end}}
+
+  {{template "components/blog/iklan" .Iklan}}
+
+  {{if or .Artikel .Utama}}
+  <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+    {{range .Artikel}}
+    <a href="{{route "blog.show" .Slug}}" class="group overflow-hidden rounded-2xl border border-slate-100 bg-white no-underline transition-all duration-300 hover:border-slate-200 hover:shadow-lg hover:shadow-slate-200/50">
+      <div class="relative aspect-video overflow-hidden bg-slate-100">
+        {{if .Gambar}}<img src="{{.Gambar}}" alt="{{.Judul}}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy">
+        {{else}}<div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-50 to-indigo-50 text-3xl text-violet-300" aria-hidden="true">&#9998;</div>{{end}}
+        {{with .Kategori}}<span class="absolute top-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-slate-700 shadow-sm">{{.}}</span>{{end}}
+      </div>
+      <div class="p-5">
+        <div class="mb-2 flex items-center gap-3 text-xs text-slate-400"><span>{{.Tanggal}}</span><span>{{.Dilihat}} dibaca</span></div>
+        <h2 class="mb-2 line-clamp-2 text-base font-semibold text-slate-900 group-hover:text-violet-600">{{.Judul}}</h2>
+        {{with .Ringkasan}}<p class="mb-3 line-clamp-2 text-sm text-slate-500">{{.}}</p>{{end}}
+        <span class="text-sm font-medium text-violet-600">Baca selengkapnya &rarr;</span>
+      </div>
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="py-20 text-center">
+    <h2 class="mb-2 text-lg font-semibold text-slate-700">{{if .Cari}}Artikel tidak ditemukan{{else}}Belum ada artikel{{end}}</h2>
+    <p class="text-sm text-slate-500">{{if .Cari}}Coba kata kunci lain.{{else}}Artikel akan segera hadir. Nantikan terus!{{end}}</p>
+  </div>
+  {{end}}
+
+  {{template "components/blog/paginasi" .Paginasi}}
+</div>

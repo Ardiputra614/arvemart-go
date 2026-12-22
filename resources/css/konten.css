@@ -1,0 +1,90 @@
+/* Komponen blog, FAQ, kontak dan kebijakan (tahap 4).
+   Di-@import dari app.css. Kelas ta-*, img-w-*, img-kiri dan img-kanan
+   dibuat oleh sanitasi HTML (app/konten/sanitasi.go) sebagai pengganti
+   atribut style dari editor TipTap, karena CSP menolak style inline. */
+@layer components {
+  .blog-body { @apply bg-[#faf9f7]; }
+  .blog-nav { @apply relative rounded-lg px-4 py-2 text-sm font-medium text-slate-600 no-underline hover:bg-slate-50 hover:text-slate-900; }
+  .blog-nav-aktif { @apply bg-violet-50 text-violet-700; }
+  .blog-cari { @apply w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 focus:outline-none; }
+  .blog-cari-amber { @apply focus:border-amber-500 focus:ring-amber-500/20; }
+  .blog-chip { @apply rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-600 no-underline hover:border-slate-300; }
+  .blog-chip-aktif { @apply border-slate-900 bg-slate-900 text-white shadow-md hover:border-slate-900; }
+  .scrollbar-hide { scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .blog-hal { @apply flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 no-underline hover:border-slate-300; }
+  .blog-hal-aktif { @apply border-slate-900 bg-slate-900 text-white shadow-md; }
+  .blog-input { @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 focus:outline-none; }
+  .blog-kirim { @apply inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 py-2.5 text-sm font-medium text-white shadow-lg; }
+  .blog-kirim-ungu { @apply bg-gradient-to-r from-violet-600 to-indigo-600 shadow-violet-500/20 hover:from-violet-700 hover:to-indigo-700; }
+  .blog-kirim-amber { @apply bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600; }
+  /* honeypot anti spam: tersembunyi untuk manusia */
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+  /* Rating bintang tanpa JavaScript: tombol ditulis 5..1, ditampilkan 1..5. */
+  .bintang { @apply flex flex-row-reverse justify-end gap-1; }
+  .bintang-btn { @apply cursor-pointer border-0 bg-transparent p-0.5 text-3xl leading-none text-slate-300; }
+  .bintang-isi { @apply text-amber-400; }
+  .bintang:hover .bintang-btn { @apply text-slate-300; }
+  .bintang .bintang-btn:hover, .bintang .bintang-btn:hover ~ .bintang-btn { @apply text-amber-400; }
+
+  /* Isi artikel dan halaman cerita (sama dengan gaya .blog-content di Next). */
+  .blog-content { @apply break-words; }
+  .blog-content p { margin: 1.2em 0; line-height: 1.8; }
+  .blog-content h1, .blog-content h2 { font-size: 1.5em; font-weight: 700; margin: 1.5em 0 0.6em; color: #0f172a; }
+  .blog-content h3 { font-size: 1.25em; font-weight: 600; margin: 1.2em 0 0.5em; color: #0f172a; }
+  .blog-content h4, .blog-content h5, .blog-content h6 { font-weight: 600; margin: 1em 0 0.4em; }
+  .blog-content img { max-width: 100%; height: auto; display: block; margin: 2em auto; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .blog-content a { color: #7c3aed; text-decoration: underline; }
+  .blog-content a:hover { color: #5b21b6; }
+  .blog-content blockquote { border-left: 4px solid #8b5cf6; background: #f5f3ff; padding: 0.75em 1em; margin: 1.5em 0; border-radius: 0 8px 8px 0; color: #475569; }
+  .blog-content pre { background: #1e293b; color: #e2e8f0; padding: 1em; border-radius: 8px; overflow-x: auto; margin: 1.5em 0; }
+  .blog-content code { background: #f1f5f9; padding: 0.15em 0.4em; border-radius: 4px; font-size: 0.9em; color: #7c3aed; }
+  .blog-content pre code { background: none; padding: 0; color: inherit; }
+  .blog-content ul { list-style: disc; padding-left: 1.5em; margin: 0.8em 0; }
+  .blog-content ol { list-style: decimal; padding-left: 1.5em; margin: 0.8em 0; }
+  .blog-content li { margin: 0.3em 0; }
+  .blog-content hr { border: none; border-top: 2px solid #e2e8f0; margin: 2em 0; }
+  .blog-content table { width: 100%; border-collapse: collapse; margin: 1.5em 0; }
+  .blog-content th, .blog-content td { border: 1px solid #e2e8f0; padding: 0.5em; }
+  .blog-content-amber a { color: #d97706; }
+  .blog-content-amber a:hover { color: #b45309; }
+  .blog-content-amber blockquote { border-left-color: #f59e0b; background: #fffbeb; }
+  .blog-content-amber code { color: #d97706; }
+
+  /* Pengganti style TipTap */
+  .ta-left { text-align: left; }
+  .ta-center { text-align: center; }
+  .ta-right { text-align: right; }
+  .ta-justify { text-align: justify; }
+  .blog-content img.img-w-25 { width: 25%; }
+  .blog-content img.img-w-33 { width: 33.333%; }
+  .blog-content img.img-w-50 { width: 50%; }
+  .blog-content img.img-w-66 { width: 66.666%; }
+  .blog-content img.img-w-75 { width: 75%; }
+  .blog-content img.img-w-100 { width: 100%; }
+  .blog-content img.img-kiri { margin-left: 0; margin-right: auto; }
+  .blog-content img.img-kanan { margin-left: auto; margin-right: 0; }
+
+  /* Cerita per halaman */
+  .cerita-progres { @apply h-1.5 w-full appearance-none overflow-hidden rounded-full bg-slate-100; }
+  .cerita-progres::-webkit-progress-bar { @apply rounded-full bg-slate-100; }
+  .cerita-progres::-webkit-progress-value { @apply rounded-full bg-amber-500; }
+  .cerita-progres::-moz-progress-bar { @apply rounded-full bg-amber-500; }
+  .cerita-hal { @apply flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-xs font-medium text-slate-600 no-underline hover:bg-slate-200; }
+  .cerita-hal-aktif { @apply bg-amber-500 text-white shadow-md hover:bg-amber-500; }
+  .cerita-tombol { @apply flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 no-underline hover:border-slate-300; }
+
+  /* FAQ, kontak, kebijakan */
+  .faq-item { @apply overflow-hidden rounded-xl bg-white shadow-sm; }
+  .faq-tanya { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left font-medium; }
+  .faq-tanya::-webkit-details-marker { display: none; }
+  .faq-panah { @apply shrink-0 text-slate-400 transition-transform; }
+  .faq-item[open] .faq-panah { @apply rotate-180; }
+  .faq-jawab { @apply px-5 pb-4 leading-relaxed text-slate-600; }
+  .kontak-ikon { @apply flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/10 text-xl text-teal-600; }
+  .kebijakan-isi p { margin: 0.8em 0; }
+  .kebijakan-isi ul { list-style: disc; padding-left: 1.5em; }
+  .kebijakan-isi ol { list-style: decimal; padding-left: 1.5em; }
+  .sorot-merek { @apply font-semibold text-blue-600; }
+}

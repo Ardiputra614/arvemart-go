@@ -1,0 +1,65 @@
+{{/* layout: blog */}}
+{{$s := .Cerita}}
+<div class="mx-auto max-w-6xl px-4 py-6">
+  <div class="mb-6 flex items-center justify-between">
+    <a href="{{route "blog.stories"}}" class="text-sm text-slate-500 no-underline hover:text-amber-600">&larr; Daftar Cerita</a>
+    <span class="text-xs text-slate-400">{{$s.Dilihat}} pembaca</span>
+  </div>
+
+  <header class="mb-8 text-center">
+    {{with $s.Kategori}}<span class="mb-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">{{.}}</span>{{end}}
+    <h1 class="mb-2 text-2xl font-bold text-slate-900 md:text-3xl">{{$s.Judul}}</h1>
+    <div class="flex flex-wrap items-center justify-center gap-4 text-sm text-slate-500">
+      <span>{{$s.Penulis}}</span>
+      <span>{{$s.JumlahHalaman}} halaman</span>
+      <span><span class="text-amber-400">&#9733;</span> {{.Rating.Avg}} ({{.Rating.Count}})</span>
+    </div>
+  </header>
+
+  {{if and $s.Gambar (eq .Nomor 1)}}
+  <figure class="mx-auto mb-8 max-w-3xl overflow-hidden rounded-2xl shadow-lg"><img src="{{$s.Gambar}}" alt="{{$s.Judul}}" class="max-h-[400px] w-full object-cover" fetchpriority="high"></figure>
+  {{end}}
+
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
+    <div>
+      {{if .Navigasi}}
+      <nav class="mb-6 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Halaman cerita">
+        <div class="mb-3 flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-700">Halaman {{.Nomor}} dari {{$s.JumlahHalaman}}</span>
+          <span class="flex items-center gap-1">
+            {{if .Sebelum}}<a href="{{.Sebelum}}" rel="prev" class="rounded-lg p-2 text-slate-600 no-underline hover:bg-slate-100" aria-label="Halaman sebelumnya">&lsaquo;</a>{{else}}<span class="p-2 text-slate-300" aria-hidden="true">&lsaquo;</span>{{end}}
+            {{if .Sesudah}}<a href="{{.Sesudah}}" rel="next" class="rounded-lg p-2 text-slate-600 no-underline hover:bg-slate-100" aria-label="Halaman berikutnya">&rsaquo;</a>{{else}}<span class="p-2 text-slate-300" aria-hidden="true">&rsaquo;</span>{{end}}
+          </span>
+        </div>
+        <progress class="cerita-progres" max="100" value="{{.Persen}}">{{.Persen}}%</progress>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          {{range .Navigasi}}<a href="{{.URL}}" class="cerita-hal {{if .Aktif}}cerita-hal-aktif{{end}}"{{if .Aktif}} aria-current="page"{{end}}>{{.Nomor}}</a>{{end}}
+        </div>
+      </nav>
+      {{end}}
+
+      {{with .Isi}}
+      <article class="mb-6 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
+        {{with .Judul}}<h2 class="mb-4 text-xl font-bold text-slate-900">{{.}}</h2>{{end}}
+        {{with .Gambar}}<figure class="mb-6 overflow-hidden rounded-xl"><img src="{{.}}" alt="Ilustrasi halaman" class="max-h-[400px] w-full object-cover" loading="lazy"></figure>{{end}}
+        <div class="blog-content blog-content-amber text-slate-900">{{.Isi}}</div>
+      </article>
+      {{else}}
+      <div class="py-16 text-center text-slate-400"><p>Belum ada konten halaman ini</p></div>
+      {{end}}
+
+      <div class="mb-6 flex items-center justify-between">
+        {{if .Sebelum}}<a href="{{.Sebelum}}" rel="prev" class="cerita-tombol">&lsaquo; Sebelumnya</a>{{else}}<span class="cerita-tombol opacity-30">&lsaquo; Sebelumnya</span>{{end}}
+        <span class="text-sm text-slate-400">{{.Nomor}} / {{$s.JumlahHalaman}}</span>
+        {{if .Sesudah}}<a href="{{.Sesudah}}" rel="next" class="cerita-tombol">Selanjutnya &rsaquo;</a>{{else}}<span class="cerita-tombol opacity-30">Selanjutnya &rsaquo;</span>{{end}}
+      </div>
+
+      {{template "components/blog/rating" dict "Judul" "Rating Cerita" "Rating" .Rating "Saya" .RatingIP "Aksi" .AksiRate "Nomor" .Nomor "Pilihan" .Bintang "Halaman" .}}
+    </div>
+
+    <aside class="space-y-6 lg:sticky lg:top-24 lg:self-start">
+      {{template "components/blog/iklan" .Iklan}}
+      {{template "components/blog/komentar" dict "Judul" (printf "Komentar Hal. %d" .Nomor) "Daftar" .Komentar "Aksi" .AksiKomen "HalamanID" .HalamanID "Placeholder" "Tulis komentar untuk halaman ini..." "Warna" "blog-kirim-amber" "Halaman" .}}
+    </aside>
+  </div>
+</div>

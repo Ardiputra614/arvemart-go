@@ -151,3 +151,4 @@
   .topnav, footer, .chat-cs, .no-print { display: none !important; }
   body { background: #fff; color: #111; }
 }
+@import "./konten.css";
