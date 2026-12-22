@@ -57,7 +57,10 @@ menulis kode channel Tripay langsung (misalnya `QRISC`, `BSIVA`).
 | `alfamart`, `indomaret`, `alfamidi` | `ALFAMART`, `INDOMARET`, `ALFAMIDI` | kode bayar di halaman toko |
 | `ovo`, `dana`, `shopeepay` | `OVO`, `DANA`, `SHOPEEPAY` | tombol Bayar Sekarang ke `pay_url` / `checkout_url` Tripay |
 
-VA, gerai dan e-wallet berlaku 24 jam. Bila Tripay tidak mengirim kode bayar atau QR untuk metode VA/gerai/QRIS, `payment_type`
+Batas bayar mengikuti rentang tiap channel di tabel "Daftar Channel & Biaya" [dokumentasi Tripay](https://tripay.co.id/developer)
+(`tripay.Expiry`), karena Tripay menolak `expired_time` di luar rentang itu: QRIS, DANA, ShopeePay dan QRIS ShopeePay paling lama
+60 menit, VA BSI dan Muamalat 3 jam, VA lain, gerai dan OVO 24 jam. Channel yang tidak ada di tabel (mis. `BRIVA`, `MYBVA`) memakai
+24 jam, batas bawaan Tripay. Bila Tripay tidak mengirim kode bayar atau QR untuk metode VA/gerai/QRIS, `payment_type`
 pesanan dicatat `redirect` supaya halaman menampilkan tombol Bayar Sekarang ke halaman checkout Tripay.
 
 ## Keamanan

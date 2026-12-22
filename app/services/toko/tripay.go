@@ -35,10 +35,9 @@ type tripayPayment struct {
 // dipilih pembeli. VA dan gerai menampilkan kode bayar, QRIS menampilkan QR
 // di halaman toko; metode lain lewat halaman checkout Tripay.
 func (s *Service) createTripayPayment(ctx context.Context, c *tripay.Client, q Quote, b Body, orderID, baseURL string) (tripayPayment, error) {
-	exp := 24 * time.Hour
-	if q.Method.Type == "qris" {
-		exp = time.Hour
-	}
+	// Batas bayar mengikuti channel Tripay: QRIS, DANA dan ShopeePay paling lama
+	// 60 menit, VA BSI/Muamalat 3 jam, VA lain dan gerai 24 jam.
+	exp := tripay.Expiry(q.Method.Code, 24*time.Hour)
 	now := s.Now().UTC()
 	tx, err := c.Create(ctx, tripay.Request{
 		Method: q.Method.Code, MerchantRef: orderID, Amount: int64(math.Round(q.Gross)), Product: q.Product.ProductName,
