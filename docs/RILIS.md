@@ -24,6 +24,9 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli | – |
 | `DB_CONNECTION` | `mysql`, `mariadb` atau `postgres` | `DB_DRIVER` |
 | `DB_DSN` | MySQL/MariaDB: `user:pass@tcp(host:3306)/arvemart?parseTime=true`; PostgreSQL: `postgres://user:pass@host:5432/arvemart?sslmode=disable`. Zona waktu sesi otomatis UTC | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` |
+| `PAYMENT_GATEWAY` | kosong = Tripay bila kuncinya lengkap, lalu Midtrans, lalu iPaymu; atau isi `tripay`, `midtrans`, `ipaymu`. Kartu internasional selalu lewat Midtrans | – |
+| `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`, `TRIPAY_MERCHANT_CODE`, `TRIPAY_IS_PRODUCTION` | dari dashboard Tripay; lihat docs/TRIPAY.md. Jalankan `migrate` (kolom `tripay_*`) | – |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Server Key dari dashboard Midtrans; lihat docs/MIDTRANS.md | – |
 | `IPAYMU_VA`, `IPAYMU_API_KEY` | sama dengan Next. `IPAYMU_SANDBOX` kosong = production saat `APP_ENV=production` | sama |
 | `VIP_RESELLER_API_ID`, `VIP_RESELLER_API_KEY`, `VIP_RESELLER_SIGN` (opsional), `VIP_RESELLER_WEBHOOK_IPS`, `VIP_RESELLER_POSTPAID_ENABLED` | sama dengan Next | sama |
 | `WA_GATEWAY_URL`, `WA_GATEWAY_KEY`, `WA_ADMIN` | wa-gateway (`https://wa.arvepos.com`) dan kuncinya | `WA_ENGINE_URL` (diganti) |
@@ -78,7 +81,7 @@ server {
 ```
 
 - `Host` wajib diteruskan: subdomain `blog.*` menampilkan `/blog` seperti `middleware.ts` Next.
-- Webhook `POST /api/webhook/ipaymu` dan `/api/webhook/vipreseller` harus sampai tanpa diubah; IP VIP Reseller (178.248.73.218) harus terlihat sebagai IP klien (atur `TRUSTED_PROXIES`).
+- Webhook `POST /api/webhook/ipaymu`, `/api/webhook/tripay`, `/api/webhook/midtrans` dan `/api/webhook/vipreseller` harus sampai tanpa diubah; IP VIP Reseller (178.248.73.218) harus terlihat sebagai IP klien (atur `TRUSTED_PROXIES`).
 - HTTPS di proxy. Cookie sesi otomatis `Secure` saat `APP_ENV=production`.
 
 ## 6. Health check
@@ -93,6 +96,8 @@ Kerjakan di server staging dengan database salinan, lalu sekali lagi di producti
 - [ ] `./arvemart migrate` dan (bila perlu) `waktu:utc` sukses; `/readyz` 200.
 - [ ] **iPaymu sandbox** (`IPAYMU_SANDBOX=true`): buat pesanan dengan VA, QRIS, minimarket dan e-wallet; bayar di simulator sandbox; pastikan callback masuk dan status menjadi lunas. **Wajib**: cek status sekarang memakai endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode 1/6 = lunas); lihat log `iPaymu callback` bila status tetap pending. Uji juga callback palsu (`curl` dengan `status=berhasil` tanpa membayar) harus tetap pending.
 - [ ] Pesanan yang dibiarkan kedaluwarsa lalu dibayar (VA sandbox) dibuka lagi dan dikirim.
+- [ ] **Tripay sandbox** (bila `PAYMENT_GATEWAY=tripay`, API key `DEV-...`): ikuti daftar periksa di docs/TRIPAY.md (VA, QRIS, gerai, e-wallet, callback palsu ditolak, kedaluwarsa).
+- [ ] **Midtrans sandbox** (bila `PAYMENT_GATEWAY=midtrans`, server key `SB-Mid-server-...`): Notification URL di dashboard sudah `https://DOMAIN/api/webhook/midtrans`; buat pesanan VA BCA, QRIS, Alfamart dan DANA (Snap); bayar lewat simulator sandbox Midtrans; status menjadi lunas dan pesanan terkirim. Notifikasi palsu (`curl` tanpa `signature_key` yang benar) ditolak 401.
 - [ ] **VIP Reseller**: satu pesanan nominal kecil sungguhan; callback dari 178.248.73.218 diterima (cek log `VIP-Reseller webhook`), status sukses dan SN tampil; `saldo_vip` berkurang sekali. Sync produk dari admin berhasil; harga jual sesuai margin.
 - [ ] **wa-gateway**: admin > WhatsApp terhubung; pesan "pembayaran pending", "topup berhasil" dan notifikasi admin (`WA_ADMIN`) terkirim.
 - [ ] **Cloudinary**: upload dan ganti logo/banner di admin; gambar lama terhapus; gambar tampil di halaman publik.

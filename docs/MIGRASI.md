@@ -83,6 +83,8 @@ Catatan untuk bagian lain:
 - Sync: produk tanpa jadwal maintenance di katalog VIP diberi cut off `00:00`-`00:00` (tidak ada cut off). Next memberi `00:00`-`23:59`, yang oleh aturan cut off-nya sendiri dianggap cut off seharian, sehingga pesanan produk itu selalu ditunda. Aturan `00:00`-`23:59` = cut off seharian tetap sama untuk produk yang diatur admin. Nama katalog yang lebih dari 255 karakter dipotong.
 - `last_error_code` hanya VARCHAR(10): kode "menunggu callback" disimpan `VIP_PENDIN` (sama dengan hasil potong di Next), sehingga PostgreSQL dan MySQL strict tidak menolak.
 - QRIS yang lebih dari 255 karakter tidak dimasukkan ke `ipaymu_qr_string` (VARCHAR 255) supaya INSERT tidak gagal; nilainya dibaca dari `ipaymu_response`. Kolom tidak diubah.
+- Midtrans (tambahan, Desember 2026) memakai kolom `midtrans_*` yang sudah ada di tabel `transactions`; tidak ada kolom baru. Rinciannya di docs/MIDTRANS.md.
+- Tripay (tambahan, Desember 2026) menambah kolom `tripay_*` dan index `idx_transactions_tripay_reference` lewat migrasi `2026_12_22_000001_kolom_tripay` (hanya menambah). Migrasi `2026_12_22_000002_kartu_internasional` menambah satu baris metode bayar `card_intl` (pembeli luar negeri, lewat Midtrans) bila belum ada. Rinciannya di docs/TRIPAY.md.
 
 **Diuji langsung** di PostgreSQL 16 dan MariaDB 10.11 (mode strict) dengan iPaymu/VIP palsu: checkout, callback iPaymu, potong saldo, order VIP, callback partial dan sukses, halaman detail/invoice/QR, job kedaluwarsa dan kunci jadwal.
 

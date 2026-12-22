@@ -13,7 +13,7 @@ import (
 // Metode pembayaran (app/api/admin/payment-method).
 
 var (
-	paymentTypes = []string{"bank_transfer", "qris", "ewallet", "cstore", "retail", "cash"}
+	paymentTypes = []string{"bank_transfer", "qris", "ewallet", "cstore", "retail", "cash", "kartu_internasional"}
 	feeTypes     = []string{"flat", "percentage", "mixed"}
 	paymentLogo  = imgCols{field: "logo", remove: "remove_logo", folder: "payment-methods", url: "logo", pid: "logo_public_id"}
 )
@@ -48,7 +48,7 @@ func (a *Admin) createMethod(c *web.Context, in *Input) (Out, error) {
 		errs["code"] = "Kode wajib diisi"
 	}
 	if !slices.Contains(paymentTypes, typ) {
-		errs["type"] = "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash"
+		errs["type"] = "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash, kartu_internasional"
 	}
 	if !slices.Contains(feeTypes, feeType) {
 		errs["fee_type"] = "Fee type harus salah satu dari: flat, percentage, mixed"
@@ -97,7 +97,7 @@ func (a *Admin) updateMethod(c *web.Context, in *Input) (Out, error) {
 	}
 	if in.Has("type") {
 		if !slices.Contains(paymentTypes, in.Str("type")) {
-			return Out{}, invalid1("type", "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash")
+			return Out{}, invalid1("type", "Type harus salah satu dari: bank_transfer, qris, ewallet, cstore, retail, cash, kartu_internasional")
 		}
 		vals["type"] = in.Str("type")
 	}
@@ -163,7 +163,7 @@ func (a *Admin) PaymentMethodsPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran iPaymu dan biaya per metode",
+	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu, Midtrans atau Tripay, lihat PAYMENT_GATEWAY) dan biaya per metode",
 		Buttons: []Action{{Label: "+ Tambah Metode", URL: "/admin/payment-method/new", Tone: "dark"}},
 		Heads:   []string{"Metode", "Tipe", "Biaya", "Urutan", "Status", "Aksi"}}
 	for _, m := range rows {
@@ -191,7 +191,7 @@ func opts(values ...string) []Opt {
 func (a *Admin) methodForm(c *web.Context) (Form, error) {
 	f := Form{Title: "Tambah Payment Method", Action: "/admin/payment-method", Back: "/admin/payment-method", Multipart: true, Fields: []Field{
 		{Name: "name", Label: "Nama", Type: "text", Required: true},
-		{Name: "code", Label: "Kode iPaymu", Type: "text", Required: true, Help: "Misalnya bca, qris, dana, alfamart"},
+		{Name: "code", Label: "Kode metode", Type: "text", Required: true, Help: "Misalnya bca, qris, dana, alfamart. Tripay: kode ini dipetakan ke channel Tripay (bca = BCAVA, qris = QRIS) atau tulis kode channel Tripay langsung. Midtrans: bca, bni, bri, cimb, permata, qris, alfamart, indomaret tampil di halaman toko; kode lain lewat halaman Snap"},
 		{Name: "type", Label: "Tipe", Type: "select", Options: opts(paymentTypes...), Value: "bank_transfer"},
 		{Name: "fee_type", Label: "Jenis biaya", Type: "select", Options: opts(feeTypes...), Value: "flat"},
 		{Name: "nominal_fee", Label: "Biaya nominal (Rp)", Type: "number", Step: "any", Min: "0", Value: "0"},

@@ -74,7 +74,7 @@ var privateFields = []string{
 	"created_by", "created_by_role", "digiflazz_request", "digiflazz_response", "digiflazz_callback",
 	"ipaymu_response", "ipaymu_session_id", "midtrans_transaction_id", "midtrans_order_id", "midtrans_payment_type",
 	"midtrans_payment_url", "midtrans_snap_token", "midtrans_va", "midtrans_qr_string", "midtrans_expiry",
-	"midtrans_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
+	"midtrans_response", "tripay_reference", "tripay_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
 }
 
 // publicTx adalah transaksi untuk pengunjung yang hanya tahu order id:
@@ -618,11 +618,11 @@ func jsonValue(raw []byte) any {
 	return v
 }
 
-// orderUntil adalah batas waktu bayar (ipaymu_expiry atau expiredAt di
-// ipaymu_response).
+// orderUntil adalah batas waktu bayar (ipaymu_expiry/midtrans_expiry atau
+// expiredAt di ipaymu_response).
 func orderUntil(t models.Transaction) *time.Time {
-	if t.IpaymuExpiry != nil {
-		return t.IpaymuExpiry
+	if exp := toko.PayExpiry(t); exp != nil {
+		return exp
 	}
 	if t.IpaymuResponse != nil {
 		m := toMapRaw([]byte(*t.IpaymuResponse))

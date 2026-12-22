@@ -257,9 +257,10 @@ func (h TokoAPI) Pasca(c *web.Context) error {
 
 // ActivePaymentMethods adalah metode bayar aktif menurut sort_order.
 func ActivePaymentMethods(ctx context.Context) ([]models.PaymentMethod, error) {
-	return cachedata.Remember(ctx, "metode:aktif", func() ([]models.PaymentMethod, error) {
+	rows, err := cachedata.Remember(ctx, "metode:aktif", func() ([]models.PaymentMethod, error) {
 		return database.For[models.PaymentMethod](database.Default()).Where("is_active", true).OrderBy("sort_order").OrderBy("id").Get(ctx)
 	})
+	return toko.VisibleMethods(rows), err
 }
 
 // PaymentMethods: GET /api/payment-method.

@@ -42,7 +42,7 @@ func toMap(v any) map[string]any {
 
 // jsonColumns adalah kolom JSON di transactions. Isinya dikirim sebagai
 // objek, sama dengan hasil driver database di Next.
-var jsonColumns = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response"}
+var jsonColumns = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response", "tripay_response"}
 
 // txMap mengubah transaksi menjadi map JSON lengkap.
 func txMap(t models.Transaction) map[string]any {

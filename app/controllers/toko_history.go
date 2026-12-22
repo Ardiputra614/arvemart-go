@@ -171,6 +171,11 @@ func instructions(t, method string) []string {
 		return []string{"Buka aplikasi " + bank + " Anda", "Pilih menu Transfer / Bayar", "Pilih Virtual Account / Rekening", "Masukkan nomor Virtual Account", "Konfirmasi dan selesaikan pembayaran"}
 	case "qris":
 		return []string{"Buka aplikasi e-wallet Anda (GoPay, OVO, Dana, dll)", "Pilih Scan QR / QRIS", "Scan QR code di atas", "Masukkan nominal jika diminta", "Konfirmasi pembayaran"}
+	case toko.TypeCardIntl:
+		return []string{"Klik tombol \"Bayar Sekarang\" di bawah / Click \"Pay Now\" below",
+			"Masukkan kartu Visa, Mastercard, JCB atau Amex / Enter your Visa, Mastercard, JCB or Amex card",
+			"Selesaikan verifikasi 3D Secure dari bank Anda / Complete your bank's 3D Secure check",
+			"Tagihan dalam rupiah (IDR); bank Anda mengonversi ke mata uang kartu / Charged in IDR; your bank converts it to your card currency"}
 	case "cstore":
 		return []string{"Catat kode pembayaran di atas", "Datang ke " + orText(method, "toko") + " terdekat", "Tunjukkan kode pembayaran ke kasir", "Bayar sesuai nominal yang tertera"}
 	}
@@ -187,7 +192,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 		Status: parseStatus(t.PaymentStatus), Digi: t.DigiflazzStatus, Terminal: terminal(t.PaymentStatus, t.DigiflazzStatus),
 		ErrorCode: deref(t.LastErrorCode), StatusMsg: deref(t.StatusMessage),
 		Selling: t.SellingPrice, AppFee: t.ApplicationFee, Voucher: t.VoucherDiscount, Gross: t.GrossAmount,
-		Created: TanggalID(t.CreatedAt, h.Svc.Loc, false), VA: deref(t.IpaymuVa), PayURL: deref(t.IpaymuPaymentURL),
+		Created: TanggalID(t.CreatedAt, h.Svc.Loc, false), VA: toko.PayVA(t), PayURL: toko.PayURL(t),
 		IpaymuReference: deref(t.IpaymuReference),
 	}
 	d.CustomerNo = t.CustomerNo
@@ -239,7 +244,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 				d.QR = "/history/" + url.PathEscape(t.OrderID) + "/qr.png"
 			}
 		case "cstore":
-			d.Code = orText(deref(t.IpaymuVa), deref(t.IpaymuReference))
+			d.Code = orText(toko.PayVA(t), deref(t.IpaymuReference))
 		}
 		if d.VA == "" && d.PaymentType == "bank_transfer" {
 			d.VA = d.PayURL

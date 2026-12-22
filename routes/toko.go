@@ -31,10 +31,14 @@ func Toko(app *foundation.App) {
 	strict := middleware.RateLimit(20, time.Minute, nil) // inquiry, checkout, voucher
 	normal := middleware.RateLimit(120, time.Minute, nil)
 
-	// Webhook selalu tanpa CSRF (dipanggil server iPaymu dan VIP Reseller).
+	// Webhook selalu tanpa CSRF (dipanggil server iPaymu, Midtrans, Tripay dan VIP Reseller).
 	r.Post("/api/webhook/ipaymu", api.WebhookIpaymu).Name("webhook.ipaymu")
+	r.Post("/api/webhook/midtrans", api.WebhookMidtrans).Name("webhook.midtrans")
+	r.Post("/api/webhook/tripay", api.WebhookTripay).Name("webhook.tripay")
 	r.Post("/api/webhook/vipreseller", api.WebhookVIP).Name("webhook.vipreseller")
 	f.always("/api/webhook/ipaymu", app.Kernel.Serve(api.WebhookIpaymu))
+	f.always("/api/webhook/midtrans", app.Kernel.Serve(api.WebhookMidtrans))
+	f.always("/api/webhook/tripay", app.Kernel.Serve(api.WebhookTripay))
 	f.always("/api/webhook/vipreseller", app.Kernel.Serve(api.WebhookVIP))
 
 	// API publik. POST dari klien lain (tanpa cookie sesi) tidak butuh

@@ -463,6 +463,13 @@ type Transaction struct {
 	IpaymuQRString        *string    `db:"ipaymu_qr_string" json:"ipaymu_qr_string"`
 	IpaymuExpiry          *time.Time `db:"ipaymu_expiry" json:"ipaymu_expiry"`
 	IpaymuResponse        *string    `db:"ipaymu_response" json:"ipaymu_response"`
+	TripayReference       *string    `db:"tripay_reference" json:"tripay_reference"`
+	TripayMethod          *string    `db:"tripay_method" json:"tripay_method"`
+	TripayPaymentURL      *string    `db:"tripay_payment_url" json:"tripay_payment_url"`
+	TripayPayCode         *string    `db:"tripay_pay_code" json:"tripay_pay_code"`
+	TripayQRString        *string    `db:"tripay_qr_string" json:"tripay_qr_string"`
+	TripayExpiry          *time.Time `db:"tripay_expiry" json:"tripay_expiry"`
+	TripayResponse        *string    `db:"tripay_response" json:"tripay_response"`
 	VoucherCode           *string    `db:"voucher_code" json:"voucher_code"`
 	VoucherDiscount       float64    `db:"voucher_discount" json:"voucher_discount"`
 	ReminderCount         int        `db:"reminder_count" json:"reminder_count"`
