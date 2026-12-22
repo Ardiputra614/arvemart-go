@@ -22,7 +22,7 @@ Sumber: repo `arvemart-nextjs` (Next.js full-stack: 94 rute API, halaman pembeli
 
 ## Catatan
 
-- **Zona waktu:** ARVES GO menyimpan waktu dalam UTC. `arvemart-nextjs` di MySQL menyimpan waktu WIB (pool `timezone: +07:00`). Jalankan `go run . waktu:utc --dari=+07:00 --yakin` sekali setelah backup saat pindah. Toko memakai WIB untuk jam cut off, waktu kedaluwarsa iPaymu dan tampilan, apa pun `APP_TIMEZONE`.
+- **Zona waktu:** ARVES GO menyimpan waktu dalam UTC. `arvemart-nextjs` di MySQL menyimpan waktu WIB (pool `timezone: +07:00`). Jalankan `go run . time:utc --from=+07:00 --yes` sekali setelah backup saat pindah. Toko memakai WIB untuk jam cut off, waktu kedaluwarsa iPaymu dan tampilan, apa pun `APP_TIMEZONE`.
 - **Sesi:** cookie JWT lama tidak dipakai; pengguna masuk ulang sekali.
 - **Rollback:** `arves migrate:rollback` untuk skema dasar ditolak saat `APP_ENV=production`, supaya data toko tidak terhapus.
 - Tabel `email_verifieds` dan `password_resets` tetap menyimpan hash SHA-256 token, jadi link yang dikirim aplikasi lama masih berlaku sampai kedaluwarsa.
@@ -78,6 +78,10 @@ Catatan untuk bagian lain:
 - Order id `ORD-<detik><4 angka acak>` (Next `ORD-<detik>` bisa bentrok).
 - Kode status HTTP bermakna (401/403/404/429), bentuk JSON-nya tetap.
 - Sync produk tidak menimpa `slug` produk/pascabayar yang sudah ada (slug menghubungkan produk ke halaman layanan). Produk nonaktif dan gangguan tidak bisa dipesan.
+- Pesanan yang jawabannya tidak diterima dari VIP ditandai `VIP_CHECK` dan menunggu admin, tidak dikirim ulang otomatis seperti di Next (bisa terpesan dua kali). Lihat docs/RILIS.md.
+- Password baru minimal 8 dan paling banyak 72 karakter (Next: 6). Password lama yang lebih pendek tetap bisa dipakai masuk.
+- Admin bisa memakai verifikasi dua langkah (`/admin/keamanan`, tabel baru `user_two_factors`); Next tidak punya.
+- Ganti atau reset password mengeluarkan semua perangkat lain, logout berlaku di server, dan akun yang dinonaktifkan atau dihapus langsung keluar (tabel baru `user_sessions`).
 - Jadwal cadangan: transaksi yang baru lunas diberi `next_retry_at` (+2 menit) supaya tetap diproses bila job antrean hilang saat restart.
 
 - Sync: produk tanpa jadwal maintenance di katalog VIP diberi cut off `00:00`-`00:00` (tidak ada cut off). Next memberi `00:00`-`23:59`, yang oleh aturan cut off-nya sendiri dianggap cut off seharian, sehingga pesanan produk itu selalu ditunda. Aturan `00:00`-`23:59` = cut off seharian tetap sama untuk produk yang diatur admin. Nama katalog yang lebih dari 255 karakter dipotong.
@@ -123,7 +127,7 @@ Diperbaiki (setiap perbaikan punya tes yang gagal di kode lama, file `audit_*_te
 - **Pembayaran:** callback iPaymu palsu berisi `status=berhasil` bisa melunasi pesanan tanpa bayar (cek status memanggil `/payment/` yang tidak mengembalikan `Status`, lalu status dari isi callback dipercaya; perilaku Next). Kini cek lewat `POST /transaction`, lunas hanya dari hasil cek. `trx_id` milik pesanan lain ditolak walau iPaymu tidak mengirim `ReferenceId`. Callback pending yang terlambat tidak menurunkan status lunas. Pesanan kedaluwarsa yang tetap dibayar dibuka lagi dan dikirim; dua callback bersamaan tidak membuka lagi pesanan yang sudah sukses.
 - **Voucher:** kuota dinaikkan/dikembalikan di database (`used_count + 1`), 20 pesanan bersamaan dengan kuota 3 tepat memakai 3.
 - **Berhenti aman:** saat SIGTERM, order yang sedang dikirim ke VIP ditunggu sampai tersimpan sebelum database ditutup (sebelumnya bisa dipesan ulang setelah restart).
-- **Zona waktu:** sesi database dipaksa UTC (trigger `set_updated_at` PostgreSQL di server WIB mengisi `updated_at` 7 jam lebih maju sehingga cek status VIP tertunda). `waktu:utc` menimpa `updated_at` dengan waktu sekarang (ON UPDATE MySQL dan trigger PostgreSQL); kini satu UPDATE per tabel. `APP_ENV=PRODUCTION` dari `.env` Next kini dianggap production (sebelumnya: mode debug, robots.txt menutup situs, webhook VIP terbuka untuk semua IP).
+- **Zona waktu:** sesi database dipaksa UTC (trigger `set_updated_at` PostgreSQL di server WIB mengisi `updated_at` 7 jam lebih maju sehingga cek status VIP tertunda). perintah lama `waktu:utc` (sekarang `arves time:utc`) menimpa `updated_at` dengan waktu sekarang (ON UPDATE MySQL dan trigger PostgreSQL); kini satu UPDATE per tabel. `APP_ENV=PRODUCTION` dari `.env` Next kini dianggap production (sebelumnya: mode debug, robots.txt menutup situs, webhook VIP terbuka untuk semua IP).
 - **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`routes.Handler`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
 - **Paritas:** subdomain `blog.*` (middleware.ts), `/favicon.ico`, `/ads.txt`, nomor WA admin bawaan, `/path/` dialihkan 308 ke `/path`.
 - **Performa:** index `products.slug`, `transactions.provider_trx_id`, `next_retry_at`, `created_at`; cache tampilan dengan invalidasi; gzip. Halaman layanan 3,15 ms menjadi 1,4 ms, beranda 1,58 ms menjadi 0,65 ms (PERFORMA.md).

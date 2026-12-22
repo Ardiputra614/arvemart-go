@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"html/template"
 	"log/slog"
 	"net/url"
@@ -35,7 +36,7 @@ type registerForm struct {
 	Name     string `form:"name" validate:"required,max=100"`
 	Email    string `form:"email" validate:"required,email,max=191"`
 	NoHp     string `form:"no_hp" validate:"required,max=20"`
-	Password string `form:"password" validate:"required,min=6,max=100"`
+	Password string `form:"password" validate:"required,min=8,maxbytes=72"`
 }
 
 type loginForm struct {
@@ -44,13 +45,17 @@ type loginForm struct {
 	Remember bool   `form:"remember"`
 }
 
+type codeForm struct {
+	Kode string `form:"kode" validate:"required,max=20"`
+}
+
 type emailForm struct {
 	Email string `form:"email" validate:"required,email"`
 }
 
 type resetForm struct {
 	Token                string `form:"token" validate:"required"`
-	Password             string `form:"password" validate:"required,min=6,max=100,confirmed"`
+	Password             string `form:"password" validate:"required,min=8,maxbytes=72,confirmed"`
 	PasswordConfirmation string `form:"password_confirmation"`
 }
 
@@ -101,7 +106,7 @@ func (AuthController) ShowLogin(c *web.Context) error {
 
 // Login memeriksa password. Pesan salah sama untuk email dan password
 // supaya orang lain tidak bisa menebak akun yang terdaftar.
-func (AuthController) Login(c *web.Context) error {
+func (a AuthController) Login(c *web.Context) error {
 	var f loginForm
 	if err := c.Validate(&f); err != nil {
 		return err
@@ -124,11 +129,62 @@ func (AuthController) Login(c *web.Context) error {
 	if !u.IsActive {
 		return fieldError("email", "Akun kamu dinonaktifkan")
 	}
-	auth.Login(c, u.ID)
+	remember := time.Duration(0)
 	if f.Remember {
-		auth.Remember(c, 30*24*time.Hour)
+		remember = 30 * 24 * time.Hour
+	}
+	on, err := auth.TwoFactorOn(c.Context(), a.App.DB, u.ID)
+	if err != nil {
+		return err
+	}
+	if on {
+		auth.BeginTwoFactor(c, u.ID, remember)
+		return c.Redirect("/login/kode")
+	}
+	auth.Login(c, u.ID)
+	if remember > 0 {
+		auth.Remember(c, remember)
 	}
 	return c.Redirect(auth.Intended(c, "/"))
+}
+
+// ShowCode meminta kode dari aplikasi authenticator setelah password benar.
+func (AuthController) ShowCode(c *web.Context) error {
+	if _, ok := auth.PendingTwoFactor(c); !ok {
+		return c.Redirect("/login")
+	}
+	return page(c, "auth/kode", noIndex("Kode verifikasi"), nil)
+}
+
+// Code memeriksa kode lalu memasukkan pengguna. Tebakan dibatasi per akun
+// oleh auth.CheckTwoFactor, selain batas per IP di rutenya.
+func (a AuthController) Code(c *web.Context) error {
+	id, ok := auth.PendingTwoFactor(c)
+	if !ok {
+		return c.Redirect("/login")
+	}
+	var f codeForm
+	if err := c.Validate(&f); err != nil {
+		return err
+	}
+	u, err := models.Users().Find(c.Context(), id)
+	if err != nil || !u.IsActive {
+		auth.Logout(c)
+		return c.Redirect("/login")
+	}
+	ok, err = auth.CheckTwoFactor(c.Context(), a.App.DB, id, f.Kode)
+	if errors.Is(err, auth.ErrTwoFactorPaused) {
+		return fieldError("kode", "Terlalu banyak kode salah. Coba lagi 15 menit lagi.")
+	} else if err != nil {
+		return err
+	}
+	if !ok {
+		return fieldError("kode", "Kode salah atau sudah dipakai")
+	}
+	if !auth.FinishTwoFactor(c) {
+		return c.Redirect("/login")
+	}
+	return c.Redirect("/")
 }
 
 // Logout mengakhiri sesi.
@@ -287,6 +343,10 @@ func (a AuthController) Reset(c *web.Context) error {
 	if _, err := database.For[models.PasswordReset](a.App.DB).Where("user_id", r.UserID).Delete(ctx); err != nil {
 		return err
 	}
+	// Siapa pun yang masih masuk dengan password lama dikeluarkan.
+	if err := auth.LogoutEverywhere(ctx, a.App.DB, r.UserID); err != nil {
+		return err
+	}
 	auth.Logout(c)
 	c.Session().Flash("status", "Password berhasil diganti. Silakan masuk dengan password baru.")
 	return c.Redirect("/login")
@@ -307,7 +367,9 @@ func (a AuthController) send(ctx context.Context, to, heading, body, button, lin
 	if err := emailTpl.Execute(&html, map[string]string{"Heading": heading, "Body": body, "Button": button, "Link": link, "App": app}); err != nil {
 		return err
 	}
-	err := a.App.Mailer.Send(ctx, mail.Message{
+	// Lewat antrean: pengunjung tidak menunggu server email, dan lama jawaban
+	// tidak menunjukkan email mana yang terdaftar.
+	err := a.App.MailLater(ctx, mail.Message{
 		To: []string{to}, Subject: heading + " - " + app,
 		HTML: html.String(), Text: body + "\n\n" + link,
 	})

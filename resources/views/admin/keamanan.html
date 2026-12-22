@@ -1,0 +1,35 @@
+{{/* layout: admin */}}
+<div class="mb-5"><h1>Keamanan akun</h1>
+  <p class="m-0 text-sm text-gray-500">Verifikasi dua langkah meminta kode dari aplikasi di HP setelah password, jadi password yang bocor saja tidak cukup untuk masuk.</p></div>
+{{with .Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
+{{if .Recovery}}
+<div class="adm-card mb-5">
+  <h2>Simpan kode cadangan ini</h2>
+  <p class="text-sm text-gray-600">Verifikasi dua langkah sudah menyala. Pakai satu kode ini bila HP hilang. Tiap kode hanya berlaku sekali, dan daftar ini tidak akan ditampilkan lagi.</p>
+  <pre class="m-0 rounded-lg bg-gray-900 p-4 text-sm text-gray-100">{{range .Recovery}}{{.}}
+{{end}}</pre>
+</div>
+{{end}}
+<div class="adm-card">
+{{if .On}}
+  <h2>Verifikasi dua langkah: menyala</h2>
+  <p class="text-sm text-gray-600">Sisa kode cadangan: {{.Left}}. Untuk membuat kode cadangan baru atau pindah HP, matikan lalu nyalakan lagi.</p>
+  <form method="post" action="/admin/keamanan/matikan" class="grid max-w-md grid-cols-1 gap-4">
+    {{csrf_field .}}
+    <label class="text-sm">Password <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+    <label class="text-sm">Kode dari aplikasi atau kode cadangan <input name="kode" class="adm-input" required maxlength="20" autocomplete="one-time-code"></label>
+    <div><button class="adm-btn adm-btn-warn">Matikan</button></div>
+  </form>
+{{else}}
+  <h2>Nyalakan verifikasi dua langkah</h2>
+  <p class="text-sm text-gray-600">1. Pasang aplikasi authenticator di HP, misalnya Google Authenticator atau Aegis.<br>2. Pindai QR ini, atau ketik kuncinya.<br>3. Masukkan password dan kode 6 angka yang tampil di aplikasi.</p>
+  <img src="{{.QR}}" alt="QR untuk aplikasi authenticator" width="220" height="220">
+  <p class="text-sm">Kunci: <code>{{.Secret}}</code></p>
+  <form method="post" action="/admin/keamanan/nyalakan" class="grid max-w-md grid-cols-1 gap-4">
+    {{csrf_field .}}
+    <label class="text-sm">Password <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+    <label class="text-sm">Kode 6 angka <input name="kode" class="adm-input" required maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+    <div><button class="adm-btn adm-btn-primary">Nyalakan</button></div>
+  </form>
+{{end}}
+</div>

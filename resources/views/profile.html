@@ -12,7 +12,7 @@
     <p class="muted">Kosongkan jika tidak ingin mengganti password.</p>
     <label>Password lama <input type="password" name="current_password" autocomplete="current-password"></label>
     <small class="err">{{error . "current_password"}}</small>
-    <label>Password baru <input type="password" name="new_password" minlength="6" autocomplete="new-password"></label>
+    <label>Password baru <input type="password" name="new_password" minlength="8" maxlength="72" autocomplete="new-password"></label>
     <small class="err">{{error . "new_password"}}</small>
     <button class="btn">Simpan</button>
   </form>

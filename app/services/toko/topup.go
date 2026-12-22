@@ -73,6 +73,22 @@ func (s *Service) release(id int64) {
 // tersimpan terpotong "VIP_PENDIN", sama seperti data dari arvemart-nextjs.
 const CodeVIPPending = "VIP_PENDIN"
 
+// CodeVIPCheck menandai pesanan yang sedang atau sudah dikirim ke VIP tetapi
+// jawabannya belum diketahui (batas waktu habis, koneksi putus, server mati
+// di tengah jalan). VIP mungkin sudah menerimanya dan permintaan order tidak
+// membawa nomor pesanan kita, jadi pesanan ini tidak pernah dikirim ulang
+// otomatis. Admin mengecek riwayat di VIP, lalu menekan retry di monitor
+// atau mengubah statusnya.
+const CodeVIPCheck = "VIP_CHECK"
+
+const (
+	msgSending = "Mengirim pesanan ke provider..."
+	msgCheck   = "Pesanan sedang dicek admin ke provider"
+	// checkAfter: pengiriman yang belum ada hasilnya setelah selama ini
+	// berarti prosesnya mati (batas waktu permintaan ke VIP 60 detik).
+	checkAfter = 5 * time.Minute
+)
+
 // SafetyRetry adalah jadwal cadangan saat transaksi baru lunas: jika job
 // topup di antrean hilang (misalnya server restart sebelum job berjalan),
 // jadwal retry tiap menit tetap memprosesnya. Job yang berjalan normal
@@ -129,6 +145,10 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	if t.ProviderTrxID != nil && deref(t.LastErrorCode) == CodeVIPPending {
 		return nil
 	}
+	// Jawaban VIP belum diketahui: tunggu admin (lihat CodeVIPCheck).
+	if deref(t.LastErrorCode) == CodeVIPCheck {
+		return nil
+	}
 	// Sudah menyerah setelah batas retry (saldo sudah dikembalikan): hanya
 	// diproses lagi jika admin menjadwalkan ulang (ForceRetry mengisi
 	// next_retry_at) atau nomor diperbaiki (retry_count kembali 0).
@@ -162,9 +182,19 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	if !client.Configured() {
 		return s.handleError(ctx, id, "VIP_ERROR", "VIP-Reseller API error: VIP-Reseller credentials not configured")
 	}
+	// Tandai dulu sebelum mengirim. Bila proses mati atau hasilnya gagal
+	// disimpan, tanda ini mencegah pesanan yang sama dikirim lagi.
+	if err := s.set(ctx, id, map[string]any{"last_error_code": CodeVIPCheck, "status_message": msgSending,
+		"next_retry_at": nil, "digiflazz_sent_at": s.Now().UTC()}); err != nil {
+		return err
+	}
 	res, err := client.Order(ctx, deref(t.ProductType), t.BuyerSKUCode, t.CustomerNo, "", max(t.Quantity, 1))
 	if err != nil && len(res.Raw) == 0 {
-		return s.handleError(ctx, id, "VIP_ERROR", "VIP-Reseller API error: "+err.Error())
+		if vip.NotSent(err) {
+			return s.handleError(ctx, id, "VIP_ERROR", "VIP-Reseller API error: "+err.Error())
+		}
+		// ctx bisa sudah habis; pencatatan ini tidak boleh ikut batal
+		return s.handleCheck(context.WithoutCancel(ctx), id, "jawaban VIP-Reseller tidak diterima: "+err.Error())
 	}
 	data := res.Order()
 	now := s.Now().UTC()
@@ -203,6 +233,9 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	}
 	if msg == "" {
 		msg = "Status tidak dikenal"
+	}
+	if data.TrxID == "" {
+		return s.handleCheck(ctx, id, "VIP-Reseller menjawab tanpa nomor transaksi: "+msg)
 	}
 	return s.handleUnknown(ctx, id, msg)
 }
@@ -376,20 +409,50 @@ func (s *Service) notifyAdmin(t models.Transaction, rc, msg, tg string) {
 	})
 }
 
-// handleUnknown: status VIP tidak dikenal; dicoba lagi 10 menit kemudian.
+// handleUnknown: VIP menerima pesanan (ada nomor transaksi) dengan status
+// yang tidak dikenal. Hasilnya ditunggu lewat callback atau cek status, sama
+// seperti pesanan pending; admin diberi tahu.
 func (s *Service) handleUnknown(ctx context.Context, id int64, msg string) error {
-	at := s.Now().UTC().Add(10 * time.Minute)
-	if err := s.set(ctx, id, map[string]any{
-		"digiflazz_status": "pending", "status_message": TruncateStatusMessage(msg),
-		"last_error_code": TruncateErrorCode("VIP_UNKNOWN"), "next_retry_at": at,
-	}); err != nil {
-		return err
-	}
 	if t, err := s.Load(ctx, id); err == nil {
 		s.notifyAdmin(t, "VIP_UNKNOWN", msg, "RC VIP_UNKNOWN (tidak dikenal): "+msg)
 	}
-	s.Dispatch(ctx, id, 10*time.Minute)
+	return s.handlePending(ctx, id, msg)
+}
+
+// handleCheck: tidak diketahui apakah VIP menerima pesanan. Saldo tetap
+// terpotong, tidak ada pengiriman ulang otomatis, dan admin diminta mengecek.
+func (s *Service) handleCheck(ctx context.Context, id int64, why string) error {
+	if err := s.set(ctx, id, map[string]any{
+		"digiflazz_status": "pending", "status_message": msgCheck,
+		"last_error_code": CodeVIPCheck, "next_retry_at": nil,
+	}); err != nil {
+		return err
+	}
+	t, err := s.Load(ctx, id)
+	if err != nil {
+		return err
+	}
+	s.Log.Error("[JOB] hasil pesanan VIP tidak diketahui, perlu dicek admin", "order", t.OrderID, "sebab", why)
+	msg := "Cek riwayat di VIP-Reseller dulu. Kalau pesanan belum masuk, tekan retry di monitor. Kalau sudah masuk, ubah statusnya di halaman transaksi. (" + why + ")"
+	s.notifyAdmin(t, CodeVIPCheck, msg, "RC "+CodeVIPCheck+": "+msg)
 	s.PublishID(ctx, id)
+	return nil
+}
+
+// checkInterrupted menemukan pengiriman yang tidak pernah selesai karena
+// aplikasi mati di tengah jalan, lalu memintakan pengecekan ke admin.
+func (s *Service) checkInterrupted(ctx context.Context) error {
+	rows, err := s.Transactions().WhereIn("digiflazz_status", "pending", "processing").
+		Where("last_error_code", CodeVIPCheck).Where("status_message", msgSending).
+		Where("digiflazz_sent_at", "<", s.Now().UTC().Add(-checkAfter)).Select("id").Limit(20).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := s.handleCheck(ctx, r.ID, "aplikasi berhenti saat pesanan dikirim"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -507,6 +570,9 @@ func (s *Service) RunDueRetries(ctx context.Context) error {
 // diterima VIP tetapi callback-nya belum datang lebih dari 5 menit. Ini
 // jaring pengaman jika callback hilang.
 func (s *Service) CheckPendingStatus(ctx context.Context) error {
+	if err := s.checkInterrupted(ctx); err != nil {
+		return err
+	}
 	client := s.VIP()
 	if !client.Configured() {
 		return nil
@@ -626,7 +692,7 @@ func (s *Service) ForceRetry(ctx context.Context, id int64) (models.Transaction,
 		return t, false, nil
 	}
 	vals := map[string]any{"next_retry_at": s.Now().UTC()}
-	if deref(t.LastErrorCode) == CodeVIPPending {
+	if rc := deref(t.LastErrorCode); rc == CodeVIPPending || rc == CodeVIPCheck {
 		vals["last_error_code"] = nil
 	}
 	if err := s.set(ctx, id, vals); err != nil {
@@ -634,6 +700,21 @@ func (s *Service) ForceRetry(ctx context.Context, id int64) (models.Transaction,
 	}
 	s.Dispatch(ctx, id, 0)
 	return t, true, nil
+}
+
+// ConfirmProvider mencatat nomor transaksi VIP untuk pesanan yang hasilnya
+// belum diketahui (CodeVIPCheck), setelah admin menemukannya di riwayat VIP.
+// Hasil akhirnya lalu diambil lewat callback atau cek status seperti biasa.
+// Mengembalikan false bila pesanan tidak sedang menunggu pengecekan.
+func (s *Service) ConfirmProvider(ctx context.Context, id int64, trxID string) (bool, error) {
+	n, err := s.Transactions().Where("id", id).Where("last_error_code", CodeVIPCheck).Where("status_message", msgCheck).
+		Update(ctx, map[string]any{"provider_trx_id": trxID, "last_error_code": CodeVIPPending, "status_message": "Menunggu proses provider",
+			"updated_at": s.Now().UTC()})
+	if err != nil || n == 0 {
+		return false, err
+	}
+	s.PublishID(ctx, id)
+	return true, nil
 }
 
 // RetryMeta adalah keterangan retry untuk monitor admin.

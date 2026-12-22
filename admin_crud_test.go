@@ -156,7 +156,7 @@ func TestAdminUsersAndAuditLog(t *testing.T) {
 		t.Fatalf("GET users harus array langsung: %s", r.Body)
 	}
 	c.JSON("POST", "/api/admin/users", map[string]any{"name": "", "email": "salah", "no_hp": "", "password": "123", "role": "raja"}).AssertStatus(422).
-		AssertSee("Nama wajib diisi", "Format email tidak valid", "Nomor HP wajib diisi", "Password minimal 6 karakter", "Role harus salah satu dari")
+		AssertSee("Nama wajib diisi", "Format email tidak valid", "Nomor HP wajib diisi", "Password minimal 8 karakter", "Role harus salah satu dari")
 	u := jsonMap(t, c.JSON("POST", "/api/admin/users", map[string]any{"name": "Rina", "email": "Rina@Toko.id", "no_hp": "0811", "password": "rahasia9", "role": "reseller"}).
 		AssertStatus(201).AssertDontSee("password"))["data"].(map[string]any)
 	if u["email"] != "rina@toko.id" || u["is_active"] != true || u["email_verified"] != false || u["role"] != "reseller" {

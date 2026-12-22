@@ -3,7 +3,7 @@ module arvemart-go
 go 1.26.0
 
 require (
-	github.com/Ardiputra614/arves-go v0.0.0-20261220054742-a9c8b12404cc
+	github.com/Ardiputra614/arves-go v0.0.0-20261222231733-8b70ba4018d5
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e

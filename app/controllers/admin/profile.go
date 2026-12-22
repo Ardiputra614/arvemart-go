@@ -6,6 +6,8 @@ import (
 
 	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/web"
+
+	"arvemart-go/app/models"
 )
 
 // Profil admin sendiri (app/admin/profile), aturannya sama dengan PUT
@@ -19,7 +21,7 @@ func (a *Admin) profileForm(c *web.Context) Form {
 		{Name: "email", Label: "Email", Type: "email", Required: true, Value: u.Email, Help: "Email baru harus diverifikasi ulang sebelum bisa login lagi"},
 		{Name: "no_hp", Label: "No HP", Type: "text", Value: u.NoHp},
 		{Name: "current_password", Label: "Password saat ini", Type: "password", Help: "Wajib jika mengganti password"},
-		{Name: "new_password", Label: "Password baru", Type: "password", Help: "Kosongkan jika tidak diganti (minimal 6 karakter)"},
+		{Name: "new_password", Label: "Password baru", Type: "password", Help: "Kosongkan jika tidak diganti (minimal 8 karakter)"},
 	}}
 }
 
@@ -59,8 +61,8 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 			if !auth.Check(u.Password, cur) {
 				return invalid1("current_password", "Password saat ini salah")
 			}
-			if len(np) < 6 || len(np) > 100 {
-				return invalid1("new_password", "Password baru minimal 6 karakter")
+			if msg := models.PasswordError(np); msg != "" {
+				return invalid1("new_password", msg)
 			}
 			hash, err := auth.Hash(np)
 			if err != nil {
@@ -79,6 +81,12 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 	}
 	if _, err := a.users().Where("id", u.ID).Update(c.Context(), vals); err != nil {
 		return err
+	}
+	if vals["password"] != nil {
+		if _, err := auth.LogoutOthers(c, a.App.DB); err != nil {
+			return err
+		}
+		auth.RotateSession(c)
 	}
 	if e, ok := vals["email"].(string); ok {
 		c.Session().Flash("status", "Email diubah. Verifikasi email baru kamu.")

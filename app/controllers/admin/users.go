@@ -73,8 +73,8 @@ func (a *Admin) createUser(c *web.Context, in *Input) (Out, error) {
 	} else if len(hp) > 30 {
 		errs["no_hp"] = "Nomor HP terlalu panjang"
 	}
-	if len(pass) < 6 || len(pass) > 100 {
-		errs["password"] = "Password minimal 6 karakter"
+	if msg := models.PasswordError(pass); msg != "" {
+		errs["password"] = msg
 	}
 	if !slices.Contains(roles, role) {
 		errs["role"] = "Role harus salah satu dari: user, reseller, admin, superadmin"
@@ -149,8 +149,8 @@ func (a *Admin) updateUser(c *web.Context, in *Input) (Out, error) {
 		vals["email_verified"] = in.Truthy("email_verified", false)
 	}
 	if p := in.Raw("password"); p != "" {
-		if len(p) < 6 || len(p) > 100 {
-			return Out{}, invalid1("password", "Password minimal 6 karakter")
+		if msg := models.PasswordError(p); msg != "" {
+			return Out{}, invalid1("password", msg)
 		}
 		hash, err := auth.Hash(p)
 		if err != nil {
@@ -164,12 +164,29 @@ func (a *Admin) updateUser(c *web.Context, in *Input) (Out, error) {
 	if _, err := a.users().Where("id", u.ID).Update(c.Context(), vals); err != nil {
 		return Out{}, err
 	}
+	// Password atau hak berubah, atau akun ditutup: sesi lamanya tidak
+	// berlaku lagi. Browser admin yang sedang dipakai tetap masuk.
+	if vals["password"] != nil || vals["role"] != nil && vals["role"] != u.Role || vals["is_active"] == false {
+		if err := a.endSessions(c, u.ID); err != nil {
+			return Out{}, err
+		}
+	}
 	fresh, err := a.users().Find(c.Context(), u.ID)
 	if err != nil {
 		return Out{}, err
 	}
 	a.audit(c, AuditUserUpdate, "user", u.ID, u, fresh, nil)
 	return Out{Message: "User berhasil diperbarui", Data: fresh}, nil
+}
+
+// endSessions mengeluarkan semua perangkat milik satu pengguna, kecuali
+// browser ini bila akunnya milik admin yang sedang masuk.
+func (a *Admin) endSessions(c *web.Context, id int64) error {
+	if id == me(c).ID {
+		_, err := auth.LogoutOthers(c, a.App.DB)
+		return err
+	}
+	return auth.LogoutEverywhere(c.Context(), a.App.DB, id)
 }
 
 func (a *Admin) deleteUser(c *web.Context, _ *Input) (Out, error) {
@@ -184,6 +201,9 @@ func (a *Admin) deleteUser(c *web.Context, _ *Input) (Out, error) {
 		return Out{}, err
 	}
 	if _, err := a.users().Where("id", u.ID).Delete(c.Context()); err != nil {
+		return Out{}, err
+	}
+	if err := a.endSessions(c, u.ID); err != nil {
 		return Out{}, err
 	}
 	a.audit(c, AuditUserDelete, "user", u.ID, u, nil, nil)
@@ -242,7 +262,7 @@ func (a *Admin) userForm(c *web.Context) (Form, error) {
 		{Name: "email", Label: "Email", Type: "email", Required: true},
 		{Name: "no_hp", Label: "No HP", Type: "text", Required: true},
 		{Name: "role", Label: "Role", Type: "select", Options: opts(roles...), Value: "user"},
-		{Name: "password", Label: "Password", Type: "password", Required: true, Help: "Minimal 6 karakter"},
+		{Name: "password", Label: "Password", Type: "password", Required: true, Help: "Minimal 8 karakter"},
 		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
 		{Name: "email_verified", Label: "Email terverifikasi", Type: "checkbox"},
 	}}

@@ -37,7 +37,7 @@ func rememberOrder(c *web.Context, orderID string) {
 }
 
 func sessionOrderList(c *web.Context) []string {
-	s := web.SessionFrom(c.Context())
+	s := web.PeekSession(c.Context()) // hanya membaca: pengunjung baru tidak diberi cookie
 	if s == nil {
 		return nil
 	}
@@ -572,8 +572,8 @@ func (h TokoAPI) UpdateMe(c *web.Context) error {
 		if !auth.Check(u.Password, cur) {
 			return fail(c, 400, "Password saat ini salah")
 		}
-		if len(np) < 6 || len(np) > 100 {
-			return fail(c, 400, "Password baru minimal 6 karakter")
+		if msg := models.PasswordError(np); msg != "" {
+			return fail(c, 400, msg)
 		}
 		hash, err := auth.Hash(np)
 		if err != nil {
@@ -584,6 +584,11 @@ func (h TokoAPI) UpdateMe(c *web.Context) error {
 	if len(vals) > 0 {
 		if _, err := models.Users().Where("id", u.ID).Update(c.Context(), vals); err != nil {
 			return err
+		}
+		if vals["password"] != nil {
+			if err := logoutOthers(c, h.App.DB); err != nil {
+				return err
+			}
 		}
 	}
 	fresh, err := models.Users().Find(c.Context(), u.ID)

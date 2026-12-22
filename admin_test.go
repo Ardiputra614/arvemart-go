@@ -217,7 +217,7 @@ func TestAdminRoutesRejectGuestsAndUsers(t *testing.T) {
 	// Halaman admin selalu noindex dan tidak di-cache.
 	c, _ := adminClient(t, e)
 	r := c.Get("/admin/dashboard").AssertOK().AssertSee("noindex", "Dashboard", "AdminPanel")
-	if r.Header.Get("Cache-Control") != "no-store" {
+	if !strings.Contains(r.Header.Get("Cache-Control"), "no-store") {
 		t.Fatalf("Cache-Control = %q", r.Header.Get("Cache-Control"))
 	}
 	c.Get("/admin").AssertRedirect("/admin/dashboard")

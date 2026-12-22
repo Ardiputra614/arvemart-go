@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -180,6 +181,16 @@ func (c *Client) Post(ctx context.Context, endpoint string, form map[string]stri
 		return out, errors.New(out.Message)
 	}
 	return out, nil
+}
+
+// NotSent memberi tahu apakah permintaan pasti belum sampai ke VIP: koneksi
+// belum terbentuk (server mati, alamat tidak ditemukan). Untuk galat lain,
+// seperti batas waktu habis atau jawaban yang terputus, VIP mungkin sudah
+// menerima pesanan, jadi jangan dikirim ulang tanpa dicek.
+func NotSent(err error) bool {
+	var dns *net.DNSError
+	var op *net.OpError
+	return errors.As(err, &dns) || errors.As(err, &op) && op.Op == "dial"
 }
 
 func cut(s string, n int) string {

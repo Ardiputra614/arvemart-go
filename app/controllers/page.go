@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Ardiputra614/arves-go/auth"
+	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/seo"
 	"github.com/Ardiputra614/arves-go/web"
 
@@ -51,8 +52,25 @@ func currentUser(c *web.Context) *models.User {
 		return nil
 	}
 	u, err := models.Users().Find(c.Context(), id)
-	if err != nil {
+	if err != nil || !u.IsActive {
 		return nil
 	}
 	return &u
+}
+
+// UserAktif dipakai auth.Active: akun yang dinonaktifkan atau dihapus
+// langsung keluar, tanpa menunggu sesinya habis.
+func UserAktif(c *web.Context) (bool, error) {
+	u, err := models.Users().Find(c.Context(), auth.ID(c))
+	return u.IsActive, err
+}
+
+// logoutOthers mengeluarkan perangkat lain setelah password diganti;
+// browser ini tetap masuk dengan kunci sesi baru.
+func logoutOthers(c *web.Context, db *database.DB) error {
+	if _, err := auth.LogoutOthers(c, db); err != nil {
+		return err
+	}
+	auth.RotateSession(c)
+	return nil
 }

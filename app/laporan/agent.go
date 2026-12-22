@@ -51,7 +51,7 @@ func Daftarkan(app *foundation.App) {
 	if app.Schedule != nil {
 		app.Schedule.Call("arve-agent:laporan", func(ctx context.Context) error {
 			return KirimHarian(ctx, app.DB, time.Now())
-		}).Cron("*/30 * * * *")
+		}).Cron("*/30 * * * *").OnOneServer()
 	}
 	app.Command("arve:laporan", func(a *foundation.App, args []string) error {
 		c := ConfigDariEnv()

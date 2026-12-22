@@ -65,15 +65,17 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `resources/views/` | tampilan HTML |
 | `resources/css/app.css` | sumber Tailwind CSS (dibangun tanpa Node oleh `arves`) |
 | `app/cachedata/` | cache tampilan di memori (profil, kategori, layanan, metode bayar, banner, produk per layanan), dibuang saat admin mengubah data dan setelah sync |
-| `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt`, `/readyz` |
+| `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt` |
 | `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
 
 ## Akun
 
-- Daftar: nama, email, nomor HP, password (minimal 6). Link verifikasi dikirim lewat email dan berlaku 1 jam.
+- Daftar: nama, email, nomor HP, password (8 sampai 72 karakter). Link verifikasi dikirim lewat email dan berlaku 1 jam.
 - Masuk hanya setelah email terverifikasi dan akun aktif. Peran `user` atau `superadmin` sama seperti sebelumnya.
 - Lupa password: link reset berlaku 1 jam dan hanya sekali pakai.
 - Sesi memakai cookie terenkripsi ARVES GO. Cookie login lama (JWT) tidak terbaca, jadi pengguna perlu masuk sekali lagi setelah pindah.
+- **Verifikasi dua langkah (2FA) admin:** nyalakan di `/admin/keamanan` (pindai QR dengan aplikasi authenticator, simpan 8 kode cadangan). Setelah itu login meminta kode setelah password. Dashboard mengingatkan admin yang belum menyalakannya. Lima kode salah berturut-turut membuat kode akun itu ditolak 15 menit. HP dan kode cadangan hilang? Jalankan `./arvemart admin:2fa-mati --email EMAIL` di server.
+- Perangkat yang masuk dicatat di tabel `user_sessions`: logout berlaku di server, ganti password mengeluarkan perangkat lain, reset password mengeluarkan semuanya, dan akun yang dinonaktifkan atau dihapus langsung keluar.
 
 Isi `MAIL_*` di `.env` supaya email benar-benar terkirim. Dengan `MAIL_DRIVER=log`, isi email (termasuk link) tampil di log.
 
