@@ -74,7 +74,7 @@ var privateFields = []string{
 	"created_by", "created_by_role", "digiflazz_request", "digiflazz_response", "digiflazz_callback",
 	"ipaymu_response", "ipaymu_session_id", "midtrans_transaction_id", "midtrans_order_id", "midtrans_payment_type",
 	"midtrans_payment_url", "midtrans_snap_token", "midtrans_va", "midtrans_qr_string", "midtrans_expiry",
-	"midtrans_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
+	"midtrans_response", "tripay_reference", "tripay_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
 }
 
 // publicTx adalah transaksi untuk pengunjung yang hanya tahu order id:

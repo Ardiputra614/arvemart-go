@@ -22,6 +22,7 @@ import (
 
 	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/midtrans"
+	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/vip"
 	"arvemart-go/app/services/wa"
 )
@@ -42,6 +43,7 @@ type Service struct {
 	VIP      func() *vip.Client
 	IPaymu   func() *ipaymu.Client
 	Midtrans func() *midtrans.Client
+	Tripay   func() *tripay.Client
 	Now      func() time.Time
 	// Dispatch menjadwalkan proses transaksi id setelah delay. Bawaannya
 	// lewat app.Queue; tes bisa menggantinya supaya berjalan langsung.
@@ -72,7 +74,7 @@ func Of(app *foundation.App) *Service {
 func New(app *foundation.App) *Service {
 	s := &Service{
 		DB: app.DB, Log: app.Logger, Loc: Jakarta, Hub: app.Hub,
-		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymu.FromEnv, Midtrans: midtrans.FromEnv,
+		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymu.FromEnv, Midtrans: midtrans.FromEnv, Tripay: tripay.FromEnv,
 		Now: time.Now,
 	}
 	if s.Loc == nil {
@@ -88,7 +90,7 @@ func New(app *foundation.App) *Service {
 
 // Setup membuat Service, mendaftarkan job queue dan jadwal latar belakang:
 // proses retry tiap menit, cek status VIP tiap 5 menit, cek ulang pembayaran
-// Midtrans yang masih pending tiap 5 menit, transaksi kedaluwarsa tiap menit,
+// Midtrans dan Tripay yang masih pending tiap 5 menit, transaksi kedaluwarsa tiap menit,
 // dan sync katalog VIP tiap 10 menit.
 func Setup(app *foundation.App) *Service {
 	s := New(app)
@@ -111,6 +113,7 @@ func Setup(app *foundation.App) *Service {
 	app.Schedule.Call("toko:kedaluwarsa", s.ExpireOverdue).EveryMinute().OnOneServer()
 	app.Schedule.Call("toko:cek-status", s.CheckPendingStatus).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-midtrans", s.ReconcileMidtrans).EveryFiveMinutes().OnOneServer()
+	app.Schedule.Call("toko:cek-tripay", s.ReconcileTripay).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:sync-produk", s.SyncAll).Cron("*/10 * * * *").OnOneServer().LockFor(30 * time.Minute)
 	return s
 }

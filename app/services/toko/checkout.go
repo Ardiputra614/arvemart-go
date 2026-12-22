@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/mail"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/midtrans"
+	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/wa"
 )
 
@@ -237,13 +239,22 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	gateway := Gateway()
 	client := s.IPaymu()
 	var mt *midtrans.Client
-	if gateway == GatewayMidtrans {
+	var tp *tripay.Client
+	switch gateway {
+	case GatewayMidtrans:
 		mt = s.Midtrans()
 		if !mt.Configured() {
 			return Order{}, &CheckoutError{Status: 500, Message: midtrans.ErrNotConfigured.Error()}
 		}
-	} else if !client.Configured() {
-		return Order{}, &CheckoutError{Status: 500, Message: ipaymu.ErrNotConfigured.Error()}
+	case GatewayTripay:
+		tp = s.Tripay()
+		if !tp.Configured() {
+			return Order{}, &CheckoutError{Status: 500, Message: tripay.ErrNotConfigured.Error()}
+		}
+	default:
+		if !client.Configured() {
+			return Order{}, &CheckoutError{Status: 500, Message: ipaymu.ErrNotConfigured.Error()}
+		}
 	}
 	// Voucher dipakai hanya jika pembeli sudah menerapkannya di halaman.
 	if code := b.Str("voucher_code"); code != "" && b.Num("voucher_discount") > 0 {
@@ -260,9 +271,18 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 
 	orderID := NewOrderID(s.Now())
 	var pay payment
-	if mt != nil {
+	var tpay tripayPayment
+	switch {
+	case tp != nil:
+		tpay, err = s.createTripayPayment(ctx, tp, q, b, orderID, baseURL)
+		pay = payment{url: tpay.paymentURL(), expiry: tpay.expiry}
+		if pay.url != "" && slices.Contains([]string{"bank_transfer", "qris", "cstore"}, q.Method.Type) &&
+			(tpay.tx.PayCode != "" || tpay.tx.QRString != "") {
+			pay.url = "" // kode bayar atau QR tampil di halaman toko
+		}
+	case mt != nil:
 		pay, err = s.createMidtransPayment(ctx, mt, q, b, orderID, baseURL)
-	} else {
+	default:
 		pay, err = s.createPayment(ctx, client, q, b, orderID, baseURL)
 	}
 	if err != nil {
@@ -283,9 +303,12 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.PaymentType = strPtr(q.Method.Type)
 	t.PaymentMethodName = strPtr(q.Method.Name)
 	t.PaymentMethodCode = strPtr(q.Method.Code)
-	if mt != nil {
+	switch {
+	case tp != nil:
+		tpay.fill(&t)
+	case mt != nil:
 		pay.fillMidtrans(&t, orderID)
-	} else {
+	default:
 		t.IpaymuPaymentURL = fit255(pay.url)
 		t.IpaymuSessionID = fit255(pay.session)
 		t.IpaymuVa = fit255(pay.va)
@@ -524,6 +547,9 @@ func fit255(v string) *string {
 // atau midtrans_qr_string, atau dari jawaban gateway bila terlalu panjang
 // untuk kolom itu.
 func QRString(t models.Transaction) string {
+	if IsTripay(t) {
+		return deref(t.TripayQRString)
+	}
 	if IsMidtrans(t) {
 		return midtransQR(t)
 	}

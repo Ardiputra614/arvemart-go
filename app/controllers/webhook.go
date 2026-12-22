@@ -19,6 +19,7 @@ import (
 	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/midtrans"
 	"arvemart-go/app/services/toko"
+	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/vip"
 )
 
@@ -195,6 +196,51 @@ func (h TokoAPI) WebhookMidtrans(c *web.Context) error {
 		return fail(c, 503, "Status belum bisa dikonfirmasi")
 	}
 	return c.JSON(200, web.Map{"status": status, "message": "Midtrans notification processed"})
+}
+
+// WebhookTripay: POST /api/webhook/tripay. X-Callback-Signature (HMAC-
+// SHA256 body mentah dengan private key) wajib cocok; event selain
+// payment_status diabaikan. Status selalu dicek ulang lewat
+// transaction/detail Tripay dengan reference milik pesanan, isi callback
+// tidak pernah dipercaya. Tripay menunggu jawaban {"success": true}.
+func (h TokoAPI) WebhookTripay(c *web.Context) error {
+	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 64<<10))
+	if err != nil {
+		return c.JSON(400, web.Map{"success": false, "message": "Invalid JSON"})
+	}
+	if !h.Svc.Tripay().ValidCallback(raw, c.Header("X-Callback-Signature")) {
+		c.Logger().Warn("Tripay callback: tanda tangan salah")
+		return c.JSON(401, web.Map{"success": false, "message": "Invalid signature"})
+	}
+	if ev := c.Header("X-Callback-Event"); ev != "" && ev != "payment_status" {
+		return c.JSON(200, web.Map{"success": true, "message": "event diabaikan"})
+	}
+	var cb tripay.Callback
+	if err := json.Unmarshal(raw, &cb); err != nil || cb.Reference == "" || cb.MerchantRef == "" {
+		return c.JSON(400, web.Map{"success": false, "message": "Invalid callback"})
+	}
+	ctx := c.Context()
+	t, err := h.Svc.LoadOrder(ctx, cb.MerchantRef)
+	if err != nil || !toko.IsTripay(t) {
+		c.Logger().Info("Tripay callback: pesanan Tripay tidak ditemukan", "order", cb.MerchantRef)
+		return c.JSON(200, web.Map{"success": true, "message": "Transaction not found"})
+	}
+	// Reference di callback harus milik pesanan ini (dicatat saat checkout).
+	if !strings.EqualFold(cb.Reference, deref(t.TripayReference)) {
+		c.Logger().Warn("Tripay callback: reference bukan milik pesanan ini", "order", cb.MerchantRef)
+		return c.JSON(400, web.Map{"success": false, "message": "Reference mismatch"})
+	}
+	status, err := h.Svc.TripayVerify(ctx, t)
+	switch {
+	case errors.Is(err, toko.ErrTripayMismatch):
+		return c.JSON(400, web.Map{"success": false, "message": "Reference mismatch"})
+	case errors.Is(err, toko.ErrTripayAmount):
+		return c.JSON(400, web.Map{"success": false, "message": "Amount mismatch"})
+	case err != nil:
+		c.Logger().Warn("Tripay callback: gagal konfirmasi status", "order", cb.MerchantRef, "error", err)
+		return c.JSON(503, web.Map{"success": false, "message": "Status belum bisa dikonfirmasi"})
+	}
+	return c.JSON(200, web.Map{"success": true, "status": status})
 }
 
 func nullStr(s string) any {

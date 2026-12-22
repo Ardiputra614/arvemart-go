@@ -163,7 +163,7 @@ func (a *Admin) PaymentMethodsPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu atau Midtrans, lihat PAYMENT_GATEWAY) dan biaya per metode",
+	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu, Midtrans atau Tripay, lihat PAYMENT_GATEWAY) dan biaya per metode",
 		Buttons: []Action{{Label: "+ Tambah Metode", URL: "/admin/payment-method/new", Tone: "dark"}},
 		Heads:   []string{"Metode", "Tipe", "Biaya", "Urutan", "Status", "Aksi"}}
 	for _, m := range rows {
@@ -191,7 +191,7 @@ func opts(values ...string) []Opt {
 func (a *Admin) methodForm(c *web.Context) (Form, error) {
 	f := Form{Title: "Tambah Payment Method", Action: "/admin/payment-method", Back: "/admin/payment-method", Multipart: true, Fields: []Field{
 		{Name: "name", Label: "Nama", Type: "text", Required: true},
-		{Name: "code", Label: "Kode metode", Type: "text", Required: true, Help: "Misalnya bca, qris, dana, alfamart. Midtrans: bca, bni, bri, cimb, permata, qris, alfamart, indomaret tampil di halaman toko; kode lain lewat halaman Snap"},
+		{Name: "code", Label: "Kode metode", Type: "text", Required: true, Help: "Misalnya bca, qris, dana, alfamart. Tripay: kode ini dipetakan ke channel Tripay (bca = BCAVA, qris = QRIS) atau tulis kode channel Tripay langsung. Midtrans: bca, bni, bri, cimb, permata, qris, alfamart, indomaret tampil di halaman toko; kode lain lewat halaman Snap"},
 		{Name: "type", Label: "Tipe", Type: "select", Options: opts(paymentTypes...), Value: "bank_transfer"},
 		{Name: "fee_type", Label: "Jenis biaya", Type: "select", Options: opts(feeTypes...), Value: "flat"},
 		{Name: "nominal_fee", Label: "Biaya nominal (Rp)", Type: "number", Step: "any", Min: "0", Value: "0"},

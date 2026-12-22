@@ -84,6 +84,7 @@ Catatan untuk bagian lain:
 - `last_error_code` hanya VARCHAR(10): kode "menunggu callback" disimpan `VIP_PENDIN` (sama dengan hasil potong di Next), sehingga PostgreSQL dan MySQL strict tidak menolak.
 - QRIS yang lebih dari 255 karakter tidak dimasukkan ke `ipaymu_qr_string` (VARCHAR 255) supaya INSERT tidak gagal; nilainya dibaca dari `ipaymu_response`. Kolom tidak diubah.
 - Midtrans (tambahan, Desember 2026) memakai kolom `midtrans_*` yang sudah ada di tabel `transactions`; tidak ada kolom baru. Rinciannya di docs/MIDTRANS.md.
+- Tripay (tambahan, Desember 2026) menambah kolom `tripay_*` dan index `idx_transactions_tripay_reference` lewat migrasi `2026_12_22_000001_kolom_tripay` (hanya menambah). Rinciannya di docs/TRIPAY.md.
 
 **Diuji langsung** di PostgreSQL 16 dan MariaDB 10.11 (mode strict) dengan iPaymu/VIP palsu: checkout, callback iPaymu, potong saldo, order VIP, callback partial dan sukses, halaman detail/invoice/QR, job kedaluwarsa dan kunci jadwal.
 

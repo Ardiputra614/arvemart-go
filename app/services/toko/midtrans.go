@@ -21,6 +21,7 @@ import (
 const (
 	GatewayIPaymu   = "ipaymu"
 	GatewayMidtrans = "midtrans"
+	GatewayTripay   = "tripay"
 )
 
 var (
@@ -32,10 +33,12 @@ var (
 	ErrNotMidtrans = errors.New("pesanan tidak dibuat lewat Midtrans")
 )
 
-// Gateway membaca PAYMENT_GATEWAY: "midtrans" atau "ipaymu" (bawaan).
+// Gateway membaca PAYMENT_GATEWAY: "tripay", "midtrans" atau "ipaymu"
+// (bawaan).
 func Gateway() string {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("PAYMENT_GATEWAY")), GatewayMidtrans) {
-		return GatewayMidtrans
+	switch g := strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_GATEWAY"))); g {
+	case GatewayMidtrans, GatewayTripay:
+		return g
 	}
 	return GatewayIPaymu
 }
@@ -43,16 +46,22 @@ func Gateway() string {
 // IsMidtrans memberi tahu apakah pesanan dibuat lewat Midtrans.
 func IsMidtrans(t models.Transaction) bool { return deref(t.MidtransOrderID) != "" }
 
-// PayVA adalah nomor VA (atau kode bayar gerai Midtrans) pesanan.
+// PayVA adalah nomor VA (atau kode bayar gerai Midtrans/Tripay) pesanan.
 func PayVA(t models.Transaction) string {
+	if IsTripay(t) {
+		return deref(t.TripayPayCode)
+	}
 	if IsMidtrans(t) {
 		return deref(t.MidtransVa)
 	}
 	return deref(t.IpaymuVa)
 }
 
-// PayURL adalah halaman bayar (Snap atau iPaymu redirect) pesanan.
+// PayURL adalah halaman bayar (checkout Tripay, Snap atau iPaymu redirect).
 func PayURL(t models.Transaction) string {
+	if IsTripay(t) {
+		return deref(t.TripayPaymentURL)
+	}
 	if IsMidtrans(t) {
 		return deref(t.MidtransPaymentURL)
 	}
@@ -61,6 +70,9 @@ func PayURL(t models.Transaction) string {
 
 // PayExpiry adalah batas waktu bayar yang tercatat di kolom gateway.
 func PayExpiry(t models.Transaction) *time.Time {
+	if IsTripay(t) {
+		return t.TripayExpiry
+	}
 	if IsMidtrans(t) {
 		return t.MidtransExpiry
 	}
@@ -213,9 +225,17 @@ func (s *Service) MidtransVerify(ctx context.Context, t models.Transaction) (str
 	if st.PaymentType != "" {
 		vals["midtrans_payment_type"] = st.PaymentType
 	}
+	return s.applyStatus(ctx, t, status, vals, st.TransactionID)
+}
+
+// applyStatus menyimpan payment_status hasil cek ulang ke gateway (Midtrans
+// atau Tripay): lunas lewat Settle (bisa membuka lagi pesanan tertutup),
+// pending dan tertutup hanya untuk pesanan yang masih pending. Pesanan yang
+// baru lunas langsung diproses.
+func (s *Service) applyStatus(ctx context.Context, t models.Transaction, status string, vals map[string]any, trxID string) (string, error) {
 	switch status {
 	case "settlement":
-		if err := s.Settle(ctx, t, vals, st.TransactionID); err != nil {
+		if err := s.Settle(ctx, t, vals, trxID); err != nil {
 			return "", err
 		}
 	case "pending":
@@ -223,8 +243,8 @@ func (s *Service) MidtransVerify(ctx context.Context, t models.Transaction) (str
 			return "", err
 		}
 	default:
-		// Ditutup Midtrans (kedaluwarsa, dibatalkan, ditolak): sama dengan
-		// ExpireOrder, dan hanya untuk pesanan yang masih pending.
+		// Ditutup gateway (kedaluwarsa, dibatalkan, ditolak, gagal): sama
+		// dengan ExpireOrder, dan hanya untuk pesanan yang masih pending.
 		vals["digiflazz_status"] = "Gagal"
 		vals["status_message"] = "Pembayaran " + map[string]string{"expired": "kadaluarsa", "cancel": "dibatalkan", "deny": "ditolak", "failed": "gagal"}[status]
 		if _, err := s.Transactions().Where("id", t.ID).Where("payment_status", "pending").Update(ctx, vals); err != nil {
