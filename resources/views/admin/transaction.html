@@ -67,6 +67,17 @@
       </div>
     </form>
     {{end}}
+    {{if $root.NeedsCheck}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/confirm-provider" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+      {{csrf_field $root}}
+      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">Cek pesanan ini di VIP-Reseller</h3>
+      <p class="mt-0 mb-2 text-xs text-gray-600">Jawaban VIP tidak diterima, jadi pesanan tidak dikirim ulang otomatis. Buka riwayat di VIP-Reseller. Kalau pesanan sudah masuk, isi nomor transaksinya di sini. Kalau belum masuk, tekan Force Retry.</p>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <input name="provider_trx_id" class="adm-input" placeholder="Nomor transaksi VIP" required maxlength="100">
+        <button class="adm-btn adm-btn-warn">Sudah masuk</button>
+      </div>
+    </form>
+    {{end}}
     {{if $root.CanForce}}
     <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4" data-confirm="Paksa proses ulang {{.OrderID}} sekarang?">
       {{csrf_field $root}}<input type="hidden" name="back" value="/admin/transaction/{{.OrderID}}">

@@ -148,6 +148,28 @@ func (a *Admin) retryWithNumber(c *web.Context, in *Input) (Out, error) {
 	return Out{Message: "Nomor diperbarui, transaksi diproses ulang", Data: txFull(fresh)}, nil
 }
 
+// confirmProvider mencatat nomor transaksi VIP untuk pesanan yang jawaban
+// provider-nya tidak pernah diterima (kode VIP_CHECK).
+func (a *Admin) confirmProvider(c *web.Context, in *Input) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	trx := in.Str("provider_trx_id")
+	if trx == "" || len(trx) > 100 {
+		return Out{}, failOn(http.StatusBadRequest, "provider_trx_id", "Isi nomor transaksi dari VIP-Reseller")
+	}
+	ok, err := a.Svc.ConfirmProvider(c.Context(), t.ID, trx)
+	if err != nil {
+		return Out{}, err
+	}
+	if !ok {
+		return Out{}, fail(http.StatusConflict, "Transaksi ini tidak sedang menunggu pengecekan")
+	}
+	a.audit(c, "transaction.confirm_provider", "transaction", t.OrderID, nil, web.Map{"provider_trx_id": trx}, nil)
+	return Out{Message: "Nomor transaksi dicatat, statusnya dicek otomatis", Data: web.Map{"order_id": t.OrderID, "provider_trx_id": trx}}, nil
+}
+
 func (a *Admin) TransactionsPage(c *web.Context) error {
 	page := max(1, atoi(c.Query("page"), 1))
 	const per = 10
@@ -240,6 +262,7 @@ func (a *Admin) TransactionPage(c *web.Context) error {
 		"T": t, "JSON": blocks, "RC": rc, "RCText": toko.ErrorDescription(rc),
 		"CanFixNumber": !done && t.PaymentStatus == "settlement" && (rc == "54" || rc == "02"),
 		"CanForce":     !done && (t.DigiflazzStatus == "pending" || t.DigiflazzStatus == "processing") && rc != "54" && rc != "02",
+		"NeedsCheck":   !done && rc == toko.CodeVIPCheck,
 		"Meta":         meta,
 	})
 }

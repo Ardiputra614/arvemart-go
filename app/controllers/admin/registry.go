@@ -26,7 +26,7 @@ func (a *Admin) ops() map[string]Op {
 		"createVoucher": a.createVoucher, "updateVoucher": a.updateVoucher, "deleteVoucher": a.deleteVoucher,
 		"createBanner": a.createBanner, "updateBanner": a.updateBanner, "deleteBanner": a.deleteBanner,
 		"createFaq": a.createFaq, "updateFaq": a.updateFaq, "deleteFaq": a.deleteFaq,
-		"forceRetry": a.forceRetry, "retryWithNumber": a.retryWithNumber,
+		"forceRetry": a.forceRetry, "retryWithNumber": a.retryWithNumber, "confirmProvider": a.confirmProvider,
 		"createProfil": a.createProfil, "updateProfil": a.updateProfil,
 		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true),
 		"createArticle": a.createArticle, "updateArticle": a.updateArticle, "deleteArticle": a.deleteArticle, "toggleArticle": a.toggleArticle,

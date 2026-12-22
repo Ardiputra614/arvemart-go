@@ -189,7 +189,7 @@ func TestReadyzReportsDatabase(t *testing.T) {
 	app, c := setup(t)
 	c.Get("/readyz").AssertOK().AssertSee(`"database":"ok"`)
 	_ = app.DB.SQL().Close()
-	c.Get("/readyz").AssertStatus(503).AssertSee(`"database":"down"`).AssertDontSee("sql:")
+	c.Get("/readyz").AssertStatus(503).AssertSee(`"database":"fail"`).AssertDontSee("sql:")
 }
 
 // Menebak order id beruntun di halaman detail dibatasi.

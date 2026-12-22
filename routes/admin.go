@@ -15,8 +15,7 @@ import (
 // /api/admin (path, method dan bentuk JSON sama dengan arvemart-nextjs).
 // Semuanya hanya untuk superadmin (admin.Guard). Halaman admin selalu
 // noindex dan robots.txt menolak /admin.
-func Admin(app *foundation.App) {
-	r := app.Router
+func Admin(app *foundation.App, r *router.Router) {
 	a := admin.New(app, toko.Of(app))
 
 	// Gambar lokal bila Cloudinary belum diatur (public/uploads di Next).
@@ -206,6 +205,9 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Get("/transaction", a.TransactionsPage).Name("admin.transaction")
 	g.Get("/transaction/{id}", a.TransactionPage)
 	g.Post("/transaction/{id}/retry-with-number", a.Act(a.Op("retryWithNumber"), func(c *web.Context, _ admin.Out) string {
+		return "/admin/transaction/" + c.Param("id")
+	}))
+	g.Post("/transaction/{id}/confirm-provider", a.Act(a.Op("confirmProvider"), func(c *web.Context, _ admin.Out) string {
 		return "/admin/transaction/" + c.Param("id")
 	}))
 

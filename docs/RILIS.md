@@ -1,6 +1,6 @@
 # Rilis: pindah dari arvemart-nextjs ke arvemart-go
 
-Panduan ini untuk memindahkan situs ARVEMART yang sedang berjalan (Next.js) ke versi ARVES GO **di database yang sama**. Tabel dan kolom tidak berubah; migrasi hanya menambah yang belum ada (tabel `migrations`, `schedule_locks`, `app_flags`, kolom dari `lib/migrate.ts` yang belum ada, dan empat index). Jadi versi Next tetap bisa dijalankan lagi di database itu (lihat [Kembali ke Next](#kembali-ke-versi-next)).
+Panduan ini untuk memindahkan situs ARVEMART yang sedang berjalan (Next.js) ke versi ARVES GO **di database yang sama**. Tabel dan kolom tidak berubah; migrasi hanya menambah yang belum ada (tabel `migrations`, `schedule_locks`, `arves_flags`, `user_sessions`, kolom dari `lib/migrate.ts` yang belum ada, dan empat index). Jadi versi Next tetap bisa dijalankan lagi di database itu (lihat [Kembali ke Next](#kembali-ke-versi-next)).
 
 ## 1. Build
 
@@ -18,7 +18,8 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | Env | Isi | Dari .env Next |
 |---|---|---|
 | `APP_ENV` | `production` (`PRODUCTION` juga diterima) | `APP_ENV` |
-| `APP_KEY` | `arves key:generate` (wajib; mengenkripsi sesi). Simpan, jangan diganti tanpa `APP_PREVIOUS_KEYS` | – (pengganti `SECRET_JWT`) |
+| `APP_DEBUG` | `false` (wajib; aplikasi menolak menyala di production bila `true`) | – |
+| `APP_KEY` | `arves key:generate` (wajib; mengenkripsi sesi; kunci lemah ditolak di production). Simpan, jangan diganti tanpa `APP_PREVIOUS_KEYS` | – (pengganti `SECRET_JWT`) |
 | `APP_URL` | `https://arvemart.com` tanpa garis miring di akhir (canonical, sitemap, link email, `notifyUrl` iPaymu) | `APP_URL` / `NEXTAUTH_URL` |
 | `APP_PORT` | port lokal di belakang reverse proxy, misalnya `8080` | – |
 | `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli | – |
@@ -43,14 +44,14 @@ Opsional: `COMPRESS=false` bila reverse proxy sudah mengompres; `SCHEDULE_IN_WEB
 1. **Backup database** (`mysqldump --single-transaction` atau `pg_dump`).
 2. Hentikan aplikasi Next (supaya tidak ada dua aplikasi yang memproses pesanan yang sama).
 3. `./arvemart migrate` — aman di database lama: hanya membuat yang belum ada. Diuji di skema buatan `lib/schema.ts`/`lib/schema-pg.ts` dengan `scripts/uji-skema-lama.py`. Index baru dibuat dengan `CREATE INDEX` biasa (InnoDB dan PostgreSQL tetap melayani baca selama pembuatan; untuk tabel `transactions` yang sangat besar jalankan di jam sepi).
-4. **Sekali saja, hanya bila data lama ditulis dalam WIB** (Next di MySQL memakai `timezone: "+07:00"`, jadi data MySQL dari Next hampir pasti WIB): `./arvemart waktu:utc --dari=+07:00 --yakin`. Perintah ini menggeser semua kolom waktu (termasuk `updated_at`) ke UTC dan menolak dijalankan dua kali (tabel `app_flags`). Untuk PostgreSQL periksa dulu satu transaksi yang jamnya diketahui; jalankan hanya bila tersimpan sebagai WIB.
+4. **Sekali saja, hanya bila data lama ditulis dalam WIB** (Next di MySQL memakai `timezone: "+07:00"`, jadi data MySQL dari Next hampir pasti WIB). Lihat dulu contohnya dengan `./arvemart time:utc --from=+07:00` (tidak mengubah apa pun), lalu jalankan `./arvemart time:utc --from=+07:00 --yes`. Semua tabel digeser ke UTC dalam satu transaksi, jadi kalau gagal di tengah tidak ada yang berubah, dan perintahnya menolak dijalankan dua kali (tabel `arves_flags`). Untuk PostgreSQL periksa dulu satu transaksi yang jamnya diketahui; jalankan hanya bila tersimpan sebagai WIB. Perintah lama `waktu:utc` sudah dihapus; bila pernah dijalankan, `migrate` memindahkan tandanya sehingga `time:utc` menolak menggeser dua kali.
 5. Pengguna perlu masuk ulang sekali (cookie JWT lama tidak dipakai). Password lama tetap berlaku.
 
 ## 4. Jadwal dan antrean
 
 - Bawaan: jadwal (retry tiap menit, kedaluwarsa tiap menit, cek status VIP tiap 5 menit, sync produk tiap 10 menit, laporan ARVE Agent) dan antrean topup berjalan **di proses web**. Kunci jadwal di tabel `schedule_locks` membuat tiap jadwal hanya jalan di satu proses.
 - Saat berhenti (SIGTERM), aplikasi menunggu order yang sedang dikirim ke VIP sampai tersimpan (paling lama 30 detik) sebelum menutup database. Beri systemd/Docker waktu berhenti minimal 45 detik (`TimeoutStopSec=45`, `stop_grace_period: 45s`).
-- Antrean `QUEUE_DRIVER=memory` (bawaan): job yang tertunda hilang saat restart, tetapi setiap transaksi lunas punya `next_retry_at` sehingga jadwal retry tetap memprosesnya. Untuk antrean yang bertahan restart: `QUEUE_DRIVER=database` dan jalankan `./arvemart queue:work` sebagai proses kedua.
+- Antrean `QUEUE_DRIVER=memory` (bawaan): job yang tertunda hilang saat restart, tetapi setiap transaksi lunas punya `next_retry_at` sehingga jadwal retry tetap memprosesnya. Untuk antrean yang bertahan restart: `QUEUE_DRIVER=database` dan jalankan `./arvemart queue:work` sebagai proses kedua (tanpa itu topup dan email verifikasi/reset tidak terkirim).
 - Bila memakai beberapa proses web, cache tampilan per proses bisa telat paling lama 1 menit setelah admin mengubah data.
 
 ## 5. Reverse proxy
@@ -87,13 +88,13 @@ server {
 ## 6. Health check
 
 - `GET /healthz` — proses hidup (tanpa database).
-- `GET /readyz` — 200 bila database bisa dihubungi, 503 bila tidak. Pakai ini untuk load balancer/pemantau.
+- `GET /readyz` — 200 bila database bisa dihubungi, 503 bila tidak (bawaan ARVES GO; juga `/livez`). Pakai ini untuk load balancer/pemantau.
 
 ## 7. Daftar periksa sebelum go-live
 
 Kerjakan di server staging dengan database salinan, lalu sekali lagi di production.
 
-- [ ] `./arvemart migrate` dan (bila perlu) `waktu:utc` sukses; `/readyz` 200.
+- [ ] `./arvemart migrate` dan (bila perlu) `time:utc` sukses; `/readyz` 200.
 - [ ] **iPaymu sandbox** (`IPAYMU_SANDBOX=true`): buat pesanan dengan VA, QRIS, minimarket dan e-wallet; bayar di simulator sandbox; pastikan callback masuk dan status menjadi lunas. **Wajib**: cek status sekarang memakai endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode 1/6 = lunas); lihat log `iPaymu callback` bila status tetap pending. Uji juga callback palsu (`curl` dengan `status=berhasil` tanpa membayar) harus tetap pending.
 - [ ] Pesanan yang dibiarkan kedaluwarsa lalu dibayar (VA sandbox) dibuka lagi dan dikirim.
 - [ ] **Tripay sandbox** (bila `PAYMENT_GATEWAY=tripay`, API key `DEV-...`): ikuti daftar periksa di docs/TRIPAY.md (VA, QRIS, gerai, e-wallet, callback palsu ditolak, kedaluwarsa).
@@ -112,8 +113,8 @@ Kerjakan di server staging dengan database salinan, lalu sekali lagi di producti
 Database tidak diubah bentuknya, jadi rollback cukup mengganti aplikasi:
 
 1. Hentikan arvemart-go (tunggu sampai berhenti sendiri supaya order yang sedang dikirim tersimpan).
-2. **Bila `waktu:utc` sudah dijalankan**, geser waktu kembali ke WIB sebelum Next jalan: `./arvemart waktu:utc --dari=-07:00 --yakin` setelah menghapus penandanya (`DELETE FROM app_flags WHERE name = 'waktu_utc'`). Data yang ditulis arvemart-go (UTC) ikut digeser ke WIB, sesuai cara Next membaca MySQL.
-3. Jalankan lagi aplikasi Next dengan `.env` lamanya. Tabel tambahan (`migrations`, `schedule_locks`, `app_flags`, `jobs`) dan index baru tidak mengganggu Next dan boleh dibiarkan.
+2. **Bila `time:utc` sudah dijalankan**, geser waktu kembali ke WIB sebelum Next jalan: hapus penandanya (`DELETE FROM arves_flags WHERE name = 'utc_times'`), lalu `./arvemart time:utc --from=-07:00 --yes`. Data yang ditulis arvemart-go (UTC) ikut digeser ke WIB, sesuai cara Next membaca MySQL.
+3. Jalankan lagi aplikasi Next dengan `.env` lamanya. Tabel tambahan (`migrations`, `schedule_locks`, `arves_flags`, `user_sessions`, `jobs`) dan index baru tidak mengganggu Next dan boleh dibiarkan.
 4. Pengguna masuk ulang di Next (cookie sesi ARVES tidak dibaca Next).
 5. Pesanan yang dibuat selama arvemart-go berjalan tetap ada di tabel `transactions` yang sama; yang masih `pending`/`processing` diproses job Next seperti biasa.
 
@@ -121,5 +122,5 @@ Selama masa uji coba, simpan backup dari langkah 3 sampai yakin tidak perlu kemb
 
 ## Risiko yang diketahui
 
-- VIP Reseller tidak punya kunci idempotensi: bila permintaan order putus karena jaringan setelah diterima VIP, retry bisa memesan dua kali (perilaku yang sama ada di Next). Pantau monitor admin untuk pesanan `VIP_ERROR` beruntun.
+- VIP Reseller tidak punya kunci idempotensi. Bila jawaban order tidak diterima (batas waktu, koneksi putus, aplikasi mati di tengah jalan), pesanan ditandai `VIP_CHECK` dan **tidak dikirim ulang otomatis**. Admin mendapat WhatsApp dan Telegram, mengecek riwayat di VIP, lalu di halaman transaksi mengisi nomor transaksi VIP (sudah masuk) atau menekan Force Retry (belum masuk).
 - Kode status cek transaksi iPaymu diambil dari dokumentasi API v2; hanya bisa dipastikan dengan sandbox/kunci asli (lihat daftar periksa).

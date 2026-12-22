@@ -17,7 +17,7 @@ type profileForm struct {
 	Name            string `form:"name" validate:"required,max=100"`
 	NoHp            string `form:"no_hp" validate:"required,max=20"`
 	CurrentPassword string `form:"current_password"`
-	NewPassword     string `form:"new_password" validate:"omitempty,min=6,max=100"`
+	NewPassword     string `form:"new_password" validate:"omitempty,min=8,maxbytes=72"`
 }
 
 // Show menampilkan halaman profil.
@@ -49,6 +49,11 @@ func (p ProfileController) Update(c *web.Context) error {
 	}
 	if _, err := models.Users().Where("id", u.ID).Update(ctx, values); err != nil {
 		return err
+	}
+	if values["password"] != nil {
+		if err := logoutOthers(c, p.App.DB); err != nil {
+			return err
+		}
 	}
 	c.Session().Flash("status", "Profil disimpan.")
 	return c.Redirect("/profile")

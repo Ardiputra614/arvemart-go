@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -32,7 +31,7 @@ func setup(t testing.TB, env ...string) (*foundation.App, *arvestest.Client) {
 		t.Setenv("DB_CONNECTION", conn)
 		t.Setenv("DB_DSN", os.Getenv("TEST_DB_DSN"))
 	}
-	t.Setenv("APP_KEY", "base64:"+strings.Repeat("A", 43)+"=")
+	t.Setenv("APP_KEY", "base64:q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=")
 	t.Setenv("APP_ENV", "testing")
 	t.Setenv("MAIL_DRIVER", "log")
 	t.Setenv("LOG_LEVEL", "error")

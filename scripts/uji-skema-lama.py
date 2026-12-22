@@ -72,7 +72,7 @@ def main():
     sql(cli, "INSERT INTO transactions (customer_no, buyer_sku_code, order_id, gross_amount, selling_price, purchase_price, payment_status, digiflazz_status, wa_pembeli, created_at, updated_at) VALUES ('123456', 'ML86', 'ORD-LAMA-1', 21140, 20000, 19000, 'settlement', 'success', '0812', '2026-01-02 10:05:00', '2026-01-02 10:06:00')")
     before = {t: sql(cli, f"SELECT COUNT(*) FROM {t}") for t in ["users", "categories", "services", "products", "transactions"]}
 
-    env = dict(os.environ, DB_CONNECTION=kind, DB_DSN=dsn, APP_KEY="base64:" + "A" * 43 + "=", LOG_LEVEL="error", APP_ENV="production")
+    env = dict(os.environ, DB_CONNECTION=kind, DB_DSN=dsn, APP_KEY="base64:q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=", APP_DEBUG="false", LOG_LEVEL="error", APP_ENV="production")
     for i in range(2):  # kedua kali: tidak ada yang berubah, tidak galat
         r = subprocess.run(["go", "run", ".", "migrate"], cwd=ROOT, env=env, capture_output=True, text=True)
         if r.returncode != 0:
@@ -114,20 +114,20 @@ def main():
         if want is None and not got.startswith("21140"):
             fail.append(f"{stmt} = {got!r}")
     # Waktu lama WIB dipindah ke UTC sekali (docs/RILIS.md).
-    r = subprocess.run(["go", "run", ".", "waktu:utc", "--dari=+07:00", "--yakin"], cwd=ROOT, env=env, capture_output=True, text=True)
+    r = subprocess.run(["go", "run", ".", "time:utc", "--from=+07:00", "--yes"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
-        fail.append(f"waktu:utc gagal: {r.stdout} {r.stderr}")
+        fail.append(f"time:utc gagal: {r.stdout} {r.stderr}")
     else:
         for col, want in [("created_at", "2026-01-02 03:05:00"), ("updated_at", "2026-01-02 03:06:00")]:
             got = sql(cli, f"SELECT {col} FROM transactions WHERE order_id = 'ORD-LAMA-1'")
             if not got.startswith(want):
-                fail.append(f"waktu:utc: transactions.{col} = {got!r}, ingin {want}")
+                fail.append(f"time:utc: transactions.{col} = {got!r}, ingin {want}")
     if fail:
         print("GAGAL:")
         for f in fail:
             print(" -", f)
         sys.exit(1)
-    print("OK: kolom lama ditambah, tabel dan index baru dibuat, data tetap utuh, migrasi bisa diulang, waktu:utc memindah WIB ke UTC")
+    print("OK: kolom lama ditambah, tabel dan index baru dibuat, data tetap utuh, migrasi bisa diulang, time:utc memindah WIB ke UTC")
 
 
 if __name__ == "__main__":

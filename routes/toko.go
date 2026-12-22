@@ -21,8 +21,7 @@ import (
 // Toko mendaftarkan halaman dan API pembeli: katalog, checkout, transaksi,
 // riwayat, webhook pembayaran/provider dan status realtime (tahap 2).
 // URL dan bentuk JSON sama dengan arvemart-nextjs.
-func Toko(app *foundation.App) {
-	r := app.Router
+func Toko(app *foundation.App, r *router.Router) {
 	svc := toko.Setup(app)
 	api := controllers.TokoAPI{App: app, Svc: svc}
 	pages := controllers.TokoPages{App: app, Svc: svc, API: api}
@@ -217,6 +216,9 @@ func trailingSlash(w http.ResponseWriter, r *http.Request) bool {
 	to := strings.TrimRight(p, "/")
 	if to == "" {
 		to = "/"
+	}
+	if !web.IsLocalPath(to) {
+		return false // "/\\situs-lain" dan "/<tab>/situs-lain" dibaca browser sebagai situs lain
 	}
 	if r.URL.RawQuery != "" {
 		to += "?" + r.URL.RawQuery

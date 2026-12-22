@@ -13,8 +13,7 @@ import (
 
 // Konten mendaftarkan blog, FAQ, banner, halaman kebijakan dan laporan
 // untuk ARVE Agent (tahap 4). URL dan bentuk JSON sama dengan arvemart-nextjs.
-func Konten(app *foundation.App) {
-	r := app.Router
+func Konten(app *foundation.App, r *router.Router) {
 	iklan := controllers.IklanDariEnv()
 	blog := controllers.BlogController{App: app, Iklan: iklan}
 	hal := controllers.HalamanController{App: app}

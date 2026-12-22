@@ -35,7 +35,7 @@ type registerForm struct {
 	Name     string `form:"name" validate:"required,max=100"`
 	Email    string `form:"email" validate:"required,email,max=191"`
 	NoHp     string `form:"no_hp" validate:"required,max=20"`
-	Password string `form:"password" validate:"required,min=6,max=100"`
+	Password string `form:"password" validate:"required,min=8,maxbytes=72"`
 }
 
 type loginForm struct {
@@ -50,7 +50,7 @@ type emailForm struct {
 
 type resetForm struct {
 	Token                string `form:"token" validate:"required"`
-	Password             string `form:"password" validate:"required,min=6,max=100,confirmed"`
+	Password             string `form:"password" validate:"required,min=8,maxbytes=72,confirmed"`
 	PasswordConfirmation string `form:"password_confirmation"`
 }
 
@@ -287,6 +287,10 @@ func (a AuthController) Reset(c *web.Context) error {
 	if _, err := database.For[models.PasswordReset](a.App.DB).Where("user_id", r.UserID).Delete(ctx); err != nil {
 		return err
 	}
+	// Siapa pun yang masih masuk dengan password lama dikeluarkan.
+	if err := auth.LogoutEverywhere(ctx, a.App.DB, r.UserID); err != nil {
+		return err
+	}
 	auth.Logout(c)
 	c.Session().Flash("status", "Password berhasil diganti. Silakan masuk dengan password baru.")
 	return c.Redirect("/login")
@@ -307,7 +311,9 @@ func (a AuthController) send(ctx context.Context, to, heading, body, button, lin
 	if err := emailTpl.Execute(&html, map[string]string{"Heading": heading, "Body": body, "Button": button, "Link": link, "App": app}); err != nil {
 		return err
 	}
-	err := a.App.Mailer.Send(ctx, mail.Message{
+	// Lewat antrean: pengunjung tidak menunggu server email, dan lama jawaban
+	// tidak menunjukkan email mana yang terdaftar.
+	err := a.App.MailLater(ctx, mail.Message{
 		To: []string{to}, Subject: heading + " - " + app,
 		HTML: html.String(), Text: body + "\n\n" + link,
 	})

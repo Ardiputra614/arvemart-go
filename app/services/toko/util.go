@@ -108,6 +108,7 @@ var errorCodes = map[string]string{
 	"VIP_FAILED":    "Pesanan ditolak oleh VipReseller",
 	"VIP_PENDING":   "Pesanan sedang diproses VipReseller",
 	"VIP_ERR":       "Terjadi kesalahan saat diproses VipReseller",
+	"VIP_CHECK":     "Hasil belum diketahui: cek riwayat di VipReseller sebelum retry",
 	"INSUFF":        "Saldo provider tidak mencukupi",
 	"NOPROF":        "Konfigurasi aplikasi tidak ditemukan",
 	"ALL_OFFLINE":   "Semua provider sedang offline",
@@ -171,6 +172,7 @@ var pageErrorDescriptions = map[string]string{
 	"VIP_PENDING": "Transaksi sedang diproses VIP-Reseller",
 	"VIP_ERR":     "VIP-Reseller mengembalikan error",
 	"VIP_UNKNOWN": "Status tidak dikenal dari VIP-Reseller",
+	"VIP_CHECK":   "Pesanan sedang dicek admin ke provider",
 }
 
 // PageErrorDescription menjelaskan kode error untuk pembeli.

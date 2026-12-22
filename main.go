@@ -23,7 +23,6 @@ import (
 	_ "github.com/go-sql-driver/mysql" // DB_CONNECTION=mysql atau mariadb
 	_ "github.com/jackc/pgx/v5/stdlib" // DB_CONNECTION=postgres
 
-	"arvemart-go/app/console"
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/providers"
 	"arvemart-go/app/services/toko"
@@ -70,7 +69,6 @@ func newApp() (*foundation.App, error) {
 	routes.RootFiles(app, publicFS)
 	routes.Web(app)
 	providers.Register(app)
-	console.Register(app)
 	return app, nil
 }
 
