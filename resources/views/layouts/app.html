@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{seo_tags .}}
+  <meta name="csrf-token" content="{{csrf_token .}}">
+  <link rel="stylesheet" href="{{asset "app.css"}}">
+  <script src="{{asset "js/arves.js"}}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="{{route "home"}}">
+        {{with .Profil.Logo}}<img src="{{.}}" alt="" width="32" height="32">{{end}}
+        <span>{{.Profil.ApplicationName}}</span>
+      </a>
+      <nav class="nav">
+        {{with .User}}
+          <a href="{{route "profile"}}">{{.Name}}</a>
+          <form method="post" action="{{route "logout"}}">{{csrf_field $}}<button class="link">Keluar</button></form>
+        {{else}}
+          <a href="{{route "login"}}">Masuk</a>
+          <a class="btn" href="{{route "register"}}">Daftar</a>
+        {{end}}
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">{{template "content" .}}</main>
+  <footer class="foot">© {{.Profil.ApplicationName}}</footer>
+</body>
+</html>

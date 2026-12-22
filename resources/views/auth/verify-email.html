@@ -1,0 +1,13 @@
+<div class="auth">
+  <h1>Cek email kamu</h1>
+  {{template "components/flash" .}}
+  <div class="card">
+    <p>Kami mengirim link verifikasi{{with .Email}} ke <strong>{{.}}</strong>{{end}}. Link berlaku 1 jam.</p>
+  </div>
+  <form method="post" action="/verify-email" class="card form">
+    {{csrf_field .}}
+    <label>Email <input type="email" name="email" value="{{.Email}}" required autocomplete="email"></label>
+    <small class="err">{{error . "email"}}</small>
+    <button class="btn">Kirim ulang link</button>
+  </form>
+</div>

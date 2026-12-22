@@ -1,0 +1,16 @@
+<div class="auth">
+  <h1>Daftar</h1>
+  <form method="post" action="/register" class="card form">
+    {{csrf_field .}}
+    <label>Nama <input name="name" value="{{old . "name"}}" required maxlength="100" autocomplete="name"></label>
+    <small class="err">{{error . "name"}}</small>
+    <label>Email <input type="email" name="email" value="{{old . "email"}}" required autocomplete="email"></label>
+    <small class="err">{{error . "email"}}</small>
+    <label>Nomor HP / WhatsApp <input type="tel" name="no_hp" value="{{old . "no_hp"}}" required maxlength="20" autocomplete="tel"></label>
+    <small class="err">{{error . "no_hp"}}</small>
+    <label>Password <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+    <small class="err">{{error . "password"}}</small>
+    <button class="btn">Daftar</button>
+    <p>Sudah punya akun? <a href="{{route "login"}}">Masuk</a></p>
+  </form>
+</div>

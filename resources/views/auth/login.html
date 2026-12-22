@@ -1,0 +1,15 @@
+<div class="auth">
+  <h1>Masuk</h1>
+  {{template "components/flash" .}}
+  <form method="post" action="/login" class="card form">
+    {{csrf_field .}}
+    <label>Email <input type="email" name="email" value="{{old . "email"}}" required autocomplete="email"></label>
+    <small class="err">{{error . "email"}}</small>
+    <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+    <small class="err">{{error . "password"}}</small>
+    <label class="check"><input type="checkbox" name="remember" value="1"> Ingat saya</label>
+    <button class="btn">Masuk</button>
+    <p><a href="{{route "password.request"}}">Lupa password?</a></p>
+    <p>Belum punya akun? <a href="{{route "register"}}">Daftar</a></p>
+  </form>
+</div>

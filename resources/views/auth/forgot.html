@@ -1,0 +1,11 @@
+<div class="auth">
+  <h1>Lupa password</h1>
+  {{template "components/flash" .}}
+  <form method="post" action="/forgot-password" class="card form">
+    {{csrf_field .}}
+    <label>Email <input type="email" name="email" value="{{old . "email"}}" required autocomplete="email"></label>
+    <small class="err">{{error . "email"}}</small>
+    <button class="btn">Kirim link reset</button>
+    <p><a href="{{route "login"}}">Kembali ke halaman masuk</a></p>
+  </form>
+</div>
