@@ -42,6 +42,9 @@ func setup(t testing.TB, env ...string) (*foundation.App, *arvestest.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Didaftarkan sebelum RefreshDatabase supaya ditutup setelah tabelnya
+	// dihapus. Di database asli jumlah koneksinya terbatas.
+	t.Cleanup(func() { _ = app.DB.Close() })
 	arvestest.RefreshDatabase(t, app.DB)
 	return app, arvestest.New(t, routes.Handler(app))
 }
