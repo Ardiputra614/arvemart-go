@@ -103,6 +103,7 @@ Catatan untuk bagian lain:
 
 **Sengaja berbeda:**
 
+- Kategori, FAQ, provider, voucher dan kategori blog memakai ARVES Panel: tampilannya berbeda, isian dan aturannya sama. Alamat formulir tambah menjadi `/admin/.../create`.
 - Hanya `superadmin` (API Next juga menerima peran `admin`, padahal halaman admin Next hanya untuk superadmin). Tamu: halaman dialihkan ke `/login`, API 401; pengguna lain dan superadmin nonaktif: halaman dialihkan ke `/`, API 403.
 - Kode status HTTP bermakna (404, 409, 422 dengan `errors` per kolom, 502, 503) menggantikan 400 untuk semua kesalahan; bentuk JSON tetap. Pesan kesalahan database tidak dikirim ke browser.
 - Dashboard menghitung transaksi `settlement` dan `success` (Next hanya `success`, sehingga omzet selalu 0). Tombol laporan membuat CSV di `/admin/dashboard/report?from=&to=` (Next memanggil `/api/admin/report` yang tidak ada).

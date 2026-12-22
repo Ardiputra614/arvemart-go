@@ -410,6 +410,7 @@ var navItems = []NavItem{
 	{"/admin/vouchers", "Voucher", "ticket", false},
 	{"/admin/topup", "Top up", "wallet", false},
 	{"/admin/blog", "Blog", "feather", false},
+	{"/admin/blog/categories", "Kategori blog", "folder", false},
 	{"/admin/blog/comments", "Komentar", "chat", false},
 	{"/admin/monitor", "Monitor Provider", "chart", false},
 }

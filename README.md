@@ -63,7 +63,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 |---|---|
 | `routes/web.go` | URL akun dan beranda |
 | `routes/admin.go` | URL admin: halaman `/admin/...`, API `/api/admin/...` (hanya superadmin) dan `/uploads/...` |
-| `app/controllers/admin/` | admin: satu logika per aksi dipakai form HTML dan API JSON, upload gambar, audit log |
+| `app/controllers/admin/` | admin: tabel sederhana lewat ARVES Panel (`panel.go`); halaman lain satu logika per aksi untuk form HTML dan API JSON, upload gambar, audit log |
 | `app/sanitasi/` | satu-satunya jalan menampilkan HTML (lewat `htmlclean` ARVES GO, ditambah kelas CSS TipTap) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
@@ -186,6 +186,7 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 - **Perbaiki data lalu proses ulang:** di detail transaksi (web `/admin/transaction/{order}` dan aplikasi admin), User ID, Server/Zone ID atau nomor HP yang salah bisa diganti lalu dikirim lagi. Hanya untuk pesanan lunas yang pasti tidak diterima atau tidak diselesaikan provider (`VIP_FAILED`, `VIP_ERR`, `VIP_ERROR`, `INSUFF`, `NOPROF`, `CUTOFF`, kode lama 54/02). Ditolak untuk pesanan sukses, sedang dikirim, sudah diterima VIP (`VIP_PENDIN`), belum diketahui (`VIP_CHECK`), terisi sebagian, dan pascabayar. Saldo yang sudah dikembalikan dipotong lagi. **Force Retry** pada pesanan yang sudah diterima VIP hanya mengecek statusnya, tidak mengirim ulang. Aturannya ada di `app/services/toko/edit.go`.
 - **Nomor tujuan dua input:** form toko, topup admin dan perbaiki nomor memakai `toko.JoinCustomerNo`. Produk Game Feature disimpan "User ID (Zone)" lalu dikirim ke VIP sebagai `data_no` dan `data_zone` terpisah (`toko.SplitZone`, juga membaca format lama topup admin "ID|Zone"); produk prepaid tetap digabung tanpa pemisah.
 - **Metode bayar Tripay:** di **Payment Method**, tombol **Samakan dengan Tripay** mengambil channel dan biaya dari akun Tripay (lihat [docs/TRIPAY.md](docs/TRIPAY.md)).
+- **ARVES Panel** dipakai untuk Kategori, FAQ, Provider, Voucher dan Kategori blog (`app/controllers/admin/panel.go`): cari, urutkan, ekspor CSV, dan pulihkan data terhapus. Halaman lain memakai tampilan admin toko; menunya sama di keduanya.
 - **API JSON** di `/api/admin/...` memakai path, method dan bentuk JSON yang sama dengan `arvemart-nextjs`. Dari browser yang sudah login, kirim header `X-CSRF-Token`.
 - **Sync produk dan hitung ulang margin** memanggil logika toko yang sama dengan jadwal (`app/services/toko`).
 - **Upload gambar** (JPG, PNG, WebP, GIF, maksimal 5 MB; SVG ditolak) ke Cloudinary bila `CLOUDINARY_*` diisi, gambar lama dihapus lewat `public_id`. Semua unggahan masuk ke folder `arvemart/...` (mis. `arvemart/services/2026/12`), supaya tidak tercampur web lain di akun yang sama; ganti lewat `CLOUDINARY_FOLDER`. Gambar lama tidak dipindah. Tanpa Cloudinary, gambar disimpan di `UPLOAD_DIR` (bawaan `storage/uploads`) dan dilayani di `/uploads/...`; di Docker pakai Cloudinary atau pasang volume yang bisa ditulis di `/app/storage`.

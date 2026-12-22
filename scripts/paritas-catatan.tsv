@@ -21,6 +21,11 @@ POST /api/blog/views	sengaja berbeda		View dihitung sekali per IP per 24 jam, cr
 POST /api/blog/comments	sengaja berbeda		Butuh token CSRF dari browser; anti spam; email komentator tidak dikirim balik.
 POST /api/blog/ratings	sengaja berbeda		Butuh token CSRF dari browser.
 GET /api/admin/dashboard/stats	sengaja berbeda		Omzet menghitung status settlement dan success (Next hanya success sehingga selalu 0).
+PAGE /admin/blog/categories	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/categories	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/faq	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/providers	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. Provider tidak bisa dihapus, hanya dinonaktifkan.
+PAGE /admin/vouchers	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
 PAGE /admin/whatsapp	sengaja berbeda		wa-gateway satu nomor (status, QR, kode pairing, logout, kirim tes); tambah/hapus perangkat WA engine tidak ada.
 PAGE /history/{orderid}	sama		Invoice berupa halaman cetak (/history/{id}/invoice), QR dibuat di server.
 PAGE /blog/story/{slug}	sama		Navigasi halaman cerita lewat ?halaman=N (link biasa, terbaca mesin pencari).

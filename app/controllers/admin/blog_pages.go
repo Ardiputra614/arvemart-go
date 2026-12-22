@@ -139,56 +139,6 @@ func (a *Admin) ArticleForm(c *web.Context) error {
 	return a.showForm(c, f, nil, nil)
 }
 
-func (a *Admin) BlogCategoriesPage(c *web.Context) error {
-	rows, err := a.blogCats().OrderBy("order").OrderBy("id").Get(c.Context())
-	if err != nil {
-		return err
-	}
-	l := List{Title: "Kategori Blog", Subtitle: "Dipakai artikel dan cerita",
-		Buttons: []Action{{Label: "+ Tambah Kategori", URL: "/admin/blog/categories/new", Tone: "dark"}},
-		Heads:   []string{"Nama", "Tipe", "Urutan", "Status", "Aksi"}}
-	for _, r := range rows {
-		st := yesNo(r.IsActive, "Aktif", "Nonaktif")
-		l.Rows = append(l.Rows, Row{
-			Cells: []Cell{{Text: r.Name, Sub: r.Slug}, {Text: r.Type}, {Text: itoa(r.Order)}, {Badge: st.Text, Tone: st.Tone}},
-			Actions: []Action{
-				{Label: "Edit", URL: editURL("/admin/blog/categories", r.ID), Tone: "warn"},
-				{Label: "Delete", URL: "/admin/blog/categories/" + i64(r.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus kategori " + r.Name + "?"},
-			},
-		})
-	}
-	return a.render(c, "admin/list", "Kategori Blog", web.Map{"List": l})
-}
-
-func (a *Admin) blogCatForm(c *web.Context) (Form, error) {
-	f := Form{Title: "Tambah Kategori Blog", Action: "/admin/blog/categories", Back: "/admin/blog/categories", Fields: []Field{
-		{Name: "name", Label: "Nama", Type: "text", Required: true},
-		{Name: "slug", Label: "Slug", Type: "text", Help: "Huruf kecil, angka dan tanda hubung. Kosongkan untuk dibuat dari nama."},
-		{Name: "type", Label: "Tipe", Type: "select", Options: []Opt{{"both", "Artikel dan cerita"}, {"article", "Artikel"}, {"story", "Cerita"}}, Value: "both"},
-		{Name: "order", Label: "Urutan", Type: "number", Value: "0"},
-		{Name: "description", Label: "Deskripsi", Type: "textarea", Rows: 3},
-		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
-	}}
-	if id := idParam(c, "id"); id > 0 {
-		r, err := find(c.Context(), a.blogCats(), id, "Kategori tidak ditemukan")
-		if err != nil {
-			return f, web.Abort(http.StatusNotFound, "Kategori tidak ditemukan")
-		}
-		f.Title, f.Action = "Edit Kategori Blog", "/admin/blog/categories/"+i64(r.ID)
-		f.Fields[0].Value, f.Fields[1].Value, f.Fields[2].Value, f.Fields[3].Value = r.Name, r.Slug, r.Type, itoa(r.Order)
-		f.Fields[4].Value, f.Fields[5].Checked = deref(r.Description), r.IsActive
-	}
-	return f, nil
-}
-
-func (a *Admin) BlogCatForm(c *web.Context) error {
-	f, err := a.blogCatForm(c)
-	if err != nil {
-		return err
-	}
-	return a.showForm(c, f, nil, nil)
-}
-
 func (a *Admin) CommentsPage(c *web.Context) error {
 	rows, err := a.commentQuery(c).Limit(500).Get(c.Context())
 	if err != nil {

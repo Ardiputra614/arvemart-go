@@ -57,18 +57,18 @@ func (a *Admin) reads() map[string]func(*web.Context) (Out, error) {
 
 func (a *Admin) forms() map[string]func(*web.Context) (Form, error) {
 	return map[string]func(*web.Context) (Form, error){
-		"product": a.productForm, "margin": a.marginForm, "service": a.serviceForm, "category": a.categoryForm,
-		"provider": a.providerForm, "payment-method": a.methodForm, "user": a.userForm, "voucher": a.voucherForm,
-		"banner": a.bannerForm, "faq": a.faqForm, "article": a.articleForm, "blog-category": a.blogCatForm, "story": a.storyForm,
+		"product": a.productForm, "margin": a.marginForm, "service": a.serviceForm,
+		"payment-method": a.methodForm, "user": a.userForm,
+		"banner": a.bannerForm, "article": a.articleForm, "story": a.storyForm,
 	}
 }
 
 func (a *Admin) pages() map[string]web.Handler {
 	return map[string]web.Handler{
-		"services": a.ServicesPage, "categories": a.CategoriesPage, "providers": a.ProvidersPage,
-		"payment-method": a.PaymentMethodsPage, "users": a.UsersPage, "vouchers": a.VouchersPage,
-		"banners": a.BannersPage, "faq": a.FaqPage, "blog/articles": a.ArticlesPage,
-		"blog/categories": a.BlogCategoriesPage, "blog/stories": a.StoriesPage,
+		"services":       a.ServicesPage,
+		"payment-method": a.PaymentMethodsPage, "users": a.UsersPage,
+		"banners": a.BannersPage, "blog/articles": a.ArticlesPage,
+		"blog/stories": a.StoriesPage,
 	}
 }
 

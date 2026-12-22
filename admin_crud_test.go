@@ -39,20 +39,19 @@ func TestAdminCategoriesFaqVouchersCRUD(t *testing.T) {
 		t.Fatal("kategori harus soft delete")
 	}
 
-	// Kategori lewat form halaman.
+	// Kategori lewat ARVES Panel.
 	c.Post("/admin/categories", arvestest.Form{"name": "Pulsa", "is_active": "1"}).AssertRedirect("/admin/categories")
-	c.Get("/admin/categories").AssertSee("Pulsa", "Category berhasil ditambahkan")
-	r := c.Post("/admin/categories", arvestest.Form{"name": ""})
-	if r.Code != 400 || !strings.Contains(r.Body, "Category name wajib diisi") {
-		t.Fatalf("form kosong = %d", r.Code)
-	}
+	c.Get("/admin/categories").AssertSee("Pulsa", "Kategori disimpan", "Layanan")
+	c.Post("/admin/categories", arvestest.Form{"name": ""}).AssertStatus(422).AssertSee("wajib diisi")
+	c.Post("/admin/categories", arvestest.Form{"name": "Pulsa"}).AssertStatus(422).AssertSee("sudah dipakai kategori lain")
 	pulsa, _ := database.For[models.Category](e.app.DB).Where("name", "Pulsa").First(ctx)
-	c.Post(fmt.Sprintf("/admin/categories/%d", pulsa.ID), arvestest.Form{"name": "Pulsa & Data", "is_active": "0"}).AssertRedirect("/admin/categories")
+	c.Post(fmt.Sprintf("/admin/categories/%d", pulsa.ID), arvestest.Form{"name": "Pulsa & Data", "is_active": ""}).AssertRedirect("/admin/categories")
 	pulsa, _ = database.For[models.Category](e.app.DB).Find(ctx, pulsa.ID)
 	if pulsa.Name != "Pulsa & Data" || pulsa.IsActive {
 		t.Fatalf("form edit = %+v", pulsa)
 	}
 	c.Post(fmt.Sprintf("/admin/categories/%d/delete", pulsa.ID), nil).AssertRedirect("/admin/categories")
+	c.Get("/admin/categories?trashed=only").AssertSee("Pulsa &amp; Data", "Pulihkan")
 
 	// FAQ: validasi 422 dengan errors, urutan, hapus permanen.
 	c.JSON("POST", "/api/admin/faq", map[string]any{"question": ""}).AssertStatus(422).AssertSee(`"code":"VALIDATION_ERROR"`, `"question":"Pertanyaan wajib diisi"`, `"answer":"Jawaban wajib diisi"`)
@@ -83,13 +82,21 @@ func TestAdminCategoriesFaqVouchersCRUD(t *testing.T) {
 		"valid_from": "2026-12-01", "valid_until": "2099-12-31"}).AssertStatus(422).AssertSee("Kode voucher sudah dipakai")
 	vid := int(v["id"].(float64))
 	c.JSON("PUT", fmt.Sprintf("/api/admin/vouchers/%d", vid), map[string]any{"discount_value": 200}).AssertStatus(422)
+	// Form panel: isian sama dengan API, tanggal tengah malam WIB tetap sama.
+	c.Get(fmt.Sprintf("/admin/vouchers/%d/edit", vid)).AssertSee(`value="2026-12-01"`, `value="2099-12-31"`, `value="10000"`)
+	c.Post("/admin/vouchers", arvestest.Form{"code": "hemat10", "discount_type": "percentage", "discount_value": "150", "max_uses": "0",
+		"valid_from": "2026-12-01", "valid_until": "2026-11-01"}).AssertStatus(422).
+		AssertSee("Kode voucher sudah dipakai", "Diskon persen maksimal 100", "Max pakai minimal 1", "Tanggal berakhir harus setelah tanggal mulai")
+	c.Post("/admin/vouchers", arvestest.Form{"code": "X", "discount_type": "fixed", "discount_value": "2.000", "max_uses": "1",
+		"valid_from": "2026-12-01", "valid_until": "2099-01-01"}).AssertStatus(422).AssertSee("tulis tanpa titik")
 	c.Post(fmt.Sprintf("/admin/vouchers/%d", vid), arvestest.Form{"code": "hemat20", "discount_type": "fixed", "discount_value": "2000",
-		"min_purchase": "0", "max_uses": "3", "valid_from": "2026-12-01", "valid_until": "2099-01-01", "is_active": "1"}).AssertRedirect("/admin/vouchers")
+		"min_purchase": "15.000", "max_uses": "3", "valid_from": "2026-12-01", "valid_until": "2099-01-01", "is_active": "1"}).AssertRedirect("/admin/vouchers")
 	got, _ := database.For[models.Voucher](e.app.DB).Find(ctx, vid)
-	if got.Code != "HEMAT20" || got.DiscountType != "fixed" || got.MaxUses != 3 {
+	if got.Code != "HEMAT20" || got.DiscountType != "fixed" || got.MaxUses != 3 || got.MinPurchase != 15000 ||
+		got.ValidFrom.UTC().Format("2006-01-02 15:04") != "2026-11-30 17:00" {
 		t.Fatalf("voucher form = %+v", got)
 	}
-	c.Get("/admin/vouchers").AssertSee("HEMAT20", "Rp 2.000")
+	c.Get("/admin/vouchers").AssertSee("HEMAT20", "Rp 2.000", "15.000", "2026-12-01")
 	c.JSON("DELETE", fmt.Sprintf("/api/admin/vouchers/%d", vid), nil).AssertOK()
 	if n, _ := database.For[models.Voucher](e.app.DB).Count(ctx); n != 0 {
 		t.Fatal("voucher tidak terhapus")
@@ -120,10 +127,16 @@ func TestAdminProvidersAndPaymentMethods(t *testing.T) {
 	if r["message"] != "Provider dinonaktifkan" || r["data"].(map[string]any)["is_active"] != false {
 		t.Fatalf("toggle = %v", r)
 	}
-	c.Post(fmt.Sprintf("/admin/providers/%d/toggle", pid), nil).AssertRedirect("/admin/providers")
-	c.Get("/admin/providers").AssertSee("Provider diaktifkan")
-	c.Post(fmt.Sprintf("/admin/providers/%d", pid), arvestest.Form{"name": "vipreseller", "display_name": "VIP", "api_url": "https://x", "config": "{bukan json"}).
-		AssertStatus(422).AssertSee("Config harus objek JSON")
+	c.Post(fmt.Sprintf("/admin/providers/%d", pid), arvestest.Form{"name": "vipreseller", "display_name": "VIP", "api_url": "https://x.test/api", "config": "{bukan json"}).
+		AssertStatus(422).AssertSee("harus objek JSON")
+	c.Post(fmt.Sprintf("/admin/providers/%d", pid), arvestest.Form{"name": fmt.Sprint(vip["name"]), "display_name": "VIP", "api_url": "https://x.test/api", "config": "", "is_active": "1"}).
+		AssertRedirect("/admin/providers")
+	if p, _ := database.For[models.Provider](e.app.DB).Find(ctx, int64(pid)); !p.IsActive || p.DisplayName != "VIP" || deref(p.Config) != "{}" {
+		t.Fatalf("provider = %+v", p)
+	}
+	// Provider dipakai transaksi lama: panel tidak menghapusnya.
+	c.Post(fmt.Sprintf("/admin/providers/%d/delete", pid), nil).AssertStatus(403)
+	c.Get("/admin/providers").AssertSee("VIP").AssertDontSee("Hapus data ini?")
 
 	// Metode bayar: tipe/fee divalidasi, hapus = nonaktif.
 	c.JSON("POST", "/api/admin/payment-method", map[string]any{"name": "OVO", "code": "ovo", "type": "pulsa"}).AssertStatus(422).AssertSee("Type harus salah satu dari")

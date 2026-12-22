@@ -15,8 +15,8 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 
 | Status | Jumlah |
 |---|---|
-| sama | 185 |
-| sengaja berbeda | 29 |
+| sama | 180 |
+| sengaja berbeda | 34 |
 | belum | 0 |
 | **total** | 214 |
 
@@ -28,25 +28,25 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 | `/admin/banners` | app/admin/banners/page.jsx | sama | GET /admin/banners |  |
 | `/admin/blog` | app/admin/blog/page.jsx | sama | GET /admin/blog |  |
 | `/admin/blog/articles` | app/admin/blog/articles/page.jsx | sama | GET /admin/blog/articles |  |
-| `/admin/blog/categories` | app/admin/blog/categories/page.jsx | sama | GET /admin/blog/categories |  |
+| `/admin/blog/categories` | app/admin/blog/categories/page.jsx | sengaja berbeda | GET /admin/blog/categories | Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. |
 | `/admin/blog/comments` | app/admin/blog/comments/page.jsx | sama | GET /admin/blog/comments |  |
 | `/admin/blog/stories` | app/admin/blog/stories/page.jsx | sama | GET /admin/blog/stories |  |
-| `/admin/categories` | app/admin/categories/page.jsx | sama | GET /admin/categories |  |
+| `/admin/categories` | app/admin/categories/page.jsx | sengaja berbeda | GET /admin/categories | Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. |
 | `/admin/dashboard` | app/admin/dashboard/page.jsx | sama | GET /admin/dashboard |  |
-| `/admin/faq` | app/admin/faq/page.jsx | sama | GET /admin/faq |  |
+| `/admin/faq` | app/admin/faq/page.jsx | sengaja berbeda | GET /admin/faq | Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. |
 | `/admin/margin` | app/admin/margin/page.jsx | sama | GET /admin/margin |  |
 | `/admin/monitor` | app/admin/monitor/page.jsx | sama | GET /admin/monitor |  |
 | `/admin/payment-method` | app/admin/payment-method/page.jsx | sama | GET /admin/payment-method |  |
 | `/admin/products` | app/admin/products/page.jsx | sama | GET /admin/products |  |
 | `/admin/profil-aplikasi` | app/admin/profil-aplikasi/page.jsx | sama | GET /admin/profil-aplikasi |  |
 | `/admin/profile` | app/admin/profile/page.jsx | sama | GET /admin/profile |  |
-| `/admin/providers` | app/admin/providers/page.jsx | sama | GET /admin/providers |  |
+| `/admin/providers` | app/admin/providers/page.jsx | sengaja berbeda | GET /admin/providers | Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. Provider tidak bisa dihapus, hanya dinonaktifkan. |
 | `/admin/services` | app/admin/services/page.jsx | sama | GET /admin/services |  |
 | `/admin/topup` | app/admin/topup/page.jsx | sama | GET /admin/topup |  |
 | `/admin/topup/{slug}` | app/admin/topup/[slug]/page.jsx | sama | GET /admin/topup/{slug} |  |
 | `/admin/transaction` | app/admin/transaction/page.jsx | sama | GET /admin/transaction |  |
 | `/admin/users` | app/admin/users/page.jsx | sama | GET /admin/users |  |
-| `/admin/vouchers` | app/admin/vouchers/page.jsx | sama | GET /admin/vouchers |  |
+| `/admin/vouchers` | app/admin/vouchers/page.jsx | sengaja berbeda | GET /admin/vouchers | Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. |
 | `/admin/whatsapp` | app/admin/whatsapp/page.jsx | sengaja berbeda | GET /admin/whatsapp | wa-gateway satu nomor (status, QR, kode pairing, logout, kirim tes); tambah/hapus perangkat WA engine tidak ada. |
 | `/blog` | app/blog/page.jsx | sama | GET /blog |  |
 | `/blog/story` | app/blog/story/page.jsx | sama | GET /blog/story |  |
