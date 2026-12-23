@@ -194,10 +194,20 @@ func adminPages(g *router.Router, a *admin.Admin) {
 			g.Post(base+"/{id}/delete", act(del, "/admin"+base))
 		}
 	}
-	crud("/services", "services", "service", "createService", "updateService", "deleteService", a.ServiceForm, a.ServiceForm)
+	// Layanan dulu, lalu produknya: sesudah tambah layanan langsung ke halaman produknya.
+	g.Get("/services", a.Page("services"))
+	g.Get("/services/new", a.ServiceForm)
+	g.Get("/services/{id}/edit", a.ServiceForm)
+	g.Post("/services", a.Save(a.Op("createService"), a.FormOf("service"), a.AfterCreateService))
+	g.Post("/services/{id}", save("updateService", "service", "/admin/services"))
+	g.Post("/services/{id}/delete", act("deleteService", "/admin/services"))
+	g.Get("/services/{id}/products", a.ServiceProductsPage)
+	g.Post("/services/{id}/products", a.ToServiceProducts(a.Op("linkProducts")))
+	g.Post("/services/{id}/products/remove", a.ToServiceProducts(a.Op("unlinkProducts")))
 	crud("/categories", "categories", "category", "createCategory", "updateCategory", "deleteCategory", a.CategoryForm, a.CategoryForm)
 	crud("/providers", "providers", "provider", "createProvider", "updateProvider", "", a.ProviderForm, a.ProviderForm)
 	g.Post("/providers/{id}/toggle", act("toggleProvider", "/admin/providers"))
+	g.Post("/payment-method/sync-tripay", act("syncTripayMethods", "/admin/payment-method"))
 	crud("/payment-method", "payment-method", "payment-method", "createMethod", "updateMethod", "deleteMethod", a.MethodForm, a.MethodForm)
 	crud("/users", "users", "user", "createUser", "updateUser", "deleteUser", a.UserForm, a.UserForm)
 	crud("/vouchers", "vouchers", "voucher", "createVoucher", "updateVoucher", "deleteVoucher", a.VoucherForm, a.VoucherForm)

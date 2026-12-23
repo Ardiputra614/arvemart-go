@@ -427,11 +427,18 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 	for _, p := range existing {
 		bySku[p.BuyerSKUCode] = p
 	}
+	inherit, err := s.serviceSlugs(ctx, existing)
+	if err != nil {
+		return err
+	}
 	var inserts []models.Product
 	var synced []any
 	for _, p := range fresh {
 		old, ok := bySku[p.BuyerSKUCode]
 		if !ok {
+			if slug := inherit[kelompok(p)]; slug != "" {
+				p.Slug = slug
+			}
 			inserts = append(inserts, p)
 			continue
 		}
@@ -469,6 +476,43 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		}
 	}
 	return nil
+}
+
+// kelompok menyatukan produk sejenis: tipe katalog, kategori, brand dan jenis.
+// Kosong bila terlalu umum untuk ditebak layanannya.
+func kelompok(p models.Product) string {
+	if (p.Category == "" || p.Category == "Umum") && (p.Brand == "" || p.Brand == "-") {
+		return ""
+	}
+	return strings.Join([]string{p.ProductType, p.Category, p.Brand, p.Type}, "\x00")
+}
+
+// serviceSlugs memetakan kelompok produk ke slug layanan yang sudah dipakai
+// admin, supaya nominal baru dari provider ikut tampil di layanan itu.
+// Kelompok yang tersebar di dua layanan atau lebih tidak ditebak.
+func (s *Service) serviceSlugs(ctx context.Context, existing []models.Product) (map[string]string, error) {
+	services, err := database.For[models.Service](s.DB).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	isService := map[string]bool{}
+	for _, v := range services {
+		isService[v.Slug] = true
+	}
+	out, mixed := map[string]string{}, map[string]bool{}
+	for _, p := range existing {
+		k := kelompok(p)
+		if k == "" || !isService[p.Slug] || mixed[k] {
+			continue
+		}
+		if prev, ok := out[k]; ok && prev != p.Slug {
+			mixed[k] = true
+			delete(out, k)
+			continue
+		}
+		out[k] = p.Slug
+	}
+	return out, nil
 }
 
 func (s *Service) savePasca(ctx context.Context, fresh []models.Product, d *SyncData) error {

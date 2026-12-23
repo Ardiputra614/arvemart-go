@@ -8,6 +8,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
 )
 
 // Metode pembayaran (app/api/admin/payment-method).
@@ -166,6 +167,10 @@ func (a *Admin) PaymentMethodsPage(c *web.Context) error {
 	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu, Midtrans atau Tripay, lihat PAYMENT_GATEWAY) dan biaya per metode",
 		Buttons: []Action{{Label: "+ Tambah Metode", URL: "/admin/payment-method/new", Tone: "dark"}},
 		Heads:   []string{"Metode", "Tipe", "Biaya", "Urutan", "Status", "Aksi"}}
+	if a.Svc.ActiveGateway() == toko.GatewayTripay {
+		l.Buttons = append([]Action{{Label: "Samakan dengan Tripay", URL: "/admin/payment-method/sync-tripay", Post: true, Tone: "warn",
+			Confirm: "Ambil channel dan biaya dari Tripay? Metode yang tidak ada di akun Tripay akan dinonaktifkan."}}, l.Buttons...)
+	}
 	for _, m := range rows {
 		st := yesNo(m.IsActive, "Aktif", "Nonaktif")
 		acts := []Action{{Label: "Edit", URL: editURL("/admin/payment-method", m.ID), Tone: "warn"}}

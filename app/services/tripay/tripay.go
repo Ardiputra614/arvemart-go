@@ -364,6 +364,53 @@ func MapStatus(t Transaction) string {
 	return ""
 }
 
+// Fee adalah biaya channel: rupiah tetap (flat) dan persen.
+type Fee struct {
+	Flat    json.Number `json:"flat"`
+	Percent json.Number `json:"percent"` // di total_fee dikirim sebagai teks
+}
+
+// Values mengembalikan biaya sebagai angka.
+func (f Fee) Values() (flat, percent float64) {
+	flat, _ = f.Flat.Float64()
+	percent, _ = f.Percent.Float64()
+	return flat, percent
+}
+
+// PaymentChannel adalah satu channel yang tersedia untuk merchant.
+type PaymentChannel struct {
+	Group       string `json:"group"`
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	FeeMerchant Fee    `json:"fee_merchant"`
+	FeeCustomer Fee    `json:"fee_customer"`
+	IconURL     string `json:"icon_url"`
+	Active      bool   `json:"active"`
+}
+
+// PaymentChannels membaca channel merchant (GET /merchant/payment-channel).
+func (c *Client) PaymentChannels(ctx context.Context) ([]PaymentChannel, error) {
+	code, raw, err := c.do(ctx, http.MethodGet, "/merchant/payment-channel", nil)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Success bool             `json:"success"`
+		Message string           `json:"message"`
+		Data    []PaymentChannel `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, errors.New("jawaban Tripay tidak terbaca")
+	}
+	if code >= 300 || !r.Success {
+		if r.Message == "" {
+			r.Message = strconv.Itoa(code)
+		}
+		return nil, fmt.Errorf("Tripay: %s", r.Message)
+	}
+	return r.Data, nil
+}
+
 // Callback adalah isi callback Tripay. Hanya dipakai untuk tahu transaksi
 // mana yang dicek ulang.
 type Callback struct {

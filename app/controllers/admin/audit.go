@@ -22,6 +22,7 @@ const (
 	AuditProfilUpdate    = "profil_aplikasi.update"
 	AuditTxForceRetry    = "transaction.force_retry"
 	AuditSettingsUpdated = "settings.update"
+	AuditProductService  = "product.service"
 )
 
 // audit mencatat aksi admin ke tabel audit_logs seperti createAuditLog di
