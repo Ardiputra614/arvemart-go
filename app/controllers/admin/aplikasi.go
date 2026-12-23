@@ -173,7 +173,7 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, toko.Jakarta).UTC()
 	// Grafik 7 hari (WIB); hari terakhir adalah hari ini.
 	start := midnight.AddDate(0, 0, -6)
-	paidWeek, err := a.txs().Select("id", "paid_at", "gross_amount", "profit").
+	paidWeek, err := a.txs().Select("id", "paid_at", "gross_amount", "profit", "digiflazz_status", "last_error_code").
 		WhereIn("payment_status", paidStatuses...).Where("paid_at", ">=", start).Limit(50000).Get(ctx)
 	if err != nil {
 		return a.jsonErr(c, err)
@@ -181,6 +181,7 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	var orders [7]int
 	var revenue [7]float64
 	var profit float64
+	var success, failed int
 	for _, t := range paidWeek {
 		if t.PaidAt == nil {
 			continue
@@ -188,8 +189,17 @@ func (a *Admin) AppSummary(c *web.Context) error {
 		i := min(6, max(0, int(t.PaidAt.Sub(start)/(24*time.Hour))))
 		orders[i]++
 		revenue[i] += t.GrossAmount
-		if i == 6 && t.Profit != nil {
-			profit += *t.Profit
+		if i == 6 {
+			if t.Profit != nil {
+				profit += *t.Profit
+			}
+			switch {
+			case strings.EqualFold(t.DigiflazzStatus, "success") || strings.EqualFold(t.DigiflazzStatus, "sukses"):
+				success++
+			case strings.EqualFold(t.DigiflazzStatus, "failed") || strings.EqualFold(t.DigiflazzStatus, "gagal") ||
+				(t.LastErrorCode != nil && *t.LastErrorCode == toko.CodeVIPCheck):
+				failed++
+			}
 		}
 	}
 	days := make([]web.Map, 7)
@@ -220,7 +230,7 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	}
 	return c.JSON(http.StatusOK, web.Map{
 		"app_name": p.ApplicationName, "saldo_vip": p.SaldoVip, "two_factor_on": on,
-		"today": web.Map{"orders": orders[6], "revenue": revenue[6], "profit": profit},
+		"today": web.Map{"orders": orders[6], "revenue": revenue[6], "profit": profit, "success": success, "failed": failed},
 		"week":  days, "processing": jobs, "problems": briefs(bad), "recent": briefs(recent),
 	})
 }
