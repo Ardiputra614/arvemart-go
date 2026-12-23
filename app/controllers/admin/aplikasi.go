@@ -213,9 +213,10 @@ func (a *Admin) AppSummary(c *web.Context) error {
 // AppNotifications: GET /api/app/notifikasi?sejak=RFC3339. Aplikasi
 // memeriksa berkala; "now" dipakai sebagai "sejak" berikutnya.
 func (a *Admin) AppNotifications(c *web.Context) error {
-	// Detik penuh: MySQL menyimpan waktu tanpa pecahan detik. Jendela
-	// [sejak, now) membuat pesanan tidak terlewat dan tidak muncul dua kali.
-	ctx, now := c.Context(), time.Now().UTC().Truncate(time.Second)
+	// MySQL membulatkan waktu ke detik penuh. Batas jendela [sejak, now)
+	// ditahan satu detik ke belakang, jadi pesanan tidak terlewat dan tidak
+	// muncul dua kali.
+	ctx, now := c.Context(), time.Now().UTC().Truncate(time.Second).Add(-time.Second)
 	out := web.Map{"now": now.Format(time.RFC3339), "paid": []web.Map{}, "problems": []web.Map{}}
 	since, err := time.Parse(time.RFC3339, c.Query("sejak"))
 	if err != nil {

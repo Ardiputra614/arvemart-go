@@ -191,7 +191,7 @@ func TestAppUrusanHarian(t *testing.T) {
 	if sum["today"].(map[string]any)["orders"].(float64) != 1 {
 		t.Fatalf("ringkasan: %v", sum["today"])
 	}
-	time.Sleep(1100 * time.Millisecond) // jendela notifikasi per detik penuh
+	time.Sleep(3100 * time.Millisecond) // jendela notifikasi per detik penuh, ditahan 1 detik
 	var notif map[string]any
 	c.Get("/api/app/notifikasi?sejak=" + url.QueryEscape(since)).AssertOK().AssertJSON(&notif)
 	if len(notif["paid"].([]any)) != 1 {
