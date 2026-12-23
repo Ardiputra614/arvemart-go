@@ -21,9 +21,9 @@ import (
 // Toko mendaftarkan halaman dan API pembeli: katalog, checkout, transaksi,
 // riwayat, webhook pembayaran/provider dan status realtime (tahap 2).
 // URL dan bentuk JSON sama dengan arvemart-nextjs.
-func Toko(app *foundation.App, r *router.Router) {
+func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 	svc := toko.Setup(app)
-	api := controllers.TokoAPI{App: app, Svc: svc}
+	api := controllers.TokoAPI{App: app, Svc: svc, Guard: guard}
 	pages := controllers.TokoPages{App: app, Svc: svc, API: api}
 	f := frontFor(app)
 

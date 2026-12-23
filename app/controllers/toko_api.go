@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/foundation"
 	"github.com/Ardiputra614/arves-go/web"
@@ -18,8 +19,9 @@ import (
 // TokoAPI melayani API publik katalog dan transaksi dengan path dan bentuk
 // JSON yang sama dengan app/api di arvemart-nextjs.
 type TokoAPI struct {
-	App *foundation.App
-	Svc *toko.Service
+	App   *foundation.App
+	Svc   *toko.Service
+	Guard *auth.Guard
 }
 
 func atoiDefault(s string, def int) int {

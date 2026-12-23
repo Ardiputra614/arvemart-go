@@ -28,7 +28,10 @@ import (
 // lewat email, yang disimpan hanya hash SHA-256 di email_verifieds dan
 // password_resets, dan berlaku 1 jam. Link lama /verify?token= dan
 // /reset-password?token= tetap berlaku.
-type AuthController struct{ App *foundation.App }
+type AuthController struct {
+	App   *foundation.App
+	Guard *auth.Guard // batas tebakan password per akun, satu untuk seluruh app
+}
 
 const tokenTTL = time.Hour
 
@@ -105,13 +108,17 @@ func (AuthController) ShowLogin(c *web.Context) error {
 }
 
 // Login memeriksa password. Pesan salah sama untuk email dan password
-// supaya orang lain tidak bisa menebak akun yang terdaftar.
+// supaya orang lain tidak bisa menebak akun yang terdaftar. Tebakan dibatasi
+// per akun (Guard), selain batas per IP di rutenya.
 func (a AuthController) Login(c *web.Context) error {
 	var f loginForm
 	if err := c.Validate(&f); err != nil {
 		return err
 	}
 	email := strings.ToLower(strings.TrimSpace(f.Email))
+	if wait := a.Guard.Allow(c, email); wait > 0 {
+		return fieldError("email", PesanTunggu(wait))
+	}
 	u, err := models.Users().Where("email", email).First(c.Context())
 	hash := auth.DummyHash
 	if err == nil {
@@ -122,6 +129,7 @@ func (a AuthController) Login(c *web.Context) error {
 	if !auth.Check(hash, f.Password) || err != nil {
 		return fieldError("email", "Email atau password salah")
 	}
+	a.Guard.Passed(c, email)
 	if !u.EmailVerified {
 		c.Session().Flash("status", "Email belum diverifikasi. Cek email kamu atau kirim ulang link di bawah.")
 		return c.Redirect("/verify-email?email=" + url.QueryEscape(email))
@@ -337,7 +345,13 @@ func (a AuthController) Reset(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := models.Users().Where("id", r.UserID).Update(ctx, map[string]any{"password": hash}); err != nil {
+	u, err := models.Users().Find(ctx, r.UserID)
+	if database.IsNotFound(err) { // akunnya sudah dihapus
+		return fieldError("password", "Link reset tidak valid atau sudah kedaluwarsa. Minta link baru.")
+	} else if err != nil {
+		return err
+	}
+	if _, err := models.Users().Where("id", u.ID).Update(ctx, map[string]any{"password": hash}); err != nil {
 		return err
 	}
 	if _, err := database.For[models.PasswordReset](a.App.DB).Where("user_id", r.UserID).Delete(ctx); err != nil {
@@ -348,6 +362,7 @@ func (a AuthController) Reset(c *web.Context) error {
 		return err
 	}
 	auth.Logout(c)
+	a.Guard.Passed(c, u.Email) // pemilik akun bisa masuk walau orang lain menghabiskan jatah tebakan
 	c.Session().Flash("status", "Password berhasil diganti. Silakan masuk dengan password baru.")
 	return c.Redirect("/login")
 }

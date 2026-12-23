@@ -8,6 +8,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 	qrcode "github.com/skip2/go-qrcode"
 
+	"arvemart-go/app/controllers"
 	"arvemart-go/app/models"
 )
 
@@ -46,8 +47,8 @@ func (a *Admin) security(c *web.Context, msg string, recovery []string) error {
 // Kode cadangan hanya tampil di jawaban ini.
 func (a *Admin) EnableTwoFactor(c *web.Context) error {
 	in, u := read(c), me(c)
-	if !auth.Check(u.Password, in.Raw("password")) {
-		return a.security(c, "Password salah", nil)
+	if msg := a.wrongPassword(c, u.Password, in.Raw("password")); msg != "" {
+		return a.security(c, msg, nil)
 	}
 	recovery, ok, err := auth.EnableTwoFactor(c.Context(), a.App.DB, u.ID, in.Str("kode"))
 	if err != nil {
@@ -66,8 +67,8 @@ func (a *Admin) EnableTwoFactor(c *web.Context) error {
 // DisableTwoFactor mematikan 2FA; butuh password dan kode yang berlaku.
 func (a *Admin) DisableTwoFactor(c *web.Context) error {
 	in, u := read(c), me(c)
-	if !auth.Check(u.Password, in.Raw("password")) {
-		return a.security(c, "Password salah", nil)
+	if msg := a.wrongPassword(c, u.Password, in.Raw("password")); msg != "" {
+		return a.security(c, msg, nil)
 	}
 	ok, err := auth.CheckTwoFactor(c.Context(), a.App.DB, u.ID, in.Str("kode"))
 	if err == auth.ErrTwoFactorPaused {
@@ -87,6 +88,19 @@ func (a *Admin) DisableTwoFactor(c *web.Context) error {
 	a.audit(c, "user.2fa_off", "user", u.ID, nil, nil, nil)
 	c.Session().Flash("status", "Verifikasi dua langkah dimatikan")
 	return c.Redirect("/admin/keamanan")
+}
+
+// wrongPassword memeriksa password yang diketik ulang dan mengembalikan
+// pesan salahnya, atau "" bila benar. Tebakan dibatasi per pengguna.
+func (a *Admin) wrongPassword(c *web.Context, hash, typed string) string {
+	if wait := a.Guard.AllowUser(c); wait > 0 {
+		return controllers.PesanTunggu(wait)
+	}
+	if !auth.Check(hash, typed) {
+		return "Password salah"
+	}
+	a.Guard.PassedUser(c)
+	return ""
 }
 
 // newSession mengeluarkan perangkat lain dan memberi browser ini kunci baru.

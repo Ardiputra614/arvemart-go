@@ -42,8 +42,10 @@ func pageOnly(mw func(http.Handler) http.Handler) func(http.Handler) http.Handle
 
 func halaman(app *foundation.App, r *router.Router) {
 	home := controllers.HomeController{App: app}
-	a := controllers.AuthController{App: app}
-	p := controllers.ProfileController{App: app}
+	// Satu penjaga untuk semua tempat yang memeriksa password.
+	guard := auth.NewGuard(auth.GuardOptions{})
+	a := controllers.AuthController{App: app, Guard: guard}
+	p := controllers.ProfileController{App: app, Guard: guard}
 
 	r.Get("/", home.Index).Name("home")
 	r.Get("/sitemap.xml", home.Sitemap).Name("sitemap")
@@ -73,8 +75,8 @@ func halaman(app *foundation.App, r *router.Router) {
 		l.Post("/reset-password", a.Reset).Name("password.update")
 	})
 
-	Toko(app, r)
-	Admin(app, r)
+	Toko(app, r, guard)
+	Admin(app, r, guard)
 	Konten(app, r)
 
 	r.Group("", func(g *router.Router) {

@@ -106,6 +106,7 @@ Kerjakan di server staging dengan database salinan, lalu sekali lagi di producti
 - [ ] **SMTP**: daftar akun baru, email verifikasi masuk dan linknya berlaku; lupa password dan reset berhasil. Link verifikasi yang dikirim aplikasi lama masih berlaku sampai kedaluwarsa.
 - [ ] Telegram (bila dipakai): pesan gagal topup masuk.
 - [ ] Login dengan akun lama (user dan superadmin), buka `/admin`.
+- [ ] Batas tebakan password: salah ketik 5 kali untuk satu akun di jendela penyamaran, percobaan berikutnya menampilkan "Terlalu banyak percobaan", sedangkan dari jaringan lain (misalnya data seluler) akun itu masih bisa masuk. Bila jaringan lain ikut ditolak setelah 5 kali, `TRUSTED_PROXIES` salah dan semua pengunjung terbaca sebagai satu alamat.
 - [ ] SEO: `https://arvemart.com/robots.txt` **tidak** berisi `Disallow: /` (hanya terjadi bila `APP_ENV` bukan production), `/sitemap.xml` berisi layanan, blog dan halaman kebijakan; kirim ulang sitemap di Google Search Console. `/ads.txt` dan `/favicon.ico` tersedia.
 - [ ] Laporan ARVE Agent (bila dipakai): `./arvemart arve:laporan --tanggal=<kemarin>`.
 

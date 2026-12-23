@@ -37,6 +37,8 @@ import (
 type Admin struct {
 	App *foundation.App
 	Svc *toko.Service
+	// Guard membatasi tebakan password, sama dengan yang dipakai login toko.
+	Guard *auth.Guard
 	// Cloud dan WA membuat klien dari env; tes bisa menggantinya.
 	Cloud func() *cloudinary.Client
 	WA    func() *wa.Client
@@ -47,9 +49,9 @@ type Admin struct {
 }
 
 // New membuat Admin untuk app.
-func New(app *foundation.App, svc *toko.Service) *Admin {
+func New(app *foundation.App, svc *toko.Service, guard *auth.Guard) *Admin {
 	return &Admin{
-		App: app, Svc: svc,
+		App: app, Svc: svc, Guard: guard,
 		Cloud:     cloudinary.FromEnv,
 		WA:        func() *wa.Client { return wa.FromEnv(app.Logger) },
 		UploadDir: uploadDirFromEnv(),
