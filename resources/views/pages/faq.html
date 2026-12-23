@@ -1,5 +1,5 @@
 {{range .JSONLD}}<script type="application/ld+json">{{.}}</script>{{end}}
-<div class="mx-auto max-w-3xl">
+<div class="mx-auto max-w-3xl px-3 py-6">
   <h1 class="mb-6 text-center text-2xl font-bold">Frequently Asked Questions</h1>
   {{if .FAQ}}
   <div class="space-y-3">
@@ -14,6 +14,6 @@
     {{end}}
   </div>
   {{else}}
-  <p class="text-center text-slate-500">Tidak ada FAQ</p>
+  <p class="text-center text-gray-400">Tidak ada FAQ</p>
   {{end}}
 </div>
