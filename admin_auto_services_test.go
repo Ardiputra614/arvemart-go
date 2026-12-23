@@ -24,6 +24,10 @@ func TestAdminCreatesServicesFromProducts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Data contoh menyalin brand Mobile Legends ke token PLN.
+	if _, err := database.For[models.Product](db).Where("slug", "token-pln").Update(ctx, map[string]any{"brand": "PLN"}); err != nil {
+		t.Fatal(err)
+	}
 	add("T5", "Telkomsel 5.000", "telkomsel-5-000", "Pulsa", "TELKOMSEL", "prepaid")
 	add("TD1", "Telkomsel Data 1GB", "telkomsel-data-1gb", "Data", "TELKOMSEL", "prepaid")
 	add("FF70", "Free Fire 70", "free-fire-70", "Free Fire", "Free Fire", "gamefeature")
