@@ -2,8 +2,11 @@ package vip
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +70,29 @@ func TestPostAndOrder(t *testing.T) {
 	}
 	if _, err := c.Post(context.Background(), "/rusak", nil); err == nil {
 		t.Fatal("jawaban bukan JSON harus error")
+	}
+}
+
+func TestOnlyIPv4(t *testing.T) {
+	var from string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		from = r.RemoteAddr
+		_, _ = w.Write([]byte(`{"result":true}`))
+	}))
+	defer srv.Close() // 127.0.0.1
+	t.Setenv("VIP_RESELLER_BASE_URL", srv.URL)
+	if _, err := FromEnv().Post(context.Background(), "/profile", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(from, "127.0.0.1:") {
+		t.Fatalf("alamat pengirim = %s", from)
+	}
+
+	// Alamat IPv6 harus ditolak sebelum dihubungi, juga di mesin tanpa IPv6.
+	t.Setenv("VIP_RESELLER_BASE_URL", "http://[::1]:9")
+	_, err := FromEnv().Post(context.Background(), "/profile", nil)
+	var addr *net.AddrError
+	if !errors.As(err, &addr) || !NotSent(err) {
+		t.Fatalf("IPv6 harus ditolak sebelum terkirim, err = %v", err)
 	}
 }
