@@ -3,6 +3,7 @@ package toko
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -61,13 +62,15 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 			continue // slug diatur admin, atau layanannya sudah dihapus
 		}
 		name := serviceName(p)
-		key := Slug(name)
-		if key == "" {
+		base := Slug(name)
+		if base == "" {
 			if !linked {
 				res.Skipped++
 			}
 			continue
 		}
+		// Sosmed dan produk lain tidak dicampur walau brand-nya sama.
+		key := base + "\x00" + strconv.FormatBool(p.ProductType == SyncSocialMedia)
 		g := groups[key]
 		if g == nil {
 			g = &group{name: name}
@@ -87,7 +90,8 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		if len(g.free) == 0 {
 			continue
 		}
-		slug := key
+		slug, _, _ := strings.Cut(key, "\x00")
+		base := slug
 		if slices.Contains(reserved, slug) {
 			slug += "-top-up"
 		}
@@ -102,7 +106,7 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 			target = slug
 		default:
 			for _, v := range live {
-				if Slug(v.Name) == key {
+				if Slug(v.Name) == base {
 					target = v.Slug
 					break
 				}

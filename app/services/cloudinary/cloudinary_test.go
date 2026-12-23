@@ -27,6 +27,17 @@ func TestSignAndPublicID(t *testing.T) {
 	}
 }
 
+func TestFromEnvFolder(t *testing.T) {
+	t.Setenv("CLOUDINARY_FOLDER", "")
+	if got := FromEnv().Folder; got != "arvemart" {
+		t.Errorf("bawaan = %q", got)
+	}
+	t.Setenv("CLOUDINARY_FOLDER", " /toko-uji/ ")
+	if got := FromEnv().Folder; got != "toko-uji" {
+		t.Errorf("env = %q", got)
+	}
+}
+
 func TestUploadAndDestroy(t *testing.T) {
 	var destroyed string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -39,12 +50,12 @@ func TestUploadAndDestroy(t *testing.T) {
 			for _, k := range []string{"folder", "overwrite", "use_filename", "unique_filename", "timestamp"} {
 				params[k] = r.FormValue(k)
 			}
-			if r.FormValue("api_key") != "KEY" || r.FormValue("signature") != Sign(params, "SECRET") || params["folder"] != "banners/2026/03" {
+			if r.FormValue("api_key") != "KEY" || r.FormValue("signature") != Sign(params, "SECRET") || params["folder"] != "arvemart/banners/2026/03" {
 				w.WriteHeader(401)
 				_, _ = w.Write([]byte(`{"error":{"message":"Invalid Signature"}}`))
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]string{"secure_url": "https://res.cloudinary.com/toko/image/upload/v1/banners/2026/03/a.png", "public_id": "banners/2026/03/a"})
+			_ = json.NewEncoder(w).Encode(map[string]string{"secure_url": "https://res.cloudinary.com/toko/image/upload/v1/arvemart/banners/2026/03/a.png", "public_id": "arvemart/banners/2026/03/a"})
 		case "/toko/image/destroy":
 			_ = r.ParseForm()
 			destroyed = r.FormValue("public_id")
@@ -52,13 +63,13 @@ func TestUploadAndDestroy(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := &Client{CloudName: "toko", APIKey: "KEY", APISecret: "SECRET", BaseURL: srv.URL, HTTP: srv.Client(),
+	c := &Client{CloudName: "toko", APIKey: "KEY", APISecret: "SECRET", BaseURL: srv.URL, HTTP: srv.Client(), Folder: "arvemart",
 		Now: func() time.Time { return time.Date(2026, 3, 5, 0, 0, 0, 0, time.UTC) }}
 	res, err := c.Upload(context.Background(), []byte("png"), "a.png", "banners")
-	if err != nil || res.PublicID != "banners/2026/03/a" {
+	if err != nil || res.PublicID != "arvemart/banners/2026/03/a" {
 		t.Fatalf("Upload = %+v %v", res, err)
 	}
-	if err := c.Destroy(context.Background(), res.PublicID); err != nil || destroyed != "banners/2026/03/a" {
+	if err := c.Destroy(context.Background(), res.PublicID); err != nil || destroyed != "arvemart/banners/2026/03/a" {
 		t.Fatalf("Destroy = %v %q", err, destroyed)
 	}
 	c.APISecret = "SALAH"

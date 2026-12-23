@@ -161,7 +161,7 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 - **Metode bayar Tripay:** di **Payment Method**, tombol **Samakan dengan Tripay** mengambil channel dan biaya dari akun Tripay (lihat [docs/TRIPAY.md](docs/TRIPAY.md)).
 - **API JSON** di `/api/admin/...` memakai path, method dan bentuk JSON yang sama dengan `arvemart-nextjs`. Dari browser yang sudah login, kirim header `X-CSRF-Token`.
 - **Sync produk dan hitung ulang margin** memanggil logika toko yang sama dengan jadwal (`app/services/toko`).
-- **Upload gambar** (JPG, PNG, WebP, GIF, maksimal 5 MB; SVG ditolak) ke Cloudinary bila `CLOUDINARY_*` diisi, gambar lama dihapus lewat `public_id`. Tanpa Cloudinary, gambar disimpan di `UPLOAD_DIR` (bawaan `storage/uploads`) dan dilayani di `/uploads/...`; di Docker pakai Cloudinary atau pasang volume yang bisa ditulis di `/app/storage`.
+- **Upload gambar** (JPG, PNG, WebP, GIF, maksimal 5 MB; SVG ditolak) ke Cloudinary bila `CLOUDINARY_*` diisi, gambar lama dihapus lewat `public_id`. Semua unggahan masuk ke folder `arvemart/...` (mis. `arvemart/services/2026/12`), supaya tidak tercampur web lain di akun yang sama; ganti lewat `CLOUDINARY_FOLDER`. Gambar lama tidak dipindah. Tanpa Cloudinary, gambar disimpan di `UPLOAD_DIR` (bawaan `storage/uploads`) dan dilayani di `/uploads/...`; di Docker pakai Cloudinary atau pasang volume yang bisa ditulis di `/app/storage`.
 - **Ukuran gambar di toko:** logo dan banner Cloudinary diminta dengan transformasi di path URL (`f_auto,q_auto` dan lebar sesuai tempatnya, lihat `app/controllers/gambar.go`; di view: `{{gambar .Logo 400}}`), sehingga HP tidak mengunduh file asli. Gambar lokal, SVG dan URL lain dipakai apa adanya. Bila akun Cloudinary menyalakan *Strict transformations*, izinkan transformasi itu.
 - **Audit log:** aksi penting (pengguna, sync produk, margin, profil aplikasi, force retry, top up cash, dll.) dicatat di tabel `audit_logs` beserta IP dan user agent.
 - **Artikel dan kebijakan:** HTML disimpan apa adanya, ditampilkan setelah dibersihkan (`app/sanitasi`: tanpa script, iframe, event handler, style inline, link `javascript:` atau `//host`; link ke situs lain diberi `nofollow`).
@@ -184,4 +184,4 @@ Di `/admin/notifikasi-hp` unggah `google-services.json` (aplikasi Android dengan
 
 Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens` dan `push_*`).
 
-Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next) dan `UPLOAD_DIR`.
+Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next), `CLOUDINARY_FOLDER` (bawaan `arvemart`) dan `UPLOAD_DIR`.

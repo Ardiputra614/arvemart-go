@@ -27,7 +27,7 @@ func TestAdminCloudinaryUploads(t *testing.T) {
 	r := multipartReq(t, c, "POST", "/api/admin/banners", map[string]string{"title": "Promo", "link": "/mobile-legends", "order": "1"},
 		map[string][]byte{"image": pngBytes}, true).AssertStatus(201)
 	b := jsonMap(t, r)["data"].(map[string]any)
-	if !strings.HasPrefix(b["image"].(string), "https://res.cloudinary.com/toko/image/upload/v1/banners/"+month+"/img") || b["image_public_id"] != "banners/"+month+"/img1" {
+	if !strings.HasPrefix(b["image"].(string), "https://res.cloudinary.com/toko/image/upload/v1/arvemart/banners/"+month+"/img") || b["image_public_id"] != "arvemart/banners/"+month+"/img1" {
 		t.Fatalf("banner = %v", b)
 	}
 	bid := int(b["id"].(float64))
@@ -44,11 +44,11 @@ func TestAdminCloudinaryUploads(t *testing.T) {
 	multipartReq(t, c, "POST", fmt.Sprintf("/admin/banners/%d", bid), map[string]string{"title": "Promo 2", "is_active": "1"},
 		map[string][]byte{"image": pngBytes}, false).AssertRedirect("/admin/banners")
 	ups, gone := cloud.state()
-	if len(ups) != 2 || strings.Join(gone, ",") != "banners/"+month+"/img1" {
+	if len(ups) != 2 || strings.Join(gone, ",") != "arvemart/banners/"+month+"/img1" {
 		t.Fatalf("upload %v hapus %v", ups, gone)
 	}
 	got, _ := database.For[models.Banner](e.app.DB).Find(ctx, bid)
-	if got.Title != "Promo 2" || deref(got.ImagePublicID) != "banners/"+month+"/img2" {
+	if got.Title != "Promo 2" || deref(got.ImagePublicID) != "arvemart/banners/"+month+"/img2" {
 		t.Fatalf("banner setelah edit = %+v", got)
 	}
 	// Hapus gambar saja, lalu hapus banner.
@@ -70,7 +70,7 @@ func TestAdminCloudinaryUploads(t *testing.T) {
 	multipartReq(t, c, "PUT", fmt.Sprintf("/api/admin/services/%d", s.svc.ID), map[string]string{"is_popular": "0"},
 		map[string][]byte{"logo": pngBytes, "icon": pngBytes}, true).AssertOK()
 	svc, _ := database.For[models.Service](e.app.DB).Find(ctx, s.svc.ID)
-	if !strings.Contains(deref(svc.Logo), "services/"+month) || !strings.Contains(deref(svc.Icon), "services/"+month) || svc.IsPopular {
+	if !strings.Contains(deref(svc.Logo), "arvemart/services/"+month) || !strings.Contains(deref(svc.Icon), "services/"+month) || svc.IsPopular {
 		t.Fatalf("layanan = %+v", svc)
 	}
 	// Logo lama layanan (URL Cloudinary tanpa public_id) dihapus dari URL-nya.

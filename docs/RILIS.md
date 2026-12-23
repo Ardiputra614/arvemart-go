@@ -33,6 +33,7 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `WA_GATEWAY_URL`, `WA_GATEWAY_KEY`, `WA_ADMIN` | wa-gateway (`https://wa.arvepos.com`) dan kuncinya | `WA_ENGINE_URL` (diganti) |
 | `MAIL_DRIVER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP email verifikasi dan reset | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`/`APP_PASSWORD_GMAIL`, `SYSTEM_EMAIL` |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | sama dengan Next | sama |
+| `CLOUDINARY_FOLDER` | tidak ada | opsional, bawaan `arvemart` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_GAGAL`, `TELEGRAM_CHAT_GANGGUAN` | opsional | sama |
 
 Tidak dipakai lagi: `SECRET_KEY`, `SECRET_JWT`, `REDIS_URL`, `COOKIE_DOMAIN`, `NEXT_PUBLIC_*`, `FRONTEND_URL`, `WA_ENGINE_URL`.
