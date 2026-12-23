@@ -5,9 +5,9 @@ import "testing"
 func TestUkuranGambar(t *testing.T) {
 	const c = "https://res.cloudinary.com/toko/image/upload/"
 	for _, k := range []struct {
-		masuk        string
+		masuk         string
 		lebar, tinggi int
-		keluar       string
+		keluar        string
 	}{
 		{c + "v1/logo/ml.png", 400, 0, c + "f_auto,q_auto,c_limit,w_400/v1/logo/ml.png"},
 		{c + "v1/banner/a.jpg", 1280, 720, c + "f_auto,q_auto,c_fill,g_auto,w_1280,h_720/v1/banner/a.jpg"},
