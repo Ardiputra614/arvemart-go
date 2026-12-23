@@ -56,6 +56,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
 | `routes/aplikasi.go` | API aplikasi Android admin `/api/app` |
+| `app/services/push` | notifikasi HP lewat Firebase |
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
@@ -171,6 +172,10 @@ APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra61
 - Token dicabut saat logout, ganti atau reset password, 2FA dinyalakan atau dimatikan, peran/status akun diubah, atau lewat `/admin/keamanan` → **Cabut**.
 - `POST /api/app/topup/{slug}` memakai `request_id`, jadi kirim ulang tidak membuat order kedua.
 
-Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens`).
+### Notifikasi HP (Firebase)
+
+Di `/admin/notifikasi-hp` unggah `google-services.json` (aplikasi Android dengan nama paket `id.arve.arvemart_admin`) dan berkas service account dari Firebase console, lalu isi batas saldo VIP. Kredensial disimpan terenkripsi dengan `APP_KEY` dan tidak bisa diunduh lagi; APK tidak perlu dibangun ulang. Server memeriksa kejadian tiap menit (jadwal `push:kirim`): pesanan baru dibayar, pesanan gagal/perlu dicek, saldo VIP menipis dan saldo VIP bertambah. Tiap jenis bisa dimatikan di aplikasi, dan HP yang keluar atau dicabut tidak dikirimi lagi.
+
+Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens` dan `push_*`).
 
 Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next) dan `UPLOAD_DIR`.

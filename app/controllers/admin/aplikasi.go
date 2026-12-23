@@ -137,6 +137,9 @@ func (a *Admin) AppMe(c *web.Context) error {
 // AppLogout: POST /api/app/logout mencabut token yang dipakai.
 func (a *Admin) AppLogout(c *web.Context) error {
 	if id, ok := auth.ViaToken(c); ok {
+		if err := a.push().Forget(c.Context(), id); err != nil {
+			return a.jsonErr(c, err)
+		}
 		if _, err := auth.RevokeTokenID(c.Context(), a.App.DB, me(c).ID, id); err != nil {
 			return a.jsonErr(c, err)
 		}

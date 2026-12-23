@@ -403,6 +403,7 @@ var navItems = []NavItem{
 	{"/admin/services", "Service", "settings", false},
 	{"/admin/users", "Users", "users", false},
 	{"/admin/whatsapp", "WhatsApp Engine", "message", false},
+	{"/admin/notifikasi-hp", "Notifikasi HP", "message", false},
 	{"/admin/profil-aplikasi", "Profil Aplikasi", "user", false},
 	{"/admin/faq", "FAQ", "help", false},
 	{"/admin/providers", "Providers", "box", false},

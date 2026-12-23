@@ -1,0 +1,41 @@
+{{/* layout: admin */}}
+<div class="mb-5">
+  <h1>Notifikasi HP</h1>
+  <p class="m-0 text-sm text-gray-500">Pesanan baru, pesanan gagal dan saldo VIP dikirim ke aplikasi ARVEMART Admin lewat Firebase. Jenisnya bisa dimatikan di aplikasi.</p>
+</div>
+
+<div class="adm-card mb-5">
+  {{if .On}}
+  <h2>Tersambung: {{.Project}}</h2>
+  <p class="text-sm text-gray-600">Sejak {{.Since}}. HP yang menyalakan notifikasi: {{.Devices}}.</p>
+  <form method="post" action="/admin/notifikasi-hp/tes">{{csrf_field .}}<button class="adm-btn adm-btn-ok">Kirim notifikasi percobaan</button></form>
+  {{else}}
+  <h2>Belum tersambung</h2>
+  <ol class="text-sm text-gray-600">
+    <li>Buat project di console.firebase.google.com.</li>
+    <li>Tambah aplikasi Android dengan nama paket <code>{{.Package}}</code>, lalu unduh <code>google-services.json</code>.</li>
+    <li>Project settings &rarr; Service accounts &rarr; <b>Generate new private key</b>, simpan berkasnya.</li>
+    <li>Unggah keduanya di bawah. Kredensial disimpan terenkripsi dan tidak ditampilkan lagi.</li>
+  </ol>
+  {{end}}
+</div>
+
+<form method="post" action="/admin/notifikasi-hp" enctype="multipart/form-data" class="adm-card grid max-w-xl grid-cols-1 gap-4">
+  {{csrf_field .}}
+  <h2>{{if .On}}Ganti berkas atau batas saldo{{else}}Unggah berkas Firebase{{end}}</h2>
+  <label class="text-sm">google-services.json <input type="file" name="google_services" accept=".json,application/json" class="adm-input"></label>
+  <label class="text-sm">Berkas service account (kunci privat) <input type="file" name="service_account" accept=".json,application/json" class="adm-input"></label>
+  <label class="text-sm">Beri tahu kalau saldo VIP di bawah (Rp, 0 = mati) <input type="number" name="saldo_min" min="0" step="1000" value="{{.SaldoMin}}" class="adm-input"></label>
+  <label class="text-sm">Password akunmu <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+  <div><button class="adm-btn adm-btn-primary">Simpan</button></div>
+</form>
+
+{{if .On}}
+<form method="post" action="/admin/notifikasi-hp/hapus" class="adm-card mt-5 grid max-w-xl grid-cols-1 gap-4">
+  {{csrf_field .}}
+  <h2>Putuskan Firebase</h2>
+  <p class="m-0 text-sm text-gray-600">Berkas dan daftar HP dihapus.</p>
+  <label class="text-sm">Password akunmu <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+  <div><button class="adm-btn adm-btn-warn">Hapus</button></div>
+</form>
+{{end}}
