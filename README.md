@@ -162,10 +162,12 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 
 ## Aplikasi Android admin
 
-APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra614/arvemart-admin-app). Aplikasi itu memakai API `/api/app`: beranda (pesanan, omzet, saldo VIP), transaksi dan aksinya (proses ulang, ganti nomor, konfirmasi VIP), produk (aktif/nonaktif, sinkron), top up tunai dan notifikasi.
+APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra614/arvemart-admin-app). Aplikasi itu memakai API `/api/app`: beranda (pesanan, omzet, grafik 7 hari, saldo VIP), laporan per periode dan unduh CSV, harga (nilai margin per kategori), transaksi dan aksinya (proses ulang, ganti nomor, konfirmasi VIP), produk (aktif/nonaktif, sinkron), top up tunai dan notifikasi.
 
 - `POST /api/app/login` `{email, password, kode, perangkat}`: hanya superadmin aktif; dibatasi per IP dan per akun seperti login web; akun ber-2FA wajib mengirim kode. Jawabannya token ARVES GO berscope `admin`, berlaku 90 hari.
-- Rute lain hanya menerima `Authorization: Bearer <token>` (cookie sesi ditolak) dan sengaja sempit: tidak ada pengguna, margin, metode bayar atau profil.
+- Rute lain hanya menerima `Authorization: Bearer <token>` (cookie sesi ditolak) dan sengaja sempit: tidak ada pengguna, metode bayar atau profil.
+- `GET /api/app/laporan?dari=YYYY-MM-DD&sampai=YYYY-MM-DD` (maksimal 1 tahun) berisi total dan rincian per hari; `/api/app/laporan/csv` dengan parameter sama mengunduh CSV yang sama dengan dasbor web.
+- `GET /api/app/margin` dan `POST /api/app/margin/{id}` `{margin_type, nominal_margin, percentage_margin}`: hanya nilai margin yang bisa diubah, harga jual langsung dihitung ulang.
 - Token dicabut saat logout, ganti atau reset password, 2FA dinyalakan atau dimatikan, peran/status akun diubah, atau lewat `/admin/keamanan` → **Cabut**.
 - `POST /api/app/topup/{slug}` memakai `request_id`, jadi kirim ulang tidak membuat order kedua.
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -170,16 +171,30 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	ctx := c.Context()
 	now := time.Now().In(toko.Jakarta)
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, toko.Jakarta).UTC()
-	today, err := a.txs().WhereIn("payment_status", paidStatuses...).Where("paid_at", ">=", midnight).Limit(10000).Get(ctx)
+	// Grafik 7 hari (WIB); hari terakhir adalah hari ini.
+	start := midnight.AddDate(0, 0, -6)
+	paidWeek, err := a.txs().Select("id", "paid_at", "gross_amount", "profit").
+		WhereIn("payment_status", paidStatuses...).Where("paid_at", ">=", start).Limit(50000).Get(ctx)
 	if err != nil {
 		return a.jsonErr(c, err)
 	}
-	var revenue, profit float64
-	for _, t := range today {
-		revenue += t.GrossAmount
-		if t.Profit != nil {
+	var orders [7]int
+	var revenue [7]float64
+	var profit float64
+	for _, t := range paidWeek {
+		if t.PaidAt == nil {
+			continue
+		}
+		i := min(6, max(0, int(t.PaidAt.Sub(start)/(24*time.Hour))))
+		orders[i]++
+		revenue[i] += t.GrossAmount
+		if i == 6 && t.Profit != nil {
 			profit += *t.Profit
 		}
+	}
+	days := make([]web.Map, 7)
+	for i := range days {
+		days[i] = web.Map{"date": start.AddDate(0, 0, i).In(toko.Jakarta).Format("2006-01-02"), "orders": orders[i], "revenue": revenue[i]}
 	}
 	jobs, err := a.txs().WhereIn("payment_status", paidStatuses...).WhereIn("digiflazz_status", "pending", "processing").Count(ctx)
 	if err != nil {
@@ -205,8 +220,8 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	}
 	return c.JSON(http.StatusOK, web.Map{
 		"app_name": p.ApplicationName, "saldo_vip": p.SaldoVip, "two_factor_on": on,
-		"today":      web.Map{"orders": len(today), "revenue": revenue, "profit": profit},
-		"processing": jobs, "problems": briefs(bad), "recent": briefs(recent),
+		"today": web.Map{"orders": orders[6], "revenue": revenue[6], "profit": profit},
+		"week":  days, "processing": jobs, "problems": briefs(bad), "recent": briefs(recent),
 	})
 }
 
@@ -251,6 +266,88 @@ func (a *Admin) appToggleProduct(c *web.Context, in *Input) (Out, error) {
 		a.audit(c, "product.toggle", "product", c.Param("id"), nil, web.Map{"is_active": on}, nil)
 	}
 	return out, err
+}
+
+// ---- laporan ----
+
+// AppReport: GET /api/app/laporan?dari=2026-12-01&sampai=2026-12-31. Angkanya
+// sama dengan ringkasan di CSV laporan, ditambah rincian per hari.
+func (a *Admin) AppReport(c *web.Context) error {
+	from, to, ok := reportRange(c.Query("dari"), c.Query("sampai"))
+	if !ok {
+		return a.appError(c, http.StatusBadRequest, "Pilih tanggal mulai dan akhir yang benar (maksimal 1 tahun)")
+	}
+	rows, err := a.reportRows(c.Context(), from, to)
+	if err != nil {
+		return a.jsonErr(c, err)
+	}
+	var sum reportTotals
+	perDay := map[string]*reportTotals{}
+	for _, t := range rows {
+		sum.add(t)
+		key := t.CreatedAt.In(toko.Jakarta).Format("2006-01-02")
+		if perDay[key] == nil {
+			perDay[key] = &reportTotals{}
+		}
+		perDay[key].add(t)
+	}
+	days := []web.Map{}
+	for d := from.In(toko.Jakarta); !d.After(to.In(toko.Jakarta)); d = d.AddDate(0, 0, 1) {
+		key := d.Format("2006-01-02")
+		s := reportTotals{}
+		if perDay[key] != nil {
+			s = *perDay[key]
+		}
+		days = append(days, web.Map{"date": key, "orders": s.Orders, "success": s.Success, "revenue": s.Revenue, "profit": s.Profit})
+	}
+	return c.JSON(http.StatusOK, web.Map{"data": web.Map{
+		"orders": sum.Orders, "success": sum.Success, "pending": sum.Pending, "failed": sum.Failed,
+		"revenue": sum.Revenue, "profit": sum.Profit, "success_rate": sum.successRate(), "days": days,
+	}})
+}
+
+// AppReportCSV: GET /api/app/laporan/csv?dari=..&sampai=.. mengunduh CSV yang
+// sama dengan laporan di dasbor web.
+func (a *Admin) AppReportCSV(c *web.Context) error {
+	from, to, ok := reportRange(c.Query("dari"), c.Query("sampai"))
+	if !ok {
+		return a.appError(c, http.StatusBadRequest, "Pilih tanggal mulai dan akhir yang benar (maksimal 1 tahun)")
+	}
+	return a.writeReport(c, from, to, c.Query("dari"), c.Query("sampai"))
+}
+
+// ---- harga (margin) ----
+
+// appUpdateMargin: POST /api/app/margin/{id} {margin_type, nominal_margin,
+// percentage_margin}. Kategori, provider, urutan dan status tidak bisa diubah
+// dari aplikasi; harga jual langsung dihitung ulang.
+func (a *Admin) appUpdateMargin(c *web.Context, in *Input) (Out, error) {
+	m, err := find(c.Context(), a.margins(), idParam(c, "id"), "Margin tidak ditemukan")
+	if err != nil {
+		return Out{}, err
+	}
+	body := toko.Body{"provider": m.Provider, "category": m.Category, "sort_order": float64(m.SortOrder), "is_active": m.IsActive,
+		"margin_type": m.MarginType, "nominal_margin": float64(m.NominalMargin), "percentage_margin": m.PercentageMargin}
+	for _, k := range []string{"margin_type", "nominal_margin", "percentage_margin"} {
+		if in.Has(k) {
+			body[k] = in.Body[k]
+		}
+	}
+	out, err := a.updateMargin(c, &Input{Body: body, c: c})
+	if err != nil {
+		return out, err
+	}
+	res, err := toko.RecalcPrices(c.Context(), a.App.DB, m.Provider, "")
+	if errors.Is(err, toko.ErrNoMarginRules) {
+		out.Message = "Margin disimpan"
+		return out, nil
+	}
+	if err != nil {
+		return Out{}, err
+	}
+	a.audit(c, "margin.recalc", "product", m.Provider, nil, nil, res)
+	out.Message = fmt.Sprintf("Margin disimpan, %d harga produk diperbarui", res.Updated)
+	return out, nil
 }
 
 // ---- top up tunai ----

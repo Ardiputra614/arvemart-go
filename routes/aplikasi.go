@@ -13,8 +13,8 @@ import (
 
 // aplikasi mendaftarkan API aplikasi Android admin di /api/app. Hanya token
 // Bearer superadmin aktif yang diterima (cookie sesi ditolak), jadi CSRF
-// tidak berlaku. Isinya sengaja sempit: urusan harian saja, bukan pengguna,
-// margin, metode bayar atau profil.
+// tidak berlaku. Isinya sengaja sempit: urusan harian saja (margin hanya
+// nilainya), bukan pengguna, metode bayar atau profil.
 func aplikasi(app *foundation.App, r *router.Router, a *admin.Admin) {
 	login := middleware.RateLimit(10, time.Minute, nil)
 	// Login aplikasi belum punya token dan tidak membawa cookie, jadi lewat
@@ -40,6 +40,10 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Post("/logout", a.AppLogout)
 	g.Get("/ringkasan", a.AppSummary)
 	g.Get("/notifikasi", a.AppNotifications)
+	g.Get("/laporan", a.AppReport)
+	g.Get("/laporan/csv", a.AppReportCSV)
+	g.Get("/margin", a.API("listMargins"))
+	g.Post("/margin/{id}", j(a.Op("appUpdateMargin")))
 
 	g.Get("/transaksi", a.API("listTransactions"))
 	g.Get("/transaksi/{id}", a.API("showTransaction"))

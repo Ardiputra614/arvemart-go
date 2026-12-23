@@ -30,6 +30,7 @@ func (a *Admin) ops() map[string]Op {
 		"createProfil": a.createProfil, "updateProfil": a.updateProfil,
 		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true),
 		"appToggleProduct": a.appToggleProduct,
+		"appUpdateMargin":  a.appUpdateMargin,
 		"createArticle":    a.createArticle, "updateArticle": a.updateArticle, "deleteArticle": a.deleteArticle, "toggleArticle": a.toggleArticle,
 		"createBlogCat": a.createBlogCat, "updateBlogCat": a.updateBlogCat, "deleteBlogCat": a.deleteBlogCat,
 		"deleteComment": a.deleteComment, "toggleComment": a.toggleComment,

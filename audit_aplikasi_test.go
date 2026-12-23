@@ -244,6 +244,52 @@ func TestAppTopupTidakDobel(t *testing.T) {
 	c.JSON("POST", "/api/app/topup/mobile-legends", body).AssertStatus(400)
 }
 
+func TestAppLaporanDanHarga(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	makeAdmin(t, e, "admin@toko.id")
+	c := appClient(t, e, appToken(t, e, "admin@toko.id"))
+	paid := e.paidTx(t, s, "123456|1234")
+
+	sum := jsonMap(t, c.Get("/api/app/ringkasan").AssertOK())
+	week := sum["week"].([]any)
+	hari := time.Now().In(time.FixedZone("WIB", 7*3600))
+	last := week[len(week)-1].(map[string]any)
+	if len(week) != 7 || last["date"] != hari.Format("2006-01-02") || last["orders"].(float64) != 1 || last["revenue"].(float64) <= 0 {
+		t.Fatalf("grafik 7 hari: %v", week)
+	}
+
+	dari, sampai := hari.AddDate(0, 0, -6).Format("2006-01-02"), hari.Format("2006-01-02")
+	q := "?dari=" + dari + "&sampai=" + sampai
+	rep := jsonMap(t, c.Get("/api/app/laporan"+q).AssertOK())["data"].(map[string]any)
+	days := rep["days"].([]any)
+	if rep["orders"].(float64) != 1 || len(days) != 7 || days[6].(map[string]any)["orders"].(float64) != 1 {
+		t.Fatalf("laporan: %v", rep)
+	}
+	c.Get("/api/app/laporan/csv"+q).AssertOK().AssertSee("LAPORAN TRANSAKSI", paid.OrderID, "Total Transaksi,1")
+	c.Get("/api/app/laporan?dari=" + sampai + "&sampai=" + dari).AssertStatus(400)
+	c.Get("/api/app/laporan/csv").AssertStatus(400)
+	arvestest.New(t, routesHandler(e.app)).Get("/api/app/laporan/csv" + q).AssertStatus(401)
+
+	// Harga: hanya nilai margin yang berubah, lalu harga jual dihitung ulang.
+	m := models.ProductMargin{Provider: "vipreseller", Category: s.diamond.Category, MarginType: "flat", NominalMargin: 1000, IsActive: true}
+	if err := database.For[models.ProductMargin](e.app.DB).Create(context.Background(), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.Get("/api/app/margin").AssertOK().AssertSee(s.diamond.Category)
+	path := "/api/app/margin/" + strconv.FormatInt(int64(m.ID), 10)
+	c.JSON("POST", path, map[string]any{"nominal_margin": 2500, "category": "Lain", "is_active": false}).AssertOK().AssertSee("harga produk diperbarui")
+	got, err := database.For[models.ProductMargin](e.app.DB).Find(context.Background(), m.ID)
+	if err != nil || got.NominalMargin != 2500 || got.Category != s.diamond.Category || !got.IsActive || got.MarginType != "flat" {
+		t.Fatalf("margin: %+v %v", got, err)
+	}
+	p, err := database.For[models.Product](e.app.DB).Find(context.Background(), s.diamond.ID)
+	if err != nil || p.SellingPrice != p.Price+2500 {
+		t.Fatalf("harga: %+v %v", p, err)
+	}
+	c.JSON("POST", path, map[string]any{"nominal_margin": -1}).AssertStatus(422)
+}
+
 func newJSONRequest(t *testing.T, method, path string, body any) *http.Request {
 	t.Helper()
 	b, err := json.Marshal(body)
