@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -63,6 +64,21 @@ func (a *Admin) serviceRows(c *web.Context, search string, categoryID int64) ([]
 		out = append(out, m)
 	}
 	return out, rows, nil
+}
+
+// AfterCreateService membawa admin ke halaman produk layanan yang baru dibuat.
+func (a *Admin) AfterCreateService(_ *web.Context, out Out) string {
+	if s, ok := out.Data.(models.Service); ok {
+		return "/admin/services/" + i64(s.ID) + "/products"
+	}
+	return "/admin/services"
+}
+
+// ToServiceProducts menjalankan aksi lalu kembali ke halaman produk layanan.
+func (a *Admin) ToServiceProducts(op Op) web.Handler {
+	return a.Act(op, func(c *web.Context, _ Out) string {
+		return "/admin/services/" + i64(idParam(c, "id")) + "/products"
+	})
 }
 
 func (a *Admin) listServices(c *web.Context) (Out, error) {
@@ -243,6 +259,10 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	counts, err := a.productCounts(c)
+	if err != nil {
+		return err
+	}
 	status := c.Query("status")
 	l := List{Title: "Service Management", Subtitle: "Layanan yang tampil di toko (halaman /{slug})",
 		Buttons:      []Action{{Label: "+ Tambah Service", URL: "/admin/services/new", Tone: "dark"}},
@@ -266,6 +286,7 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 		l.Rows = append(l.Rows, Row{
 			Cells: []Cell{cell, {Text: catName}, {Text: format, Sub: s.Field1Label}, {Badge: st.Text, Tone: st.Tone}, {Text: itoa(s.ViewCount)}},
 			Actions: []Action{
+				{Label: fmt.Sprintf("Produk (%d)", counts[s.Slug]), URL: "/admin/services/" + i64(s.ID) + "/products", Tone: "dark"},
 				{Label: "Edit", URL: editURL("/admin/services", s.ID), Tone: "warn"},
 				{Label: "Delete", URL: "/admin/services/" + i64(s.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus service " + s.Name + "?"},
 			},

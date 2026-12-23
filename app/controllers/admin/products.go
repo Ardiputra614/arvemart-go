@@ -459,7 +459,7 @@ func (a *Admin) productForm(c *web.Context) (Form, error) {
 	altProvs := append([]Opt{{"", "Tidak ada"}}, provs...)
 	f := Form{Title: "Create Product", Action: "/admin/products", Back: backParam(c, "/admin/products"), Fields: []Field{
 		{Name: "product_name", Label: "Product Name", Type: "text", Required: true},
-		{Name: "slug", Label: "Slug", Type: "text", Help: "Sama dengan slug layanan supaya produk tampil di halaman /{slug}"},
+		{Name: "slug", Label: "Slug", Type: "text", Value: c.Query("slug"), Help: "Sama dengan slug layanan supaya produk tampil di halaman /{slug}. Lebih mudah lewat Service > Produk."},
 		{Name: "category", Label: "Category", Type: "text"},
 		{Name: "brand", Label: "Brand", Type: "text"},
 		{Name: "type", Label: "Type", Type: "text"},

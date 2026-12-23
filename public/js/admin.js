@@ -140,4 +140,12 @@
       });
     }
   });
+
+  // Centang "pilih semua" di kepala tabel.
+  document.addEventListener("change", function (e) {
+    var all = e.target;
+    if (!all.matches || !all.matches("[data-check-all]")) return;
+    var table = all.closest("table");
+    table.querySelectorAll('tbody input[type="checkbox"]').forEach(function (b) { b.checked = all.checked; });
+  });
 })();

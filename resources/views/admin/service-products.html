@@ -1,0 +1,74 @@
+{{/* layout: admin */}}
+{{$root := .}}
+<div class="adm-card mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+  <div>
+    <h1>Produk {{.Service.Name}}</h1>
+    <p class="m-0 text-sm text-gray-500">Yang ada di sini tampil di halaman <a href="/{{.Service.Slug}}" class="underline">/{{.Service.Slug}}</a></p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/admin/products/new?slug={{.Service.Slug}}&back={{.Base}}" class="adm-btn adm-btn-plain">+ Produk manual</a>
+    <a href="/admin/services" class="adm-btn adm-btn-plain">Kembali</a>
+  </div>
+</div>
+
+<form method="post" action="{{.Base}}/remove" class="adm-card mb-5 overflow-hidden p-0" data-confirm="Keluarkan produk terpilih dari layanan ini?">
+  {{csrf_field $root}}
+  <div class="flex items-center justify-between gap-2 p-4">
+    <h2 class="m-0 text-base font-bold">Di layanan ini ({{len .Members}})</h2>
+    {{if .Members}}<button class="adm-btn adm-sm adm-btn-danger">Keluarkan terpilih</button>{{end}}
+  </div>
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th scope="col"><input type="checkbox" data-check-all aria-label="Pilih semua"></th><th scope="col">Produk</th><th scope="col">Brand</th><th scope="col">Harga</th></tr></thead>
+      <tbody>
+        {{range .Members}}
+        <tr>
+          <td><input type="checkbox" name="product_id" value="{{.ID}}" id="m{{.ID}}"></td>
+          <td><label for="m{{.ID}}">{{.Name}}</label><span class="block text-xs text-gray-500">{{.SKU}}{{if .Hidden}} · tidak tampil (nonaktif){{end}}</span></td>
+          <td>{{.Brand}}<span class="block text-xs text-gray-500">{{.Category}}</span></td>
+          <td>{{.Price}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="4" class="p-10 text-center text-gray-500">Belum ada produk. Pilih dari daftar di bawah.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+<form method="get" action="{{.Base}}" class="adm-card mb-5 grid grid-cols-1 gap-3 md:grid-cols-3" role="search">
+  <input type="search" name="q" value="{{.Search}}" placeholder="Cari nama, brand, kategori, SKU" class="adm-input" aria-label="Cari produk">
+  <select name="brand" class="adm-input" aria-label="Brand">
+    <option value="">Semua brand</option>
+    {{$b := .Brand}}{{range .Brands}}<option value="{{.}}"{{if eq . $b}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  <button class="adm-btn adm-btn-dark">Cari</button>
+</form>
+
+<form method="post" action="{{.Base}}" class="adm-card overflow-hidden p-0">
+  {{csrf_field $root}}
+  <div class="flex items-center justify-between gap-2 p-4">
+    <div>
+      <h2 class="m-0 text-base font-bold">Tambah produk</h2>
+      <p class="m-0 text-xs text-gray-500">{{.Total}} cocok{{if gt .Total .Limit}}, tampil {{.Limit}} pertama. Persempit pencarian.{{end}}</p>
+    </div>
+    {{if .Found}}<button class="adm-btn adm-sm adm-btn-primary">Masukkan terpilih</button>{{end}}
+  </div>
+  <div class="overflow-x-auto">
+    <table class="adm-table">
+      <thead><tr><th scope="col"><input type="checkbox" data-check-all aria-label="Pilih semua"></th><th scope="col">Produk</th><th scope="col">Brand</th><th scope="col">Harga</th></tr></thead>
+      <tbody>
+        {{range .Found}}
+        <tr>
+          <td><input type="checkbox" name="product_id" value="{{.ID}}" id="c{{.ID}}"></td>
+          <td><label for="c{{.ID}}">{{.Name}}</label><span class="block text-xs text-gray-500">{{.SKU}}{{with .Elsewhere}} · sekarang di {{.}}{{end}}{{if .Hidden}} · nonaktif{{end}}</span></td>
+          <td>{{.Brand}}<span class="block text-xs text-gray-500">{{.Category}}</span></td>
+          <td>{{.Price}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="4" class="p-10 text-center text-gray-500">Tidak ada produk yang cocok. Ganti kata pencarian, atau sinkronkan produk dulu di menu Products.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</form>
