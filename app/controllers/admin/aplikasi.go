@@ -148,7 +148,8 @@ func (a *Admin) AppLogout(c *web.Context) error {
 func brief(t models.Transaction) web.Map {
 	return web.Map{"id": t.ID, "order_id": t.OrderID, "product_name": deref(t.ProductName), "customer_no": t.CustomerNo,
 		"gross_amount": t.GrossAmount, "payment_status": t.PaymentStatus, "digiflazz_status": t.DigiflazzStatus,
-		"last_error_code": deref(t.LastErrorCode), "created_at": t.CreatedAt, "paid_at": t.PaidAt}
+		"last_error_code": deref(t.LastErrorCode), "created_at": t.CreatedAt, "paid_at": t.PaidAt,
+		"product_type": deref(t.ProductType), "category_name": deref(t.CategoryName)}
 }
 
 func briefs(rows []models.Transaction) []web.Map {
