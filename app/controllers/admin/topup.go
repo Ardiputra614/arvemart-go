@@ -105,21 +105,33 @@ func (a *Admin) Topup(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	t, err := a.createTopup(c, v, in)
+	if err != nil {
+		return a.showTopup(c, in, err)
+	}
+	c.Session().Flash("status", "Topup berhasil! Order "+t.OrderID+" sedang diproses.")
+	return c.Redirect("/admin/transaction/" + t.OrderID)
+}
+
+// createTopup memeriksa isian lalu membuat transaksi cash (form halaman dan
+// aplikasi Android).
+func (a *Admin) createTopup(c *web.Context, v topupView, in *Input) (models.Transaction, error) {
+	var t models.Transaction
 	f1, f2 := in.Str("field1"), in.Str("field2")
 	no := f1
 	switch {
 	case v.Service.CustomerNoFormat == "dua_input" && (f1 == "" || f2 == ""):
-		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label+" dan "+deref(v.Service.Field2Label)))
+		return t, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label+" dan "+deref(v.Service.Field2Label))
 	case v.Service.CustomerNoFormat == "dua_input":
 		no = f1 + "|" + f2
 	case f1 == "":
-		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label))
+		return t, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label)
 	}
 	if len(no) > 100 {
-		return a.showTopup(c, in, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang"))
+		return t, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang")
 	}
 	if in.Str("customer_name") == "" || !in.Truthy("agree", false) {
-		return a.showTopup(c, in, fail(http.StatusBadRequest, "Lengkapi semua data terlebih dahulu"))
+		return t, fail(http.StatusBadRequest, "Lengkapi semua data terlebih dahulu")
 	}
 	pid := in.Int("product_id")
 	ok := false
@@ -129,7 +141,7 @@ func (a *Admin) Topup(c *web.Context) error {
 		}
 	}
 	if !ok {
-		return a.showTopup(c, in, fail(http.StatusBadRequest, "Pilih produk terlebih dahulu"))
+		return t, fail(http.StatusBadRequest, "Pilih produk terlebih dahulu")
 	}
 	admin := me(c)
 	body := toko.Body{
@@ -145,9 +157,8 @@ func (a *Admin) Topup(c *web.Context) error {
 	}
 	t, err := a.Svc.CheckoutCash(context.WithoutCancel(c.Context()), body, admin.ID)
 	if err != nil {
-		return a.showTopup(c, in, err)
+		return t, err
 	}
 	a.audit(c, "transaction.create_cash", "transaction", t.OrderID, nil, web.Map{"product_id": pid, "customer_no": no, "gross_amount": t.GrossAmount}, nil)
-	c.Session().Flash("status", "Topup berhasil! Order "+t.OrderID+" sedang diproses.")
-	return c.Redirect("/admin/transaction/" + t.OrderID)
+	return t, nil
 }

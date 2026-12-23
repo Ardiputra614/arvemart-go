@@ -51,6 +51,9 @@ func twoFactorOff(a *foundation.App, args []string) error {
 	if err := auth.LogoutEverywhere(ctx, a.DB, u.ID); err != nil {
 		return err
 	}
+	if _, err := auth.RevokeTokens(ctx, a.DB, u.ID); err != nil {
+		return err
+	}
 	fmt.Println("Verifikasi dua langkah dimatikan untuk", email)
 	return nil
 }

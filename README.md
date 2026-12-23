@@ -55,6 +55,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `app/sanitasi/` | satu-satunya pembersih HTML (allowlist) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
+| `routes/aplikasi.go` | API aplikasi Android admin `/api/app` |
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
@@ -158,5 +159,16 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 - **Audit log:** aksi penting (pengguna, sync produk, margin, profil aplikasi, force retry, top up cash, dll.) dicatat di tabel `audit_logs` beserta IP dan user agent.
 - **Artikel dan kebijakan:** HTML disimpan apa adanya, ditampilkan setelah dibersihkan (`app/sanitasi`: tanpa script, iframe, event handler, style inline, link `javascript:` atau `//host`; link ke situs lain diberi `nofollow`).
 - **WhatsApp:** memakai wa-gateway (`WA_GATEWAY_URL`, `WA_GATEWAY_KEY`): status, QR, kode pairing, logout, kirim pesan tes dan daftar pesan terakhir. Satu gateway = satu nomor.
+
+## Aplikasi Android admin
+
+APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra614/arvemart-admin-app). Aplikasi itu memakai API `/api/app`: beranda (pesanan, omzet, saldo VIP), transaksi dan aksinya (proses ulang, ganti nomor, konfirmasi VIP), produk (aktif/nonaktif, sinkron), top up tunai dan notifikasi.
+
+- `POST /api/app/login` `{email, password, kode, perangkat}`: hanya superadmin aktif; dibatasi per IP dan per akun seperti login web; akun ber-2FA wajib mengirim kode. Jawabannya token ARVES GO berscope `admin`, berlaku 90 hari.
+- Rute lain hanya menerima `Authorization: Bearer <token>` (cookie sesi ditolak) dan sengaja sempit: tidak ada pengguna, margin, metode bayar atau profil.
+- Token dicabut saat logout, ganti atau reset password, 2FA dinyalakan atau dimatikan, peran/status akun diubah, atau lewat `/admin/keamanan` → **Cabut**.
+- `POST /api/app/topup/{slug}` memakai `request_id`, jadi kirim ulang tidak membuat order kedua.
+
+Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens`).
 
 Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next) dan `UPLOAD_DIR`.

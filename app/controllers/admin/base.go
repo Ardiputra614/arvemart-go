@@ -46,6 +46,8 @@ type Admin struct {
 	// storage/uploads, disajikan di /uploads/...), seperti public/uploads
 	// di Next.
 	UploadDir string
+	// topups mencegah top up aplikasi terkirim dua kali.
+	topups topupDedupe
 }
 
 // New membuat Admin untuk app.

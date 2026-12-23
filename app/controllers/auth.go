@@ -361,6 +361,9 @@ func (a AuthController) Reset(c *web.Context) error {
 	if err := auth.LogoutEverywhere(ctx, a.App.DB, r.UserID); err != nil {
 		return err
 	}
+	if _, err := auth.RevokeTokens(ctx, a.App.DB, r.UserID); err != nil {
+		return err
+	}
 	auth.Logout(c)
 	a.Guard.Passed(c, u.Email) // pemilik akun bisa masuk walau orang lain menghabiskan jatah tebakan
 	c.Session().Flash("status", "Password berhasil diganti. Silakan masuk dengan password baru.")
