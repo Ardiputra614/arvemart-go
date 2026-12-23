@@ -209,49 +209,78 @@ func (a *Admin) DashboardPage(c *web.Context) error {
 // Report mengunduh laporan transaksi CSV (pengganti "Generate Report" xlsx
 // di Next, yang memanggil /api/admin/report yang tidak pernah ada).
 func (a *Admin) Report(c *web.Context) error {
-	from, ok1 := parseDate(c.Query("from"))
-	to, ok2 := parseDate(c.Query("to"))
-	if !ok1 || !ok2 || to.Before(from) || to.Sub(from) > 366*24*time.Hour {
+	from, to, ok := reportRange(c.Query("from"), c.Query("to"))
+	if !ok {
 		c.Session().Flash("error", "Pilih tanggal mulai dan akhir yang benar (maksimal 1 tahun)")
 		return c.Redirect("/admin/dashboard")
 	}
-	end := to.AddDate(0, 0, 1)
-	rows, err := a.txs().Where("created_at", ">=", from).Where("created_at", "<", end).OrderBy("created_at").Limit(50000).Get(c.Context())
+	return a.writeReport(c, from, to, c.Query("from"), c.Query("to"))
+}
+
+// reportRange membaca periode laporan (hari WIB, maksimal 1 tahun).
+func reportRange(fromStr, toStr string) (from, to time.Time, ok bool) {
+	from, ok1 := parseDate(fromStr)
+	to, ok2 := parseDate(toStr)
+	if !ok1 || !ok2 || to.Before(from) || to.Sub(from) > 366*24*time.Hour {
+		return from, to, false
+	}
+	return from, to, true
+}
+
+func (a *Admin) reportRows(ctx context.Context, from, to time.Time) ([]models.Transaction, error) {
+	return a.txs().Where("created_at", ">=", from).Where("created_at", "<", to.AddDate(0, 0, 1)).OrderBy("created_at").Limit(50000).Get(ctx)
+}
+
+// reportTotals adalah angka ringkas laporan, dipakai CSV dan aplikasi.
+type reportTotals struct {
+	Orders, Success, Pending, Failed int
+	Revenue, Profit                  float64
+}
+
+func (s *reportTotals) add(t models.Transaction) {
+	s.Orders++
+	switch statusBadge(t.PaymentStatus).Text {
+	case "Sukses":
+		s.Success++
+		s.Revenue += t.GrossAmount
+		if t.Profit != nil {
+			s.Profit += *t.Profit
+		}
+	case "Pending":
+		s.Pending++
+	default:
+		s.Failed++
+	}
+}
+
+func (s reportTotals) successRate() float64 {
+	if s.Success+s.Pending == 0 {
+		return 0
+	}
+	return float64(s.Success) * 100 / float64(s.Success+s.Pending)
+}
+
+// writeReport menulis CSV laporan periode from..to.
+func (a *Admin) writeReport(c *web.Context, from, to time.Time, fromStr, toStr string) error {
+	rows, err := a.reportRows(c.Context(), from, to)
 	if err != nil {
 		return err
 	}
-	var revenue, profit float64
-	var success, pending, failed int
+	var sum reportTotals
 	for _, t := range rows {
-		switch statusBadge(t.PaymentStatus).Text {
-		case "Sukses":
-			success++
-			revenue += t.GrossAmount
-			if t.Profit != nil {
-				profit += *t.Profit
-			}
-		case "Pending":
-			pending++
-		default:
-			failed++
-		}
+		sum.add(t)
 	}
-	name := fmt.Sprintf("laporan_%s_sd_%s.csv", c.Query("from"), c.Query("to"))
+	name := fmt.Sprintf("laporan_%s_sd_%s.csv", from.In(toko.Jakarta).Format("2006-01-02"), to.In(toko.Jakarta).Format("2006-01-02"))
 	c.SetHeader("Content-Type", "text/csv; charset=utf-8")
 	c.SetHeader("Content-Disposition", `attachment; filename="`+name+`"`)
 	w := csv.NewWriter(c.Response)
-	total := success + pending
-	rate := 0.0
-	if total > 0 {
-		rate = float64(success) * 100 / float64(total)
-	}
 	_ = w.WriteAll([][]string{
 		{"LAPORAN TRANSAKSI - " + models.Profil(c.Context()).ApplicationName},
-		{"Periode", c.Query("from") + " s/d " + c.Query("to")},
+		{"Periode", fromStr + " s/d " + toStr},
 		{"Dibuat pada", tanggal(time.Now())},
-		{"Total Revenue", ftoa(revenue)}, {"Total Profit", ftoa(profit)},
-		{"Total Transaksi", itoa(len(rows))}, {"Transaksi Sukses", itoa(success)}, {"Transaksi Pending", itoa(pending)},
-		{"Transaksi Gagal", itoa(failed)}, {"Success Rate", fmt.Sprintf("%.1f%%", rate)}, {},
+		{"Total Revenue", ftoa(sum.Revenue)}, {"Total Profit", ftoa(sum.Profit)},
+		{"Total Transaksi", itoa(sum.Orders)}, {"Transaksi Sukses", itoa(sum.Success)}, {"Transaksi Pending", itoa(sum.Pending)},
+		{"Transaksi Gagal", itoa(sum.Failed)}, {"Success Rate", fmt.Sprintf("%.1f%%", sum.successRate())}, {},
 		{"No", "Tanggal", "Order ID", "No. Pelanggan", "No. WA", "Produk", "Tipe Produk", "Kategori", "Gross Amount", "Selling Price",
 			"Purchase Price", "Profit", "Admin Fee", "Status Bayar", "Status Provider", "Metode Bayar", "Serial Number"},
 	})

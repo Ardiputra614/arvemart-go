@@ -71,6 +71,10 @@ func logoutOthers(c *web.Context, db *database.DB) error {
 	if _, err := auth.LogoutOthers(c, db); err != nil {
 		return err
 	}
+	// Token aplikasi Android ikut dicabut.
+	if _, err := auth.RevokeTokens(c.Context(), db, auth.ID(c)); err != nil {
+		return err
+	}
 	auth.RotateSession(c)
 	return nil
 }

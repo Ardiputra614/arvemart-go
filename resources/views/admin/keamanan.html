@@ -33,3 +33,19 @@
   </form>
 {{end}}
 </div>
+<div class="adm-card mt-5">
+  <h2>Aplikasi Android</h2>
+  {{if .Devices}}
+  <p class="text-sm text-gray-600">HP yang masuk lewat aplikasi ARVEMART Admin. Cabut bila HP hilang atau dijual.</p>
+  <ul class="m-0 list-none p-0">
+    {{range .Devices}}
+    <li class="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-sm">
+      <span><strong>{{.Name}}</strong><br><span class="text-gray-500">Terakhir dipakai {{.Used}} · berlaku sampai {{.Expires}}</span></span>
+      <form method="post" action="/admin/keamanan/perangkat/{{.ID}}/cabut">{{csrf_field $}}<button class="adm-btn adm-btn-warn">Cabut</button></form>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="m-0 text-sm text-gray-600">Belum ada HP yang masuk lewat aplikasi.</p>
+  {{end}}
+</div>

@@ -24,7 +24,11 @@ func (a *Admin) security(c *web.Context, msg string, recovery []string) error {
 	if err != nil {
 		return err
 	}
-	data := web.Map{"On": secret == "", "Error": msg, "Recovery": recovery}
+	devices, err := a.appDevices(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	data := web.Map{"On": secret == "", "Error": msg, "Recovery": recovery, "Devices": devices}
 	if secret == "" {
 		if data["Left"], err = auth.RecoveryLeft(ctx, a.App.DB, u.ID); err != nil {
 			return err
@@ -106,6 +110,9 @@ func (a *Admin) wrongPassword(c *web.Context, hash, typed string) string {
 // newSession mengeluarkan perangkat lain dan memberi browser ini kunci baru.
 func (a *Admin) newSession(c *web.Context) error {
 	if _, err := auth.LogoutOthers(c, a.App.DB); err != nil {
+		return err
+	}
+	if _, err := auth.RevokeTokens(c.Context(), a.App.DB, me(c).ID); err != nil {
 		return err
 	}
 	auth.RotateSession(c)

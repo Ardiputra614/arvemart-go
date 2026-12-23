@@ -22,7 +22,15 @@ func TestAdminTwoFactor(t *testing.T) {
 	if m == nil {
 		t.Fatal("kunci tidak tampil")
 	}
-	code := func(d time.Duration) string { s, _ := auth.TOTPCode(m[1], time.Now().Add(d)); return s }
+	// Kode TOTP berganti tiap 30 detik; di database asli yang lambat, request
+	// bisa melewati pergantian. Tunggu jendela baru bila sisanya tipis.
+	code := func(d time.Duration) string {
+		if sisa := 30 - time.Now().Unix()%30; sisa < 10 {
+			time.Sleep(time.Duration(sisa) * time.Second)
+		}
+		s, _ := auth.TOTPCode(m[1], time.Now().Add(d))
+		return s
+	}
 	c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "salah", "kode": code(0)}).AssertStatus(422).AssertSee("Password salah")
 	r := c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "rahasia1", "kode": code(-30 * time.Second)}).AssertOK().AssertSee("Simpan kode cadangan")
 	cadangan := regexp.MustCompile(`[A-Z0-9]{5}-[A-Z0-9]{5}`).FindAllString(r.Body, -1)

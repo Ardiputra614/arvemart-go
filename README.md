@@ -55,6 +55,8 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `app/sanitasi/` | satu-satunya pembersih HTML (allowlist) untuk artikel, cerita, kebijakan dan FAQ yang ditulis admin |
 | `app/services/cloudinary/` | klien upload/hapus Cloudinary (signed upload, tanpa SDK) |
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
+| `routes/aplikasi.go` | API aplikasi Android admin `/api/app` |
+| `app/services/push` | notifikasi HP lewat Firebase |
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; `routes.Handler` meneruskan webhook tanpa sesi/CSRF |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
@@ -158,5 +160,22 @@ Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditola
 - **Audit log:** aksi penting (pengguna, sync produk, margin, profil aplikasi, force retry, top up cash, dll.) dicatat di tabel `audit_logs` beserta IP dan user agent.
 - **Artikel dan kebijakan:** HTML disimpan apa adanya, ditampilkan setelah dibersihkan (`app/sanitasi`: tanpa script, iframe, event handler, style inline, link `javascript:` atau `//host`; link ke situs lain diberi `nofollow`).
 - **WhatsApp:** memakai wa-gateway (`WA_GATEWAY_URL`, `WA_GATEWAY_KEY`): status, QR, kode pairing, logout, kirim pesan tes dan daftar pesan terakhir. Satu gateway = satu nomor.
+
+## Aplikasi Android admin
+
+APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra614/arvemart-admin-app). Aplikasi itu memakai API `/api/app`: beranda (pesanan, omzet, grafik 7 hari, saldo VIP), laporan per periode dan unduh CSV, harga (nilai margin per kategori), transaksi dan aksinya (proses ulang, ganti nomor, konfirmasi VIP), produk (aktif/nonaktif, sinkron), top up tunai dan notifikasi.
+
+- `POST /api/app/login` `{email, password, kode, perangkat}`: hanya superadmin aktif; dibatasi per IP dan per akun seperti login web; akun ber-2FA wajib mengirim kode. Jawabannya token ARVES GO berscope `admin`, berlaku 90 hari.
+- Rute lain hanya menerima `Authorization: Bearer <token>` (cookie sesi ditolak) dan sengaja sempit: tidak ada pengguna, metode bayar atau profil.
+- `GET /api/app/laporan?dari=YYYY-MM-DD&sampai=YYYY-MM-DD` (maksimal 1 tahun) berisi total dan rincian per hari; `/api/app/laporan/csv` dengan parameter sama mengunduh CSV yang sama dengan dasbor web.
+- `GET /api/app/margin` dan `POST /api/app/margin/{id}` `{margin_type, nominal_margin, percentage_margin}`: hanya nilai margin yang bisa diubah, harga jual langsung dihitung ulang.
+- Token dicabut saat logout, ganti atau reset password, 2FA dinyalakan atau dimatikan, peran/status akun diubah, atau lewat `/admin/keamanan` → **Cabut**.
+- `POST /api/app/topup/{slug}` memakai `request_id`, jadi kirim ulang tidak membuat order kedua.
+
+### Notifikasi HP (Firebase)
+
+Di `/admin/notifikasi-hp` unggah `google-services.json` (aplikasi Android dengan nama paket `id.arve.arvemart_admin`) dan berkas service account dari Firebase console, lalu isi batas saldo VIP. Kredensial disimpan terenkripsi dengan `APP_KEY` dan tidak bisa diunduh lagi; APK tidak perlu dibangun ulang. Server memeriksa kejadian tiap menit (jadwal `push:kirim`): pesanan baru dibayar, pesanan gagal/perlu dicek, saldo VIP menipis dan saldo VIP bertambah. Tiap jenis bisa dimatikan di aplikasi, dan HP yang keluar atau dicabut tidak dikirimi lagi.
+
+Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens` dan `push_*`).
 
 Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next) dan `UPLOAD_DIR`.

@@ -182,6 +182,10 @@ func (a *Admin) updateUser(c *web.Context, in *Input) (Out, error) {
 // endSessions mengeluarkan semua perangkat milik satu pengguna, kecuali
 // browser ini bila akunnya milik admin yang sedang masuk.
 func (a *Admin) endSessions(c *web.Context, id int64) error {
+	// Token aplikasi Android ikut dicabut.
+	if _, err := auth.RevokeTokens(c.Context(), a.App.DB, id); err != nil {
+		return err
+	}
 	if id == me(c).ID {
 		_, err := auth.LogoutOthers(c, a.App.DB)
 		return err

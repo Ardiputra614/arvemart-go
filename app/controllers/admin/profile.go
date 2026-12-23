@@ -91,6 +91,9 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 		if _, err := auth.LogoutOthers(c, a.App.DB); err != nil {
 			return err
 		}
+		if _, err := auth.RevokeTokens(c.Context(), a.App.DB, u.ID); err != nil {
+			return err
+		}
 		auth.RotateSession(c)
 	}
 	if e, ok := vals["email"].(string); ok {

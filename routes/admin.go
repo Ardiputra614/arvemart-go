@@ -30,6 +30,7 @@ func Admin(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Use(admin.Guard(false))
 		adminPages(g, a)
 	})
+	aplikasi(app, r, a)
 }
 
 func adminAPI(g *router.Router, a *admin.Admin) {
@@ -222,9 +223,14 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/profil-aplikasi/saldo/sync-vip", act("syncSaldoVIP", "/admin/profil-aplikasi"))
 	g.Get("/profile", a.ProfilePage).Name("admin.profile")
 	g.Post("/profile", a.SaveProfile)
+	g.Get("/notifikasi-hp", a.PushPage).Name("admin.push")
+	g.Post("/notifikasi-hp", a.SavePush)
+	g.Post("/notifikasi-hp/tes", a.TestPush)
+	g.Post("/notifikasi-hp/hapus", a.DeletePush)
 	g.Get("/keamanan", a.SecurityPage).Name("admin.security")
 	g.Post("/keamanan/nyalakan", a.EnableTwoFactor)
 	g.Post("/keamanan/matikan", a.DisableTwoFactor)
+	g.Post("/keamanan/perangkat/{id}/cabut", a.RevokeDevice)
 
 	g.Get("/topup", a.TopupPage).Name("admin.topup")
 	g.Get("/topup/{slug}", a.TopupForm)
