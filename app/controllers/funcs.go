@@ -18,6 +18,7 @@ import (
 //	num   angka dengan titik ribuan tanpa "Rp"
 //	aman  HTML dari admin (blog, kebijakan) yang sudah dibersihkan
 //	teks  isi HTML sebagai teks polos (cuplikan)
+//	gambar URL Cloudinary diperkecil selebar N piksel
 func Funcs(loc *time.Location) template.FuncMap {
 	if loc == nil {
 		loc = time.UTC
@@ -35,6 +36,7 @@ func Funcs(loc *time.Location) template.FuncMap {
 		"tglp": func(t any) string { return TanggalID(toTime(t), loc, true) },
 		"aman": sanitasi.Aman,
 		"teks": func(s string) string { return sanitasi.Teks(s, 0) },
+		"gambar": func(u string, lebar int) string { return UkuranGambar(u, lebar, 0) },
 	}
 }
 

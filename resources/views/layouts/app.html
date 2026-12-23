@@ -15,7 +15,7 @@
     <div class="mx-auto max-w-7xl px-4">
       <div class="flex h-16 items-center justify-between gap-4">
         <a href="{{route "home"}}" class="flex items-center gap-2 no-underline">
-          {{if .Profil.Logo}}<img src="{{.Profil.Logo}}" alt="{{.Profil.ApplicationName}}" class="h-8 w-auto object-contain" height="32">
+          {{if .Profil.Logo}}<img src="{{gambar .Profil.Logo 320}}" alt="{{.Profil.ApplicationName}}" class="h-8 w-auto object-contain" height="32">
           {{else}}<span class="text-lg font-bold text-white">{{.Profil.ApplicationName}}</span>{{end}}
         </a>
 
@@ -144,7 +144,7 @@
             <div class="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {{range .Shell.Methods}}
               <div class="flex items-center justify-center rounded-lg bg-white p-2" title="{{.Name}}">
-                {{if str .Logo}}<img src="{{str .Logo}}" alt="{{.Name}}" class="h-6 object-contain" loading="lazy" height="24">{{else}}<span class="text-[10px] text-gray-400">N/A</span>{{end}}
+                {{if str .Logo}}<img src="{{gambar (str .Logo) 120}}" alt="{{.Name}}" class="h-6 object-contain" loading="lazy" height="24">{{else}}<span class="text-[10px] text-gray-400">N/A</span>{{end}}
               </div>
               {{end}}
             </div>
