@@ -1,5 +1,7 @@
 # ARVEMART (ARVES GO)
 
+Produk ARVESTAR: footer toko menulis "by ARVESTAR" di belakang nama aplikasi (Admin > Profil Aplikasi).
+
 ARVEMART dibangun ulang dengan [ARVES GO](https://github.com/Ardiputra614/arves-go): satu aplikasi Go yang merender HTML di server, menggantikan aplikasi Next.js `arvemart-nextjs`. Tujuannya situs lebih cepat dan ringan dengan SEO yang tetap bagus.
 
 - **Database sama:** tabel dan kolom sama dengan `arvemart-nextjs`, jadi database lama (MySQL, MariaDB atau PostgreSQL) langsung terbaca tanpa pindah data. Akun dan password lama tetap bisa dipakai.
