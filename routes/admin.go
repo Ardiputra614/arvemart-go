@@ -196,6 +196,7 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	}
 	// Layanan dulu, lalu produknya: sesudah tambah layanan langsung ke halaman produknya.
 	g.Get("/services", a.Page("services"))
+	g.Post("/services/auto", act("autoServices", "/admin/services"))
 	g.Get("/services/new", a.ServiceForm)
 	g.Get("/services/{id}/edit", a.ServiceForm)
 	g.Post("/services", a.Save(a.Op("createService"), a.FormOf("service"), a.AfterCreateService))

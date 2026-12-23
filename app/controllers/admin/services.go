@@ -81,6 +81,20 @@ func (a *Admin) ToServiceProducts(op Op) web.Handler {
 	})
 }
 
+// autoServices: tombol "Buat otomatis dari produk" di halaman Service.
+func (a *Admin) autoServices(c *web.Context, _ *Input) (Out, error) {
+	r, err := a.Svc.AutoServices(c.Context(), reservedSlugs)
+	a.audit(c, AuditProductService, "service", "auto", nil, r, nil) // juga bila berhenti di tengah
+	if err != nil {
+		return Out{}, err
+	}
+	msg := fmt.Sprintf("%d layanan baru, %d produk dimasukkan", r.Created, r.Linked)
+	if r.Skipped > 0 {
+		msg += fmt.Sprintf(", %d dilewati (atur lewat tombol Produk)", r.Skipped)
+	}
+	return Out{Message: msg, Data: r}, nil
+}
+
 func (a *Admin) listServices(c *web.Context) (Out, error) {
 	cat, _ := strconv.ParseInt(c.Query("category_id"), 10, 64)
 	data, _, err := a.serviceRows(c, c.Query("search"), cat)
@@ -265,7 +279,10 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	}
 	status := c.Query("status")
 	l := List{Title: "Service Management", Subtitle: "Layanan yang tampil di toko (halaman /{slug})",
-		Buttons:      []Action{{Label: "+ Tambah Service", URL: "/admin/services/new", Tone: "dark"}},
+		Buttons: []Action{
+			{Label: "Buat otomatis dari produk", URL: "/admin/services/auto", Post: true, Tone: "warn",
+				Confirm: "Buat layanan dari brand produk yang belum punya layanan, lalu masukkan produknya? Layanan baru langsung tampil di toko. Yang sudah ada tidak diubah."},
+			{Label: "+ Tambah Service", URL: "/admin/services/new", Tone: "dark"}},
 		Filters:      []Filter{{Name: "search", Label: "Cari service...", Value: c.Query("search")}, {Name: "category_id", Label: "Semua Kategori", Type: "select", Value: c.Query("category_id"), Options: catOpts}, {Name: "status", Label: "Semua Status", Type: "select", Value: status, Options: []Opt{{"active", "Aktif"}, {"inactive", "Nonaktif"}}}},
 		FilterAction: "/admin/services",
 		Heads:        []string{"Service", "Kategori", "Format", "Status", "Dilihat", "Aksi"}}

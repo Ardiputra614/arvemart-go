@@ -2,6 +2,8 @@
 // Upload API resmi (unggahan bertanda tangan), padanan lib/cloudinary.ts dan
 // lib/upload-cloudinary.ts di arvemart-nextjs. Env sama dengan Next:
 // CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY dan CLOUDINARY_API_SECRET.
+// Semua unggahan masuk ke folder induk CLOUDINARY_FOLDER (bawaan "arvemart"),
+// karena satu akun Cloudinary bisa dipakai beberapa web.
 // CLOUDINARY_API_URL hanya untuk tes (bawaan https://api.cloudinary.com/v1_1).
 package cloudinary
 
@@ -18,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +32,7 @@ type Client struct {
 	CloudName string
 	APIKey    string
 	APISecret string
+	Folder    string // folder induk semua unggahan
 	BaseURL   string
 	HTTP      *http.Client
 	Now       func() time.Time
@@ -40,7 +44,12 @@ func FromEnv() *Client {
 	if base == "" {
 		base = "https://api.cloudinary.com/v1_1"
 	}
+	root := strings.Trim(strings.TrimSpace(os.Getenv("CLOUDINARY_FOLDER")), "/")
+	if root == "" {
+		root = "arvemart"
+	}
 	return &Client{
+		Folder:    root,
 		CloudName: strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME")),
 		APIKey:    strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY")),
 		APISecret: strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET")),
@@ -79,15 +88,15 @@ func Sign(params map[string]string, secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Upload mengunggah gambar ke folder "{folder}/{tahun}/{bulan}" seperti
-// saveUploadCloudinary di Next (overwrite, use_filename, unique_filename).
+// Upload mengunggah gambar ke folder "{induk}/{folder}/{tahun}/{bulan}"; sisanya
+// seperti saveUploadCloudinary di Next (overwrite, use_filename, unique_filename).
 func (c *Client) Upload(ctx context.Context, data []byte, filename, folder string) (Result, error) {
 	if !c.Configured() {
 		return Result{}, errors.New("Cloudinary belum dikonfigurasi")
 	}
 	now := c.Now()
 	params := map[string]string{
-		"folder":          fmt.Sprintf("%s/%04d/%02d", folder, now.Year(), int(now.Month())),
+		"folder":          fmt.Sprintf("%s/%04d/%02d", path.Join(c.Folder, folder), now.Year(), int(now.Month())),
 		"overwrite":       "true",
 		"use_filename":    "true",
 		"unique_filename": "true",
@@ -150,8 +159,8 @@ func (c *Client) Destroy(ctx context.Context, publicID string) error {
 	return c.post(ctx, "image/destroy", "application/x-www-form-urlencoded", strings.NewReader(form.Encode()), &out)
 }
 
-func (c *Client) post(ctx context.Context, path, contentType string, body io.Reader, out any) error {
-	endpoint := c.BaseURL + "/" + url.PathEscape(c.CloudName) + "/" + path
+func (c *Client) post(ctx context.Context, action, contentType string, body io.Reader, out any) error {
+	endpoint := c.BaseURL + "/" + url.PathEscape(c.CloudName) + "/" + action
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, body)
 	if err != nil {
 		return err
