@@ -108,6 +108,8 @@
 
     var product = function () { return $('input[name="product_id"]:checked', form); };
     var method = function () { return $('input[name="payment_method_id"]:checked', form); };
+    // Halaman kembali dengan pesan galat: buka lagi kelompok berisi metode yang sudah dipilih.
+    if (method() && method().closest("details")) method().closest("details").open = true;
     var qty = function () { var p = product(); return p && p.dataset.type === "socialmedia" ? Math.min(maxQ, Math.max(minQ, Math.floor(Number(qtyInput.value) || minQ))) : 1; };
     var feeOf = function (m, price) {
       if (!m) return 0;
@@ -154,8 +156,18 @@
         var mi = el.closest("label").querySelector("input"), base = p ? Number(p.dataset.price) : 0;
         el.textContent = "Total Rp" + Math.round(base + feeOf(mi, base)).toLocaleString("id-ID");
       });
-      var ok = accountOk() && (!isPLN || !!plnName) && (isPLN || !nameInput || nameInput.value.trim() !== "") && !!p && !!m && waInput && waInput.value.trim() !== "" && agree && agree.checked;
-      $("[data-submit]", form).disabled = !ok;
+      // Tombol pesan mati sampai lengkap; tulis apa yang kurang supaya pembeli tidak bingung.
+      var miss = [];
+      if (!accountOk()) miss.push(isPLN ? "nomor pelanggan" : "data akun");
+      else if (isPLN && !plnName) miss.push("cek nomor PLN");
+      if (!p) miss.push("nominal");
+      if (!m) miss.push("metode pembayaran");
+      if (!isPLN && nameInput && !nameInput.value.trim()) miss.push("nama");
+      if (!waInput || !waInput.value.trim()) miss.push("nomor WhatsApp");
+      if (!agree || !agree.checked) miss.push("centang syarat dan ketentuan");
+      $("[data-submit]", form).disabled = miss.length > 0;
+      var hint = $("[data-missing]", form);
+      if (hint) { hint.hidden = !miss.length; hint.textContent = miss.length ? "Lengkapi: " + miss.join(", ") : ""; }
     }
 
     function setQtyRange() {

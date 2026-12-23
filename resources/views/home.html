@@ -45,7 +45,7 @@
   <div class="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-3">
     {{range .Popular}}
     <a href="{{.Href}}" class="relative flex items-center gap-3 overflow-hidden rounded-2xl p-4 no-underline transition hover:scale-[1.02] {{.Gradient}}">
-      <img src="{{.Logo}}?f_auto,q_auto,w_100" alt="{{.Name}}" width="56" height="56" class="h-14 w-14 rounded-xl object-cover" loading="lazy">
+      <img src="{{gambar .Logo 112}}" alt="{{.Name}}" width="56" height="56" class="h-14 w-14 rounded-xl object-cover" loading="lazy">
       <div>
         <h3 class="m-0 text-sm font-semibold text-white md:text-base">{{.Name}}</h3>
         <p class="m-0 text-xs text-gray-200">{{if .Category}}{{.Category}}{{else}}Game{{end}}</p>

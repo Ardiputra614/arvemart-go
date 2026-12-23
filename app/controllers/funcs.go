@@ -18,6 +18,7 @@ import (
 //	num   angka dengan titik ribuan tanpa "Rp"
 //	aman  HTML dari admin (blog, kebijakan) yang sudah dibersihkan
 //	teks  isi HTML sebagai teks polos (cuplikan)
+//	gambar URL Cloudinary diperkecil selebar N piksel
 func Funcs(loc *time.Location) template.FuncMap {
 	if loc == nil {
 		loc = time.UTC
@@ -29,12 +30,13 @@ func Funcs(loc *time.Location) template.FuncMap {
 			}
 			return *p
 		},
-		"rp":   func(v any) string { return "Rp " + wa.Rupiah(toFloat(v)) },
-		"num":  func(v any) string { return wa.Rupiah(toFloat(v)) },
-		"tgl":  func(t any) string { return TanggalID(toTime(t), loc, false) },
-		"tglp": func(t any) string { return TanggalID(toTime(t), loc, true) },
-		"aman": sanitasi.Aman,
-		"teks": func(s string) string { return sanitasi.Teks(s, 0) },
+		"rp":     func(v any) string { return "Rp " + wa.Rupiah(toFloat(v)) },
+		"num":    func(v any) string { return wa.Rupiah(toFloat(v)) },
+		"tgl":    func(t any) string { return TanggalID(toTime(t), loc, false) },
+		"tglp":   func(t any) string { return TanggalID(toTime(t), loc, true) },
+		"aman":   sanitasi.Aman,
+		"teks":   func(s string) string { return sanitasi.Teks(s, 0) },
+		"gambar": func(u string, lebar int) string { return UkuranGambar(u, lebar, 0) },
 	}
 }
 
