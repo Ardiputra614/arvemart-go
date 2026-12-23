@@ -213,22 +213,24 @@ func (a *Admin) AppSummary(c *web.Context) error {
 // AppNotifications: GET /api/app/notifikasi?sejak=RFC3339. Aplikasi
 // memeriksa berkala; "now" dipakai sebagai "sejak" berikutnya.
 func (a *Admin) AppNotifications(c *web.Context) error {
-	ctx, now := c.Context(), time.Now().UTC()
-	out := web.Map{"now": now.Format(time.RFC3339Nano), "paid": []web.Map{}, "problems": []web.Map{}}
-	since, err := time.Parse(time.RFC3339Nano, c.Query("sejak"))
+	// Detik penuh: MySQL menyimpan waktu tanpa pecahan detik. Jendela
+	// [sejak, now) membuat pesanan tidak terlewat dan tidak muncul dua kali.
+	ctx, now := c.Context(), time.Now().UTC().Truncate(time.Second)
+	out := web.Map{"now": now.Format(time.RFC3339), "paid": []web.Map{}, "problems": []web.Map{}}
+	since, err := time.Parse(time.RFC3339, c.Query("sejak"))
 	if err != nil {
 		return c.JSON(http.StatusOK, out)
 	}
 	if oldest := now.Add(-24 * time.Hour); since.Before(oldest) {
 		since = oldest
 	}
-	since = since.UTC()
-	paid, err := a.txs().WhereIn("payment_status", paidStatuses...).Where("paid_at", ">", since).Where("is_admin", false).
+	since = since.UTC().Truncate(time.Second)
+	paid, err := a.txs().WhereIn("payment_status", paidStatuses...).Where("paid_at", ">=", since).Where("paid_at", "<", now).Where("is_admin", false).
 		OrderBy("-paid_at").Limit(20).Get(ctx)
 	if err != nil {
 		return a.jsonErr(c, err)
 	}
-	bad, err := a.problems().Where("updated_at", ">", since).OrderBy("-updated_at").Limit(20).Get(ctx)
+	bad, err := a.problems().Where("updated_at", ">=", since).OrderBy("-updated_at").Limit(20).Get(ctx)
 	if err != nil {
 		return a.jsonErr(c, err)
 	}

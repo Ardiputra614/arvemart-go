@@ -191,10 +191,17 @@ func TestAppUrusanHarian(t *testing.T) {
 	if sum["today"].(map[string]any)["orders"].(float64) != 1 {
 		t.Fatalf("ringkasan: %v", sum["today"])
 	}
+	time.Sleep(1100 * time.Millisecond) // jendela notifikasi per detik penuh
 	var notif map[string]any
 	c.Get("/api/app/notifikasi?sejak=" + url.QueryEscape(since)).AssertOK().AssertJSON(&notif)
 	if len(notif["paid"].([]any)) != 1 {
 		t.Fatalf("notifikasi: %v", notif)
+	}
+	// Pemeriksaan berikutnya tidak mengulang pesanan yang sama.
+	var lagi map[string]any
+	c.Get("/api/app/notifikasi?sejak=" + url.QueryEscape(notif["now"].(string))).AssertOK().AssertJSON(&lagi)
+	if len(lagi["paid"].([]any)) != 0 {
+		t.Fatalf("notifikasi terulang: %v", lagi)
 	}
 	c.Get("/api/app/transaksi").AssertOK().AssertSee(paid.OrderID)
 	c.Get("/api/app/transaksi/" + paid.OrderID).AssertOK().AssertSee("123456|1234")
