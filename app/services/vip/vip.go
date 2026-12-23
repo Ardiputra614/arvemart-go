@@ -36,6 +36,21 @@ type Client struct {
 
 var warnOnce sync.Once
 
+// VIP memeriksa IP pengirim terhadap whitelist. Server yang punya IPv6
+// memakainya lebih dulu, lalu ditolak "IP ... is not permitted", jadi koneksi
+// ke VIP hanya lewat IPv4. Proxy, TLS dan batas waktu tetap bawaan Go. Satu
+// transport dipakai bersama supaya koneksi tidak dibuka ulang tiap klien.
+var transport = ipv4Transport()
+
+func ipv4Transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	t.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) {
+		return d.DialContext(ctx, "tcp4", addr)
+	}
+	return t
+}
+
 // FromEnv membuat klien dari VIP_RESELLER_API_ID, VIP_RESELLER_API_KEY,
 // VIP_RESELLER_SIGN (opsional) dan VIP_RESELLER_BASE_URL.
 func FromEnv() *Client {
@@ -50,7 +65,7 @@ func FromEnv() *Client {
 		base = DefaultBaseURL
 	}
 	warnOnce.Do(func() { warnCredentials(id, key, sign) })
-	return &Client{APIID: id, APIKey: key, Sign: sign, BaseURL: base, HTTP: &http.Client{Timeout: 60 * time.Second}}
+	return &Client{APIID: id, APIKey: key, Sign: sign, BaseURL: base, HTTP: &http.Client{Timeout: 60 * time.Second, Transport: transport}}
 }
 
 // Salah isi di sini membuat VIP menjawab "API Key not registered.", sama
