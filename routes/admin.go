@@ -207,6 +207,7 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	crud("/categories", "categories", "category", "createCategory", "updateCategory", "deleteCategory", a.CategoryForm, a.CategoryForm)
 	crud("/providers", "providers", "provider", "createProvider", "updateProvider", "", a.ProviderForm, a.ProviderForm)
 	g.Post("/providers/{id}/toggle", act("toggleProvider", "/admin/providers"))
+	g.Post("/payment-method/sync-tripay", act("syncTripayMethods", "/admin/payment-method"))
 	crud("/payment-method", "payment-method", "payment-method", "createMethod", "updateMethod", "deleteMethod", a.MethodForm, a.MethodForm)
 	crud("/users", "users", "user", "createUser", "updateUser", "deleteUser", a.UserForm, a.UserForm)
 	crud("/vouchers", "vouchers", "voucher", "createVoucher", "updateVoucher", "deleteVoucher", a.VoucherForm, a.VoucherForm)

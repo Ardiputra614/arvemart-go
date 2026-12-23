@@ -29,8 +29,12 @@ sisanya iPaymu. `PAYMENT_GATEWAY` bisa diganti kapan saja tanpa memutus pesanan 
    ```
    ./arvemart migrate             # menambah kolom tripay_* (migrasi 2026_12_22_000001_kolom_tripay)
    ```
-6. Biaya per metode di admin > Payment Method mengikuti tarif gateway yang aktif; sesuaikan dengan tarif Tripay. Bila biaya
-   Tripay dibebankan ke pembeli di dashboard Tripay, pembeli membayar tagihan toko ditambah biaya itu.
+6. Buka admin > **Payment Method** > **Samakan dengan Tripay** (tombol tampil bila gateway aktifnya Tripay). Channel dan
+   biaya diambil dari `GET merchant/payment-channel`: metode yang cocok diperbarui biaya dan statusnya (nama, logo dan urutan
+   tetap), channel baru ditambahkan, dan metode yang tidak ada di akun Tripay dinonaktifkan (kartu internasional Midtrans
+   tidak disentuh). Ulangi bila channel atau tarif di Tripay berubah. Toko menambahkan `fee_merchant` ke total pesanan, jadi
+   di dashboard Tripay biarkan biaya **ditanggung merchant**; biaya yang dibebankan ke pembeli ditambahkan Tripay di atas total
+   toko. Biaya minimum dan nominal minimum per channel tidak ikut: pesanan di bawah nominal minimum channel ditolak Tripay.
 7. Setelah merchant disetujui, ganti ke kunci production (API key tanpa `DEV-`) dan uji satu pesanan nominal kecil.
 
 ## Pembeli luar negeri
