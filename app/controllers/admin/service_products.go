@@ -183,8 +183,8 @@ func (a *Admin) ServiceProductsPage(c *web.Context) error {
 	return a.render(c, "admin/service-products", "Produk "+s.Name, data)
 }
 
-// productCounts menghitung produk per slug untuk daftar layanan.
-func (a *Admin) productCounts(c *web.Context) (map[string]int, error) {
+// slugCounts menghitung produk per slug untuk daftar layanan.
+func (a *Admin) slugCounts(c *web.Context) (map[string]int, error) {
 	rows, err := a.products().Select("id", "slug").Get(c.Context())
 	if err != nil {
 		return nil, err

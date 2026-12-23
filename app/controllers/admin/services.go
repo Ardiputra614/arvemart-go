@@ -259,7 +259,7 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	counts, err := a.productCounts(c)
+	counts, err := a.slugCounts(c)
 	if err != nil {
 		return err
 	}
