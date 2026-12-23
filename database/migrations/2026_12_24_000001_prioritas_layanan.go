@@ -13,13 +13,12 @@ func init() {
 }
 
 func prioritasUp(s *migrate.Schema) error {
-	d := dialect(s)
-	ok, err := hasColumn(s, d, "services", "display_priority")
+	ok, err := s.HasColumn("services", "display_priority")
 	if err != nil || ok {
 		return err
 	}
 	ddl := "INTEGER NOT NULL DEFAULT 0"
-	if d == "mysql" {
+	if dialect(s) == "mysql" {
 		ddl = "INT NOT NULL DEFAULT 0"
 	}
 	q := s.DB.Dialect.Quote
@@ -27,8 +26,7 @@ func prioritasUp(s *migrate.Schema) error {
 }
 
 func prioritasDown(s *migrate.Schema) error {
-	d := dialect(s)
-	ok, err := hasColumn(s, d, "services", "display_priority")
+	ok, err := s.HasColumn("services", "display_priority")
 	if err != nil || !ok {
 		return err
 	}

@@ -27,7 +27,11 @@ func TestAdminTwoFactor(t *testing.T) {
 	code := func() string { s, _ := auth.TOTPCode(m[1], time.Now()); return s }
 	c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "salah", "kode": code()}).AssertStatus(422).AssertSee("Password salah")
 	r := c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "rahasia1", "kode": code()}).AssertOK().AssertSee("Simpan kode cadangan")
-	cadangan := regexp.MustCompile(`[A-Z0-9]{5}-[A-Z0-9]{5}`).FindAllString(r.Body, -1)
+	// Satu kode per baris: token acak formulir bisa mirip kode.
+	var cadangan []string
+	for _, k := range regexp.MustCompile(`(?m)(?:^|>)([A-Z0-9]{5}-[A-Z0-9]{5})$`).FindAllStringSubmatch(r.Body, -1) {
+		cadangan = append(cadangan, k[1])
+	}
 	if len(cadangan) != 8 || strings.Contains(r.Body, m[1]) {
 		t.Fatalf("kode cadangan %d", len(cadangan))
 	}

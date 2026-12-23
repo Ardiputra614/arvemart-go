@@ -87,6 +87,11 @@ func newApp() (*foundation.App, error) {
 // webhook VIP menerima IP mana pun. Toko memakai WIB, jadi APP_TIMEZONE yang
 // kosong berarti Asia/Jakarta (tanggal voucher di panel admin).
 func normalizeEnv() {
+	// ARVEDEPLOY tidak punya release command, jadi migrasi jalan saat
+	// server start kecuali DB_MIGRATE_ON_START=false diisi.
+	if strings.TrimSpace(os.Getenv("DB_MIGRATE_ON_START")) == "" {
+		_ = os.Setenv("DB_MIGRATE_ON_START", "true")
+	}
 	if os.Getenv("APP_TIMEZONE") == "" {
 		_ = os.Setenv("APP_TIMEZONE", "Asia/Jakarta")
 	}
