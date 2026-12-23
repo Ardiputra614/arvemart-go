@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/Ardiputra614/arves-go v0.0.0-20261222231733-8b70ba4018d5 h1:xYbjImYn1RfvOnUyj5Xpt7n63QzaaUoSsg6Lzd7SwiU=
-github.com/Ardiputra614/arves-go v0.0.0-20261222231733-8b70ba4018d5/go.mod h1:bi5ev5ZAm4BkjL3g+e9bea9dL/TkE0sW/A256QcPsiE=
+github.com/Ardiputra614/arves-go v0.0.0-20261223063741-9f097162cc65 h1:dVwELeiuezaVQ5uuFHDkyxt+PreyVYn0HDPbXEicgwQ=
+github.com/Ardiputra614/arves-go v0.0.0-20261223063741-9f097162cc65/go.mod h1:bi5ev5ZAm4BkjL3g+e9bea9dL/TkE0sW/A256QcPsiE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

@@ -81,6 +81,7 @@ Catatan untuk bagian lain:
 - Pesanan yang jawabannya tidak diterima dari VIP ditandai `VIP_CHECK` dan menunggu admin, tidak dikirim ulang otomatis seperti di Next (bisa terpesan dua kali). Lihat docs/RILIS.md.
 - Password baru minimal 8 dan paling banyak 72 karakter (Next: 6). Password lama yang lebih pendek tetap bisa dipakai masuk.
 - Admin bisa memakai verifikasi dua langkah (`/admin/keamanan`, tabel baru `user_two_factors`); Next tidak punya.
+- Password salah dibatasi per akun, bukan hanya per alamat IP seperti di Next (5 per jaringan dan 50 dari semua jaringan per 15 menit).
 - Ganti atau reset password mengeluarkan semua perangkat lain, logout berlaku di server, dan akun yang dinonaktifkan atau dihapus langsung keluar (tabel baru `user_sessions`).
 - Jadwal cadangan: transaksi yang baru lunas diberi `next_retry_at` (+2 menit) supaya tetap diproses bila job antrean hilang saat restart.
 

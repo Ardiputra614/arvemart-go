@@ -42,7 +42,7 @@ LIB lib/mail.ts	sama	app/controllers/auth.go (ARVES mail)	Isi email verifikasi d
 LIB lib/margin.ts	sama	app/services/toko/margin.go	
 LIB lib/migrate.ts	sama	database/migrations	Kolom/tabel tambahan dicek sebelum dibuat; diuji di skema lama Next (scripts/uji-skema-lama.py).
 LIB lib/product-sync.ts	sama	app/services/toko/sync.go	Slug produk yang sudah ada tidak ditimpa; produk tanpa jadwal maintenance tidak dianggap cut off.
-LIB lib/rate-limit.ts	sama	ARVES middleware.RateLimit	Batas per IP: auth 10/menit, API 120/menit, checkout/inquiry/voucher 20/menit.
+LIB lib/rate-limit.ts	sama	ARVES middleware.RateLimit	Batas per IP: auth 10/menit, API 120/menit, checkout/inquiry/voucher 20/menit. Ditambah batas password salah per akun (auth.Guard).
 LIB lib/redis.ts	sengaja berbeda	-	Tidak perlu Redis: batas laju dan cache di memori proses, kunci jadwal di database.
 LIB lib/route-helpers.ts	sama	app/controllers/toko_json.go	
 LIB lib/schema-pg.ts	sama	database/migrations/sql/postgres.sql	Skema sama persis.

@@ -7,6 +7,7 @@ import (
 	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/web"
 
+	"arvemart-go/app/controllers"
 	"arvemart-go/app/models"
 )
 
@@ -58,9 +59,13 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 			if cur == "" {
 				return invalid1("current_password", "Password saat ini wajib diisi")
 			}
+			if wait := a.Guard.AllowUser(c); wait > 0 {
+				return invalid1("current_password", controllers.PesanTunggu(wait))
+			}
 			if !auth.Check(u.Password, cur) {
 				return invalid1("current_password", "Password saat ini salah")
 			}
+			a.Guard.PassedUser(c)
 			if msg := models.PasswordError(np); msg != "" {
 				return invalid1("new_password", msg)
 			}

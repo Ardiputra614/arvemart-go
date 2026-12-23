@@ -3,6 +3,7 @@ package routes
 import (
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/foundation"
 	"github.com/Ardiputra614/arves-go/router"
 	"github.com/Ardiputra614/arves-go/web"
@@ -15,8 +16,8 @@ import (
 // /api/admin (path, method dan bentuk JSON sama dengan arvemart-nextjs).
 // Semuanya hanya untuk superadmin (admin.Guard). Halaman admin selalu
 // noindex dan robots.txt menolak /admin.
-func Admin(app *foundation.App, r *router.Router) {
-	a := admin.New(app, toko.Of(app))
+func Admin(app *foundation.App, r *router.Router, guard *auth.Guard) {
+	a := admin.New(app, toko.Of(app), guard)
 
 	// Gambar lokal bila Cloudinary belum diatur (public/uploads di Next).
 	r.Get("/uploads/*", a.Uploads).Name("uploads")

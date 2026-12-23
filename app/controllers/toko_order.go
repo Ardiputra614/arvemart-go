@@ -569,9 +569,13 @@ func (h TokoAPI) UpdateMe(c *web.Context) error {
 		if cur == "" {
 			return fail(c, 400, "Password saat ini wajib diisi")
 		}
+		if wait := h.Guard.AllowUser(c); wait > 0 {
+			return fail(c, 429, PesanTunggu(wait))
+		}
 		if !auth.Check(u.Password, cur) {
 			return fail(c, 400, "Password saat ini salah")
 		}
+		h.Guard.PassedUser(c)
 		if msg := models.PasswordError(np); msg != "" {
 			return fail(c, 400, msg)
 		}

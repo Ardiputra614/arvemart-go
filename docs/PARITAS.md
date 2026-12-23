@@ -232,7 +232,7 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 | `lib/margin.ts` | lib/margin.ts | sama | app/services/toko/margin.go |  |
 | `lib/migrate.ts` | lib/migrate.ts | sama | database/migrations | Kolom/tabel tambahan dicek sebelum dibuat; diuji di skema lama Next (scripts/uji-skema-lama.py). |
 | `lib/product-sync.ts` | lib/product-sync.ts | sama | app/services/toko/sync.go | Slug produk yang sudah ada tidak ditimpa; produk tanpa jadwal maintenance tidak dianggap cut off. |
-| `lib/rate-limit.ts` | lib/rate-limit.ts | sama | ARVES middleware.RateLimit | Batas per IP: auth 10/menit, API 120/menit, checkout/inquiry/voucher 20/menit. |
+| `lib/rate-limit.ts` | lib/rate-limit.ts | sama | ARVES middleware.RateLimit | Batas per IP: auth 10/menit, API 120/menit, checkout/inquiry/voucher 20/menit. Ditambah batas password salah per akun (auth.Guard). |
 | `lib/redis.ts` | lib/redis.ts | sengaja berbeda | - | Tidak perlu Redis: batas laju dan cache di memori proses, kunci jadwal di database. |
 | `lib/route-helpers.ts` | lib/route-helpers.ts | sama | app/controllers/toko_json.go |  |
 | `lib/schema-pg.ts` | lib/schema-pg.ts | sama | database/migrations/sql/postgres.sql | Skema sama persis. |
