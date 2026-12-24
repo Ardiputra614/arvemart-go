@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -680,29 +679,6 @@ func (s *Service) ExpireOverdue(ctx context.Context) error {
 	return nil
 }
 
-// ForceRetry memproses ulang transaksi yang masih aktif tanpa mengubah
-// retry_count (tombol admin di monitor). Pesanan yang menunggu callback ikut
-// dikirim ulang karena admin memintanya. Mengembalikan false jika transaksi
-// sudah tidak aktif.
-func (s *Service) ForceRetry(ctx context.Context, id int64) (models.Transaction, bool, error) {
-	t, err := s.Load(ctx, id)
-	if err != nil {
-		return t, false, err
-	}
-	if t.DigiflazzStatus != "pending" && t.DigiflazzStatus != "processing" {
-		return t, false, nil
-	}
-	vals := map[string]any{"next_retry_at": s.Now().UTC()}
-	if rc := deref(t.LastErrorCode); rc == CodeVIPPending || rc == CodeVIPCheck {
-		vals["last_error_code"] = nil
-	}
-	if err := s.set(ctx, id, vals); err != nil {
-		return t, false, err
-	}
-	s.Dispatch(ctx, id, 0)
-	return t, true, nil
-}
-
 // ConfirmProvider mencatat nomor transaksi VIP untuk pesanan yang hasilnya
 // belum diketahui (CodeVIPCheck), setelah admin menemukannya di riwayat VIP.
 // Hasil akhirnya lalu diambil lewat callback atau cek status seperti biasa.
@@ -733,27 +709,4 @@ func MetaFor(t models.Transaction) RetryMeta {
 		WillRetry:   active && t.NextRetryAt != nil && t.RetryCount < MaxRetries,
 		NextRetryAt: t.NextRetryAt,
 	}
-}
-
-// RetryWithNumber mengganti nomor tujuan dan memproses ulang transaksi
-// (RC 54/02 atau tanpa RC), sama dengan /api/transaction/{id}/retry-with-number.
-func (s *Service) RetryWithNumber(ctx context.Context, t models.Transaction, customerNo, provider string) (models.Transaction, error) {
-	if provider == "" || provider == "digiflazz" {
-		provider = "vipreseller"
-	}
-	now := s.Now().UTC()
-	if err := s.set(ctx, t.ID, map[string]any{
-		"customer_no": strings.TrimSpace(customerNo), "provider_trx_id": ProviderTrxID(t.OrderID),
-		"digiflazz_status": "processing", "retry_count": 0, "next_retry_at": nil, "last_error_code": nil,
-		"status_message": "Nomor diperbarui, memproses ulang...", "digiflazz_sent_at": now, "provider": provider,
-	}); err != nil {
-		return t, err
-	}
-	fresh, err := s.Load(ctx, t.ID)
-	if err != nil {
-		return t, err
-	}
-	s.Dispatch(ctx, t.ID, 0)
-	s.Publish(fresh)
-	return fresh, nil
 }

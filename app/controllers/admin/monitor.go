@@ -172,7 +172,7 @@ func (a *Admin) forceRetry(c *web.Context, _ *Input) (Out, error) {
 	}
 	fresh, ok, err := a.Svc.ForceRetry(context.WithoutCancel(c.Context()), t.ID)
 	if err != nil {
-		return Out{}, err
+		return Out{}, asAdminErr(err)
 	}
 	if !ok {
 		return Out{}, fail(http.StatusConflict, `Transaksi `+fresh.OrderID+` sudah berstatus "`+fresh.DigiflazzStatus+`" dan tidak di-retry`)

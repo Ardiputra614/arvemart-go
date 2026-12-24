@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -16,7 +15,7 @@ import (
 )
 
 // Transaksi (app/api/admin/transactions) dan halaman detail dengan aksi
-// admin: perbaiki nomor tujuan (RC 54/02) dan paksa proses ulang.
+// admin: perbaiki data tujuan (aturan di toko.EditBlock) dan proses ulang.
 
 var jsonCols = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response", "tripay_response"}
 
@@ -113,39 +112,112 @@ func (a *Admin) showTransaction(c *web.Context) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
-	return Out{Message: "Berhasil", Data: txFull(t)}, nil
+	data := txFull(t)
+	data["edit"] = a.editForm(c.Context(), t)
+	return Out{Message: "Berhasil", Data: data}, nil
+}
+
+// EditForm adalah isian perbaikan data tujuan untuk halaman admin dan
+// aplikasi. Dua isian hanya untuk Game Feature, yang zone-nya disimpan
+// terpisah; prepaid disimpan tergabung sehingga tidak bisa dipecah lagi.
+type EditForm struct {
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason"`
+	Dual    bool   `json:"dual"`
+	Label1  string `json:"label1"`
+	Value1  string `json:"value1"`
+	Label2  string `json:"label2"`
+	Value2  string `json:"value2"`
+}
+
+// txService mencari layanan toko milik pesanan: slug produknya dulu, karena
+// satu kategori bisa berisi banyak layanan.
+func (a *Admin) txService(ctx context.Context, t models.Transaction) *models.Service {
+	if t.ProductID != nil {
+		if p, err := a.products().Where("id", *t.ProductID).First(ctx); err == nil {
+			if s, err := a.services().Where("slug", p.Slug).First(ctx); err == nil {
+				return &s
+			}
+		}
+	}
+	if t.CategoryID != nil {
+		if rows, err := a.services().Where("category_id", *t.CategoryID).Limit(2).Get(ctx); err == nil && len(rows) == 1 {
+			return &rows[0]
+		}
+	}
+	return nil
+}
+
+func (a *Admin) editForm(ctx context.Context, t models.Transaction) EditForm {
+	f := EditForm{Reason: toko.EditBlock(t), Label1: "Nomor tujuan", Value1: t.CustomerNo}
+	f.Allowed = f.Reason == ""
+	productType := deref(t.ProductType)
+	no, zone := toko.SplitZone(productType, t.CustomerNo)
+	s := a.txService(ctx, t)
+	if s != nil && s.Field1Label != "" {
+		f.Label1 = s.Field1Label
+	}
+	dual := s != nil && s.CustomerNoFormat == "dua_input"
+	if productType == toko.SyncGameFeature && (dual || zone != "") {
+		f.Dual, f.Value1, f.Value2, f.Label2 = true, no, zone, "Server / Zone ID"
+		if s != nil && deref(s.Field2Label) != "" {
+			f.Label2 = *s.Field2Label
+		}
+	} else if dual && deref(s.Field2Label) != "" {
+		f.Label1 += " + " + *s.Field2Label + " (digabung tanpa spasi)"
+	}
+	return f
 }
 
 // ---- aksi admin ----
 
-var retryRC = []string{"54", "02"}
+// newTarget menyusun data tujuan baru: satu isian customer_no, atau field1
+// dan field2 untuk Game Feature.
+func newTarget(in *Input, t models.Transaction, f EditForm) (string, error) {
+	if !in.Has("field1") && !in.Has("field2") {
+		if no := in.Str("customer_no"); no != "" {
+			return no, nil
+		}
+		return "", failOn(http.StatusBadRequest, "customer_no", "Masukkan nomor tujuan baru")
+	}
+	one, two := in.Str("field1"), in.Str("field2")
+	if one == "" {
+		return "", failOn(http.StatusBadRequest, "field1", "Isi "+f.Label1)
+	}
+	if f.Dual && two == "" {
+		return "", failOn(http.StatusBadRequest, "field2", "Isi "+f.Label2)
+	}
+	return toko.JoinCustomerNo(deref(t.ProductType), one, two), nil
+}
 
-// retryWithNumber mengganti nomor tujuan lalu memproses ulang (form di
-// detail transaksi untuk RC 54/02, sama dengan tombol "Kirim" di Next).
+// retryWithNumber memperbaiki data tujuan lalu memproses ulang (form di
+// detail transaksi dan aplikasi admin).
 func (a *Admin) retryWithNumber(c *web.Context, in *Input) (Out, error) {
 	t, err := a.findTx(c.Context(), c.Param("id"))
 	if err != nil {
 		return Out{}, err
 	}
-	no := in.Str("customer_no")
-	if no == "" || len(no) > 100 {
-		return Out{}, failOn(http.StatusBadRequest, "customer_no", "Masukkan nomor tujuan baru")
-	}
-	if t.PaymentStatus != "settlement" {
-		return Out{}, fail(http.StatusBadRequest, "Transaksi belum dibayar")
-	}
-	if t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses" {
-		return Out{}, fail(http.StatusBadRequest, "Transaksi sudah berhasil")
-	}
-	if rc := deref(t.LastErrorCode); rc != "" && !slices.Contains(retryRC, rc) {
-		return Out{}, fail(http.StatusBadRequest, "RC "+rc+" tidak bisa diproses ulang dengan nomor baru")
-	}
-	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no, in.Str("provider"))
+	no, err := newTarget(in, t, a.editForm(c.Context(), t))
 	if err != nil {
 		return Out{}, err
 	}
-	a.audit(c, "transaction.retry_with_number", "transaction", t.OrderID, web.Map{"customer_no": t.CustomerNo}, web.Map{"customer_no": no}, nil)
-	return Out{Message: "Nomor diperbarui, transaksi diproses ulang", Data: txFull(fresh)}, nil
+	if len(no) > 100 {
+		return Out{}, failOn(http.StatusBadRequest, "customer_no", "Data tujuan terlalu panjang")
+	}
+	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no, in.Str("provider"))
+	if err != nil {
+		return Out{}, asAdminErr(err)
+	}
+	a.audit(c, "transaction.retry_with_number", "transaction", t.OrderID, web.Map{"customer_no": t.CustomerNo}, web.Map{"customer_no": fresh.CustomerNo}, nil)
+	return Out{Message: "Data diperbarui, transaksi diproses ulang", Data: txFull(fresh)}, nil
+}
+
+// asAdminErr menampilkan penolakan dari layanan toko apa adanya.
+func asAdminErr(err error) error {
+	if ce, ok := toko.IsCheckoutError(err); ok {
+		return fail(ce.Status, ce.Message)
+	}
+	return err
 }
 
 // confirmProvider mencatat nomor transaksi VIP untuk pesanan yang jawaban
@@ -257,12 +329,15 @@ func (a *Admin) TransactionPage(c *web.Context) error {
 	}
 	rc := deref(t.LastErrorCode)
 	done := t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses"
+	active := t.DigiflazzStatus == "pending" || t.DigiflazzStatus == "processing"
 	meta := toko.MetaFor(t)
 	return a.render(c, "admin/transaction", "Transaksi "+t.OrderID, web.Map{
 		"T": t, "JSON": blocks, "RC": rc, "RCText": toko.ErrorDescription(rc),
-		"CanFixNumber": !done && t.PaymentStatus == "settlement" && (rc == "54" || rc == "02"),
-		"CanForce":     !done && (t.DigiflazzStatus == "pending" || t.DigiflazzStatus == "processing") && rc != "54" && rc != "02",
-		"NeedsCheck":   !done && rc == toko.CodeVIPCheck,
-		"Meta":         meta,
+		"Edit":       a.editForm(c.Context(), t),
+		"ShowReason": !done && t.PaymentStatus == "settlement",
+		"CanForce":   !done && active && rc != "54" && rc != "02",
+		"Accepted":   rc == toko.CodeVIPPending,
+		"NeedsCheck": !done && rc == toko.CodeVIPCheck,
+		"Meta":       meta,
 	})
 }

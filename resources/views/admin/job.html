@@ -20,7 +20,7 @@
     <dt>Job Type</dt><dd>{{$root.Type}}</dd>
   </dl>
   {{if or (eq .DigiflazzStatus "pending") (eq .DigiflazzStatus "processing")}}
-  <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4">{{csrf_field $root}}<input type="hidden" name="back" value="/admin/monitor/{{.OrderID}}"><button class="adm-btn adm-btn-primary">Force Retry</button></form>
+  <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4">{{csrf_field $root}}<input type="hidden" name="back" value="/admin/monitor/{{.OrderID}}"><button class="adm-btn adm-btn-primary">{{if eq (str .LastErrorCode) "VIP_PENDIN"}}Cek status di VIP{{else}}Force Retry{{end}}</button></form>
   {{end}}
 </div>
 {{range $root.JSON}}

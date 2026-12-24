@@ -313,7 +313,12 @@ func (h TokoPages) Retry(c *web.Context) error {
 		return c.Redirect(back)
 	}
 	if _, err := h.Svc.RetryWithNumber(c.Context(), t, no, t.Provider); err != nil {
-		return err
+		ce, ok := toko.IsCheckoutError(err)
+		if !ok {
+			return err
+		}
+		c.Session().Flash("error", ce.Message)
+		return c.Redirect(back)
 	}
 	c.Session().Flash("status", "Nomor diperbarui, transaksi akan diproses ulang")
 	return c.Redirect(back)
