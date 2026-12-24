@@ -1,18 +1,18 @@
 <script type="application/ld+json">{{.JSONLD}}</script>
 <div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
-  <div class="h-28 overflow-hidden md:h-44 {{if not .Cover}}cover-empty{{end}}" aria-hidden="true">
-    {{with .Cover}}<img src="{{.}}" alt="" class="h-full w-full object-cover" fetchpriority="high">{{end}}
+  <div class="cover-empty h-28 overflow-hidden md:h-44" aria-hidden="true">
+    <img src="{{if .Cover}}{{.Cover}}{{else}}{{asset "banner-bawaan.jpg"}}{{end}}" alt="" class="h-full w-full object-cover" fetchpriority="high">
   </div>
   <div class="container mx-auto max-w-7xl px-4">
     <div class="relative -mt-6 flex items-start gap-3">
       <div class="relative shrink-0">
         {{if .Logo}}<img src="{{gambar .Logo 240}}" alt="{{.Service.Name}} Logo" width="80" height="80" class="h-20 w-20 rounded-2xl border-[3px] border-page bg-panel2 object-cover md:h-28 md:w-28">
-        {{else}}<div class="h-20 w-20 rounded-2xl border-[3px] border-page bg-panel2 md:h-28 md:w-28"></div>{{end}}
+        {{else}}<div class="ubin ubin-{{.Tone}} h-20 w-20 rounded-2xl border-[3px] border-page text-2xl md:h-28 md:w-28 md:text-3xl" aria-hidden="true">{{.TileInitials}}</div>{{end}}
         <div class="grad absolute -right-2 -bottom-1 rounded-full px-2 py-0.5 text-[10px] font-bold">{{if .IsPLN}}PLN{{else}}TOP UP{{end}}</div>
       </div>
       <div class="min-w-0 pt-8">
         <h1 class="m-0 text-lg leading-tight font-bold break-words text-white md:text-3xl">{{.Service.Name}}</h1>
-        <p class="m-0 text-xs text-muted md:text-base">{{.Desc}}</p>
+        <p class="m-0 line-clamp-2 text-xs text-muted md:line-clamp-none md:text-base">{{.Desc}}</p>
       </div>
     </div>
     {{with .Notes}}<p class="mt-2 mb-0 text-xs text-muted md:text-sm">{{.}}</p>{{end}}

@@ -20,7 +20,8 @@
       {{end}}
     </div>
     {{else}}
-    <div class="py-10 text-center text-gray-500">No Banner</div>
+    <img src="{{asset "banner-bawaan.jpg"}}" alt="Top up game instan di {{.Profil.ApplicationName}}" width="1280" height="720" fetchpriority="high"
+      class="aspect-[3/1] w-full object-cover md:rounded-2xl">
     {{end}}
   </section>
   <div class="grad-line" aria-hidden="true"></div>
@@ -43,7 +44,8 @@
   <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
     {{range .Popular}}
     <a href="{{.Href}}" class="popular" title="{{.Name}}">
-      <img src="{{if .Logo}}{{gambar .Logo 112}}{{else}}/assets/placeholder.svg{{end}}" alt="{{.Name}}" width="44" height="44" class="h-11 w-11 shrink-0 rounded-lg object-cover" loading="lazy">
+      {{if .Logo}}<img src="{{gambar .Logo 112}}" alt="{{.Name}}" width="44" height="44" class="h-11 w-11 shrink-0 rounded-lg object-cover" loading="lazy">
+      {{else}}<span class="ubin ubin-{{.Tone}} h-11 w-11 shrink-0 rounded-lg text-sm" aria-hidden="true">{{.Initials}}</span>{{end}}
       <div class="min-w-0">
         <h3 class="m-0 line-clamp-2 text-xs leading-tight font-bold break-words text-white md:text-sm">{{.Name}}</h3>
         <p class="m-0 truncate text-[11px] text-muted">{{if .Category}}{{.Category}}{{else}}Game{{end}}</p>

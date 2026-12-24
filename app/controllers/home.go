@@ -26,6 +26,9 @@ const perPage = 12
 // ServiceCard adalah satu layanan di beranda.
 type ServiceCard struct {
 	Name, Href, Logo, Category string
+	// Dipakai bila layanan belum punya logo: kotak berwarna berisi inisial.
+	Initials string
+	Tone     int
 }
 
 func cardFor(s models.Service, cat string) ServiceCard {
@@ -34,7 +37,7 @@ func cardFor(s models.Service, cat string) ServiceCard {
 		href += "/pascabayar"
 	}
 	logo := deref(s.Logo)
-	return ServiceCard{Name: s.Name, Href: href, Logo: logo, Category: cat}
+	return ServiceCard{Name: s.Name, Href: href, Logo: logo, Category: cat, Initials: tileInitials(s.Name), Tone: tone(s.Name)}
 }
 
 func cardsFor(ctx context.Context, svcs []models.Service) []ServiceCard {

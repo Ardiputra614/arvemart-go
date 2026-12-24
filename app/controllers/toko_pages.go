@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,7 +82,23 @@ func groupMethods(ms []models.PaymentMethod) []MethodGroup {
 		}
 		out[i].Methods = append(out[i].Methods, m)
 	}
+	// QRIS dan e-wallet dulu (paling sering dipakai); kelompok pertama terbuka.
+	slices.SortStableFunc(out, func(a, b MethodGroup) int { return methodRank(a.Type) - methodRank(b.Type) })
 	return out
+}
+
+func methodRank(t string) int {
+	switch strings.ToLower(t) {
+	case "qris":
+		return 0
+	case "ewallet":
+		return 1
+	case "bank_transfer":
+		return 2
+	case "cstore":
+		return 3
+	}
+	return 4
 }
 
 func groupProducts(ps []models.Product) []ProductGroup {
@@ -162,7 +179,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		defName, defWA, defEmail = user.Name, user.NoHp, user.Email
 	}
 	return page(c, "toko/service", meta, web.Map{
-		"Service": svc, "Cover": coverImage(ctx), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
+		"Service": svc, "Cover": coverImage(ctx), "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
 		"Groups": groupProducts(products), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
