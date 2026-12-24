@@ -143,7 +143,7 @@
             <small class="err">{{error . "payment_method_id"}}</small>
             <div class="space-y-3">
               {{range $i, $g := .MethodGroups}}
-              <details class="acc" {{if eq $i 0}}open{{end}}>
+              <details class="acc" name="metode-bayar" {{if eq $i 0}}open{{end}}>
                 <summary><span>{{.Label}}</span><span class="acc-plus">+</span><span class="acc-minus">−</span></summary>
                 <div class="grid gap-3 p-4 sm:grid-cols-1 lg:grid-cols-2">
                   {{range .Methods}}
