@@ -1,12 +1,18 @@
 /* ARVEMART: perilaku kecil halaman toko tanpa library. Semua halaman tetap
    jalan tanpa JavaScript; file ini menambah pencarian langsung, hitung total,
-   cek voucher/PLN, carousel, status realtime (SSE) dan hitung mundur. */
+   cek voucher/PLN, carousel, status realtime (SSE) dan hitung mundur.
+   Halaman berpindah tanpa muat ulang ({{arves_navigate}}), jadi setiap
+   pemasangan per halaman harus lewat pasang() dan timer atau SSE-nya
+   didaftarkan ke saatPergi(). */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var csrf = function () { var m = $('meta[name="csrf-token"]'); return m ? m.content : ""; };
   var rupiah = function (n) { return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID"); };
+
+  var pembersih = [];
+  function saatPergi(fn) { pembersih.push(fn); }
 
   function toast(msg, kind) {
     var box = $("#toast");
@@ -45,6 +51,7 @@
         box.appendChild(a);
       });
     }
+    saatPergi(function () { clearTimeout(timer); });
     input.addEventListener("input", function () {
       var q = input.value.trim();
       clearTimeout(timer);
@@ -57,8 +64,15 @@
           .then(function (j) { if (q === last) render(j.data || [], q); }).catch(function () { render([], q); });
       }, 300);
     });
-    document.addEventListener("click", function (e) { if (!root.contains(e.target) && root.id !== "mobile-search") box.classList.add("hidden"); });
   }
+
+  // Klik di luar kotak pencarian menutup hasilnya.
+  document.addEventListener("click", function (e) {
+    $$("[data-search]").forEach(function (root) {
+      var box = $("[data-search-results]", root);
+      if (box && root.id !== "mobile-search" && !root.contains(e.target)) box.classList.add("hidden");
+    });
+  });
 
   // ---- carousel banner ----
   function setupCarousel(el) {
@@ -70,7 +84,8 @@
       dots.forEach(function (d, k) { d.classList.toggle("w-4", k === i); d.classList.toggle("bg-white", k === i); d.classList.toggle("w-2", k !== i); d.classList.toggle("bg-white/50", k !== i); });
     }
     dots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); }); });
-    setInterval(function () { show((i + 1) % slides.length); }, 5000);
+    var putar = setInterval(function () { show((i + 1) % slides.length); }, 5000);
+    saatPergi(function () { clearInterval(putar); });
   }
 
   // ---- halaman layanan ----
@@ -319,6 +334,8 @@
   // ---- detail transaksi ----
   function setupDetail(box) {
     var id = box.dataset.orderId, live = false, timer = null, es = null, poll = null, prevStatus = box.dataset.status, prevDigi = box.dataset.digi;
+    var pergi = false; // sudah pindah halaman: jawaban yang terlambat diabaikan
+    saatPergi(function () { pergi = true; clearInterval(timer); stop(); });
     function setLive(on) {
       live = on;
       var a = $("[data-live-on]", box), b = $("[data-live-off]", box), t = $("[data-live-text]", box);
@@ -328,7 +345,7 @@
     }
     function refresh(showToast) {
       return fetch("/history/" + encodeURIComponent(id) + "?partial=1", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
-        if (!html) return;
+        if (!html || pergi) return;
         var tmp = document.createElement("div");
         tmp.innerHTML = html;
         box.innerHTML = tmp.innerHTML;
@@ -360,7 +377,7 @@
         if (s <= 0 && !done) {
           done = true; clearInterval(timer); timer = null;
           var go = el.dataset.owner === "1" ? post(el.dataset.expireUrl, {}) : Promise.resolve();
-          go.then(function () { toast("⏰ Waktu pembayaran telah habis", "info"); return refresh(false); });
+          go.then(function () { if (pergi) return; toast("⏰ Waktu pembayaran telah habis", "info"); return refresh(false); });
         }
       };
       tick();
@@ -402,15 +419,16 @@
     }
     function load() { fetch("/api/transactions/recent").then(function (r) { return r.json(); }).then(function (j) { if (j.code === 200) show(j.data || []); }); }
     $("[data-recent-refresh]", box).addEventListener("click", load);
-    listen("transactions", "public_update", function (t) {
+    var es = listen("transactions", "public_update", function (t) {
       var old = $('tr[data-order="' + (window.CSS && CSS.escape ? CSS.escape(t.order_id) : t.order_id) + '"]', body);
       if (old) old.replaceWith(row(t)); else { body.insertBefore(row(t), body.firstChild); while (body.children.length > 20) body.lastChild.remove(); }
       $("[data-recent-empty]", box).hidden = true;
       $("[data-recent-table]", box).hidden = false;
     });
+    saatPergi(function () { if (es) es.close(); });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function pasang() {
     $$("[data-search]").forEach(setupSearch);
     $$("[data-carousel]").forEach(setupCarousel);
     $$("[data-service]").forEach(setupService);
@@ -418,6 +436,13 @@
     if (d) setupDetail(d);
     var r = $("[data-recent]");
     if (r) setupRecent(r);
-    $$("[data-autosubmit] select").forEach(function (s) { s.addEventListener("change", function () { s.form.submit(); }); });
-  });
+    // requestSubmit supaya filter ikut pindah tanpa muat ulang.
+    $$("[data-autosubmit] select").forEach(function (s) {
+      s.addEventListener("change", function () { if (s.form.requestSubmit) s.form.requestSubmit(); else s.form.submit(); });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", pasang);
+  document.addEventListener("arvesnav:before-swap", function () { pembersih.splice(0).forEach(function (fn) { fn(); }); });
+  document.addEventListener("arvesnav:load", pasang);
 })();

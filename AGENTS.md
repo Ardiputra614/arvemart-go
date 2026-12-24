@@ -29,6 +29,7 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 <!-- arves:end -->
 
 ## Catatan proyek
+- Halaman toko berpindah tanpa muat ulang (`{{arves_navigate}}`): di `public/js/toko.js` pasang per halaman lewat `pasang()` dan hentikan timer/SSE lewat `saatPergi()`; listener `document` cukup sekali. Jangan taruh `<script>` di body view toko (halaman itu jadi dimuat penuh).
 - Ini ARVEMART versi ARVES GO, pengganti repo `arvemart-nextjs`. Peta fitur dan tahapan ada di docs/MIGRASI.md.
 - Tabel dan kolom harus tetap sama dengan database lama. Jangan pakai `s.Create` untuk tabel lama; tambah kolom dengan pengecekan seperti `addColumns` di migrasi skema dasar.
 - Pertahankan URL lama (halaman, `/api/...`, webhook). Halaman publik wajib punya `seo.Meta` lengkap; halaman akun dan admin `NoIndex`.
