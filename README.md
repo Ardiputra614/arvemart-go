@@ -18,7 +18,7 @@ Butuh Go 1.26 atau lebih baru dan CLI `arves`:
 go install github.com/Ardiputra614/arves-go/cmd/arves@main
 cp .env.example .env          # isi DB_CONNECTION dan DB_DSN
 arves key:generate
-arves migrate                 # aman di database lama: hanya membuat yang belum ada
+arves migrate                 # aman di database lama: hanya membuat yang belum ada (serve juga menjalankannya)
 arves serve                   # http://localhost:8080
 ```
 
@@ -185,6 +185,6 @@ APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra61
 
 Di `/admin/notifikasi-hp` unggah `google-services.json` (aplikasi Android dengan nama paket `id.arve.arvemart_admin`) dan berkas service account dari Firebase console, lalu isi batas saldo VIP. Kredensial disimpan terenkripsi dengan `APP_KEY` dan tidak bisa diunduh lagi; APK tidak perlu dibangun ulang. Server memeriksa kejadian tiap menit (jadwal `push:kirim`): pesanan baru dibayar, pesanan gagal/perlu dicek, saldo VIP menipis dan saldo VIP bertambah. Tiap jenis bisa dimatikan di aplikasi, dan HP yang keluar atau dicabut tidak dikirimi lagi.
 
-Setelah memperbarui server, jalankan `./arvemart migrate` (tabel `api_tokens` dan `push_*`).
+Migrasi yang belum jalan (misalnya tabel `api_tokens` dan `push_*`) dijalankan otomatis saat server start, karena `DB_MIGRATE_ON_START` bawaannya `true`. Isi `DB_MIGRATE_ON_START=false` bila migrasi dijalankan sendiri dengan `./arvemart migrate`.
 
 Env baru tahap 3 (opsional): `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (nama sama dengan Next), `CLOUDINARY_FOLDER` (bawaan `arvemart`) dan `UPLOAD_DIR`.

@@ -90,6 +90,11 @@ func newApp() (*foundation.App, error) {
 // development: pesan galat rinci tampil, robots.txt menutup situs dan
 // webhook VIP menerima IP mana pun.
 func normalizeEnv() {
+	// ARVEDEPLOY tidak punya release command, jadi migrasi jalan saat
+	// server start kecuali DB_MIGRATE_ON_START=false diisi.
+	if strings.TrimSpace(os.Getenv("DB_MIGRATE_ON_START")) == "" {
+		_ = os.Setenv("DB_MIGRATE_ON_START", "true")
+	}
 	if v := os.Getenv("APP_ENV"); v != "production" && strings.EqualFold(strings.TrimSpace(v), "production") {
 		_ = os.Setenv("APP_ENV", "production")
 	}
@@ -145,6 +150,13 @@ func serve(app *foundation.App) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Migrasi yang belum jalan dijalankan sebelum server menyala (fitur ARVES
+	// GO, aktif bila DB_MIGRATE_ON_START=true, bawaan ARVEMART). Kalau gagal,
+	// proses berhenti dengan galat sehingga health check ARVEDEPLOY gagal dan
+	// release lama tetap melayani.
+	if err := app.MigrateOnStart(ctx); err != nil {
+		return err
+	}
 	closing := make(chan struct{})
 	srv.BaseContext = func(net.Listener) context.Context { return web.WithClosing(context.Background(), closing) }
 	srv.RegisterOnShutdown(func() { close(closing) })
