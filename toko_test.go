@@ -577,7 +577,7 @@ func TestMarginRulesAndRecalc(t *testing.T) {
 		}
 	}
 	rules, err := toko.LoadMarginRules(ctx, e.app.DB, "VIPRESELLER")
-	if err != nil || rules.Rule("Diamond").NominalMargin != 1000 || rules.Rule("Instagram").Category != "*" || rules.Price(10, "Instagram") != 11 {
+	if err != nil || rules.Rule("Diamond", "").NominalMargin != 1000 || rules.Rule("Instagram", "").Category != "*" || rules.Price(10, "Instagram", "") != 11 {
 		t.Fatalf("rules = %+v %v", rules, err)
 	}
 	res, err := toko.RecalcPrices(ctx, e.app.DB, "vipreseller", "")

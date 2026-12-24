@@ -50,6 +50,45 @@ func (a *Admin) productCounts(c *web.Context) (map[string]int, error) {
 	return out, rows.Err()
 }
 
+// storeCats mengembalikan nama kategori toko yang masih ada (per id), yang
+// sudah diurutkan, dan jumlah produk di tiap kategori.
+func (a *Admin) storeCats(c *web.Context) (map[int64]string, []models.Category, map[int64]int, error) {
+	cats, err := a.categories().OrderBy("name").Get(c.Context())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	names := make(map[int64]string, len(cats))
+	for _, x := range cats {
+		names[x.ID] = x.Name
+	}
+	slugs, err := toko.StoreSlugs(c.Context(), a.App.DB)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	products, err := a.products().Select("id", "slug").Get(c.Context())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	counts := map[int64]int{}
+	for _, p := range products {
+		if id, ok := slugs[p.Slug]; ok {
+			counts[id]++
+		}
+	}
+	return names, cats, counts, nil
+}
+
+// storeName adalah nama kategori toko untuk ditampilkan.
+func storeName(names map[int64]string, id int64) string {
+	if n, ok := names[id]; ok {
+		return n
+	}
+	return "(kategori dihapus)"
+}
+
+// marginRows: untuk aturan kategori toko, kolom category di hasil diganti
+// nama yang bisa dibaca ("Toko: Pulsa"); kuncinya tetap "toko:<id>" di basis
+// data.
 func (a *Admin) marginRows(c *web.Context, provider string) ([]models.ProductMargin, []map[string]any, error) {
 	rows, err := a.margins().Where("provider", toko.NormalizeProvider(provider)).OrderBy("sort_order").OrderBy("id").Get(c.Context())
 	if err != nil {
@@ -59,13 +98,101 @@ func (a *Admin) marginRows(c *web.Context, provider string) ([]models.ProductMar
 	if err != nil {
 		return nil, nil, err
 	}
+	names, _, storeCounts, err := a.storeCats(c)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, m := range rows {
 		x := toMap(m)
-		x["product_count"] = counts[strings.ToLower(m.Category)]
+		if id, ok := toko.StoreCategoryID(m.Category); ok {
+			x["category"], x["store_category_id"], x["product_count"] = "Toko: "+storeName(names, id), id, storeCounts[id]
+		} else {
+			x["product_count"] = counts[strings.ToLower(m.Category)]
+		}
 		out = append(out, x)
 	}
 	return rows, out, nil
+}
+
+// repriceAll dipakai setelah aturan kategori toko berubah supaya harga
+// langsung ikut, tanpa menunggu sync.
+func (a *Admin) repriceAll(c *web.Context, provider string) (toko.RecalcResult, error) {
+	res, err := toko.RecalcPrices(c.Context(), a.App.DB, provider, "")
+	if errors.Is(err, toko.ErrNoMarginRules) {
+		return res, nil
+	}
+	if err == nil {
+		a.audit(c, "margin.recalc", "product", res.Provider, nil, nil, res)
+	}
+	return res, err
+}
+
+// saveStoreMargin: formulir "Margin per kategori" (kategori toko, jenis,
+// nilai). Kategori "*" mengatur margin default. Aturan yang sudah ada
+// ditimpa, lalu harga semua produk dihitung ulang.
+func (a *Admin) saveStoreMargin(c *web.Context, in *Input) (Out, error) {
+	names, _, storeCounts, err := a.storeCats(c)
+	if err != nil {
+		return Out{}, err
+	}
+	key, label, count := toko.DefaultCategory, "Default (semua yang belum diatur)", -1
+	if v := in.Str("store_category"); v != toko.DefaultCategory {
+		id := in.Int("store_category")
+		name, ok := names[id]
+		if !ok {
+			return Out{}, invalid1("store_category", "Pilih kategori")
+		}
+		key, label, count = toko.StoreKey(id), name, storeCounts[id]
+	}
+	mt := in.Str("margin_type")
+	if mt != toko.MarginFlat && mt != toko.MarginPercentage {
+		return Out{}, invalid1("margin_type", "Pilih Rupiah atau Persen")
+	}
+	value := in.Num("value")
+	if !numeric(in, "value") || value <= 0 || (mt == toko.MarginFlat && math.Round(value) <= 0) {
+		return Out{}, invalid1("value", "Isi nilai margin lebih dari 0. Untuk mematikan aturan, tekan Hapus.")
+	}
+	vals := map[string]any{"margin_type": mt, "nominal_margin": int64(0), "percentage_margin": float64(0), "is_active": true}
+	if mt == toko.MarginFlat {
+		vals["nominal_margin"] = int64(math.Round(value))
+	} else {
+		vals["percentage_margin"] = value
+	}
+	prov := toko.NormalizeProvider(in.Str("provider"))
+	old, err := a.margins().Where("provider", prov).Where("category", key).First(c.Context())
+	switch {
+	case database.IsNotFound(err):
+		m := models.ProductMargin{Provider: prov, Category: key, MarginType: mt, NominalMargin: vals["nominal_margin"].(int64),
+			PercentageMargin: vals["percentage_margin"].(float64), IsActive: true}
+		if err := a.margins().Create(c.Context(), &m); err != nil {
+			return Out{}, err
+		}
+		a.audit(c, "margin.create", "product_margin", m.ID, nil, m, nil)
+	case err != nil:
+		return Out{}, err
+	default:
+		if _, err := a.margins().Where("id", old.ID).Update(c.Context(), vals); err != nil {
+			return Out{}, err
+		}
+		a.audit(c, AuditMarginUpdate, "product_margin", old.ID, old, vals, nil)
+	}
+	res, err := a.repriceAll(c, prov)
+	if err != nil {
+		return Out{}, err
+	}
+	msg := fmt.Sprintf("Margin %s disimpan, %d harga produk diperbarui", label, res.Updated)
+	if count == 0 {
+		msg += ". Belum ada produk di kategori ini, masukkan dulu lewat menu Service"
+	}
+	return Out{Message: msg + atCostNote(res), Data: res}, nil
+}
+
+func atCostNote(res toko.RecalcResult) string {
+	if res.AtCost == 0 {
+		return ""
+	}
+	return fmt.Sprintf(". %d produk masih seharga modal, isi margin Default supaya aman", res.AtCost)
 }
 
 func (a *Admin) listMargins(c *web.Context) (Out, error) {
@@ -152,6 +279,14 @@ func (a *Admin) updateMargin(c *web.Context, in *Input) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
+	_, isStore := toko.StoreCategoryID(m.Category)
+	if isStore {
+		// Kuncinya tetap; aplikasi admin mengirim balik nama tampilan.
+		if in.Body == nil {
+			in.Body = toko.Body{}
+		}
+		in.Body["category"], in.Body["provider"] = m.Category, m.Provider
+	}
 	vals, e := marginValues(in)
 	if e != nil {
 		return Out{}, e
@@ -166,6 +301,9 @@ func (a *Admin) updateMargin(c *web.Context, in *Input) (Out, error) {
 	}
 	fresh, err := a.margins().Find(c.Context(), m.ID)
 	a.audit(c, AuditMarginUpdate, "product_margin", m.ID, m, fresh, nil)
+	if err == nil && isStore {
+		_, err = a.repriceAll(c, m.Provider)
+	}
 	return Out{Message: "Margin berhasil diperbarui", Data: fresh}, err
 }
 
@@ -178,6 +316,11 @@ func (a *Admin) deleteMargin(c *web.Context, _ *Input) (Out, error) {
 		return Out{}, err
 	}
 	a.audit(c, "margin.delete", "product_margin", m.ID, m, nil, nil)
+	if _, ok := toko.StoreCategoryID(m.Category); ok {
+		if _, err := a.repriceAll(c, m.Provider); err != nil {
+			return Out{}, err
+		}
+	}
 	return Out{Message: "Margin berhasil dihapus", Data: m}, nil
 }
 
@@ -234,10 +377,47 @@ func (a *Admin) recalcMargins(c *web.Context, in *Input) (Out, error) {
 		msg = fmt.Sprintf("%d produk dihitung ulang dari margin", res.Updated)
 	}
 	if len(res.CategoriesWithoutMargin) > 0 {
-		msg += ". Kategori tanpa margin (pakai default): " + strings.Join(res.CategoriesWithoutMargin, ", ")
+		if n := len(res.CategoriesWithoutMargin); n > 5 {
+			msg += fmt.Sprintf(". %d kategori memakai margin default", n)
+		} else {
+			msg += ". Kategori tanpa margin (pakai default): " + strings.Join(res.CategoriesWithoutMargin, ", ")
+		}
 	}
+	msg += atCostNote(res)
 	a.audit(c, "margin.recalc", "product", prov, nil, nil, res)
 	return Out{Message: msg, Data: res}, nil
+}
+
+// deleteEmptyMargins: tombol "Hapus aturan kosong". Membuang semua aturan
+// bernilai nol (selain "*") sekaligus, lalu menghitung ulang harga. Aturan
+// seperti ini sudah tidak dipakai, jadi yang hilang hanya barisnya.
+func (a *Admin) deleteEmptyMargins(c *web.Context, in *Input) (Out, error) {
+	prov := toko.NormalizeProvider(in.Str("provider"))
+	rows, err := a.margins().Where("provider", prov).Get(c.Context())
+	if err != nil {
+		return Out{}, err
+	}
+	var ids []any
+	var removed []string
+	for _, m := range rows {
+		if m.Category != toko.DefaultCategory && toko.EmptyRule(m) {
+			ids, removed = append(ids, m.ID), append(removed, m.Category)
+		}
+	}
+	for part := range slices.Chunk(ids, 500) {
+		if _, err := a.margins().WhereIn("id", part...).Delete(c.Context()); err != nil {
+			return Out{}, err
+		}
+	}
+	if len(ids) > 0 {
+		a.audit(c, "margin.delete_empty", "product_margin", prov, web.Map{"category": removed}, nil, nil)
+	}
+	res, err := a.repriceAll(c, prov)
+	if err != nil {
+		return Out{}, err
+	}
+	msg := fmt.Sprintf("%d aturan kosong dihapus, %d harga produk diperbarui", len(ids), res.Updated)
+	return Out{Message: msg + atCostNote(res), Data: web.Map{"deleted": len(ids), "updated": res.Updated}}, nil
 }
 
 // ---- kategori provider ----
@@ -361,24 +541,51 @@ func (a *Admin) MarginPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	totalProducts := 0
+	names, cats, storeCounts, err := a.storeCats(c)
+	if err != nil {
+		return err
+	}
+	atCost, err := a.products().WhereRaw("price > 0 AND selling_price <= price").Count(c.Context())
+	if err != nil {
+		return err
+	}
+	totalProducts, empty := 0, 0
 	var fallback *models.ProductMargin
 	rows := make([]marginRow, 0, len(rules))
 	for i, m := range rules {
 		n, _ := data[i]["product_count"].(int)
-		totalProducts += n
-		if m.Category == toko.DefaultCategory {
-			mm := m
-			fallback = &mm
+		label := m.Category
+		if id, ok := toko.StoreCategoryID(m.Category); ok {
+			label = "Toko: " + storeName(names, id)
+		} else {
+			totalProducts += n // kategori toko tumpang tindih dengan kategori VIP
+			if m.Category == toko.DefaultCategory {
+				mm := m
+				fallback, label = &mm, "* (default)"
+			}
 		}
-		rows = append(rows, marginRow{ProductMargin: m, Products: n, Rule: marginText(m)})
+		rule := marginText(m)
+		if toko.EmptyRule(m) {
+			rule = "belum diisi"
+			if m.Category != toko.DefaultCategory {
+				empty++
+			}
+		}
+		rows = append(rows, marginRow{ProductMargin: m, Label: label, Products: n, Rule: rule})
 	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		return rows[i].Category == toko.DefaultCategory && rows[j].Category != toko.DefaultCategory
-	})
+	rank := func(category string) int {
+		if _, ok := toko.StoreCategoryID(category); ok {
+			return 0
+		}
+		if category == toko.DefaultCategory {
+			return 1
+		}
+		return 2
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rank(rows[i].Category) < rank(rows[j].Category) })
 	hasMargin := map[string]bool{}
 	for _, m := range rules {
-		if m.IsActive {
+		if m.IsActive && !toko.EmptyRule(m) {
 			hasMargin[strings.ToLower(m.Category)] = true
 		}
 	}
@@ -388,18 +595,29 @@ func (a *Admin) MarginPage(c *web.Context) error {
 			catOpts = append(catOpts, pc.Category)
 		}
 	}
+	storeOpts := make([]storeOption, 0, len(cats))
+	for _, x := range cats {
+		storeOpts = append(storeOpts, storeOption{ID: x.ID, Name: x.Name, Products: storeCounts[x.ID]})
+	}
 	def := ""
-	if fallback != nil {
+	if fallback != nil && !toko.EmptyRule(*fallback) {
 		def = marginText(*fallback)
 	}
 	return a.render(c, "admin/margin", "Margin", web.Map{
 		"Provider": prov, "Rules": rows, "Cats": catRows, "CatOptions": catOpts, "TotalProducts": totalProducts,
-		"Default": def, "Types": marginTypes, "HasMargin": hasMargin,
+		"Default": def, "Types": marginTypes, "HasMargin": hasMargin, "StoreCats": storeOpts, "AtCost": atCost, "Empty": empty,
 	})
+}
+
+type storeOption struct {
+	ID       int64
+	Name     string
+	Products int
 }
 
 type marginRow struct {
 	models.ProductMargin
+	Label    string
 	Products int
 	Rule     string
 }
@@ -429,12 +647,20 @@ func (a *Admin) marginForm(c *web.Context) (Form, error) {
 		return f, web.Abort(http.StatusNotFound, "Margin tidak ditemukan")
 	}
 	f.Action = "/admin/margin/" + i64(m.ID)
+	if id, ok := toko.StoreCategoryID(m.Category); ok {
+		names, _, _, err := a.storeCats(c)
+		if err != nil {
+			return f, err
+		}
+		f.Title = "Edit Margin kategori " + storeName(names, id)
+		f.Fields[1].Type, f.Fields[1].Label, f.Fields[1].Required = "hidden", "", false
+	}
 	vals := []string{m.Provider, m.Category, m.MarginType, i64(m.NominalMargin), ftoa(m.PercentageMargin), itoa(m.SortOrder)}
 	for i, v := range vals {
 		f.Fields[i].Value = v
 	}
 	f.Fields[6].Checked = m.IsActive
-	f.Note = "Harga jual = harga beli provider + margin. Setelah menyimpan, tekan Hitung Ulang Harga di halaman Margin (atau tunggu sync 10 menit)."
+	f.Note = "Harga jual = harga beli provider + margin. Untuk kategori toko harga langsung dihitung ulang; selain itu tekan Hitung Ulang Harga di halaman Margin (atau tunggu sync 10 menit)."
 	return f, nil
 }
 
