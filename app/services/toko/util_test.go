@@ -23,7 +23,7 @@ func TestMasks(t *testing.T) {
 
 func TestIDsAndText(t *testing.T) {
 	id := NewOrderID(time.Unix(1700000000, 0))
-	if !regexp.MustCompile(`^ORD-1700000000\d{4}$`).MatchString(id) {
+	if !regexp.MustCompile(`^ORD-1700000000\d{8}$`).MatchString(id) {
 		t.Fatalf("NewOrderID = %q", id)
 	}
 	if *TruncateErrorCode("VIP_PENDING_X") != "VIP_PENDIN" || TruncateErrorCode("") != nil {

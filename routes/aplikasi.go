@@ -7,6 +7,7 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 	"github.com/Ardiputra614/arves-go/middleware"
 	"github.com/Ardiputra614/arves-go/router"
+	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/controllers/admin"
 )
@@ -17,9 +18,12 @@ import (
 // nilainya), bukan pengguna, metode bayar atau profil.
 func aplikasi(app *foundation.App, r *router.Router, a *admin.Admin) {
 	login := middleware.RateLimit(10, time.Minute, nil)
-	// Login aplikasi belum punya token dan tidak membawa cookie, jadi lewat
-	// jalur depan tanpa sesi/CSRF (lihat routes.Handler).
-	frontFor(app).withoutCookie("/api/app/login", login(app.Kernel.Serve(a.AppLogin)))
+	// Login aplikasi belum punya token dan tidak membawa cookie, jadi tanpa
+	// sesi dan CSRF.
+	app.Stateless(foundation.StatelessOptions{Only: web.NoSession}, func(g *router.Router) {
+		g.Use(middleware.BodyLimit(1<<20), jsonSaja(app), login)
+		g.Post("/api/app/login", a.AppLogin)
+	})
 
 	r.Group("/api/app", func(all *router.Router) {
 		all.Group("", func(g *router.Router) {

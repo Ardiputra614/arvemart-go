@@ -135,9 +135,9 @@ func (b BlogController) Index(c *web.Context) error {
 		}
 		links = append(links, linkKategori{Nama: k.Name, URL: "/blog?" + v.Encode(), Aktif: k.Slug == f.Category})
 	}
-	remah := []konten.Remah{{Nama: "Beranda", URL: b.base() + "/"}, {Nama: "Blog", URL: b.base() + "/blog"}}
+	remah := []seo.Crumb{{Name: "Beranda", URL: b.base() + "/"}, {Name: "Blog", URL: b.base() + "/blog"}}
 	if namaKat != "" {
-		remah = append(remah, konten.Remah{Nama: namaKat, URL: b.base() + "/blog?category=" + url.QueryEscape(f.Category)})
+		remah = append(remah, seo.Crumb{Name: namaKat, URL: b.base() + "/blog?category=" + url.QueryEscape(f.Category)})
 	}
 	meta := seo.Meta{Title: judul, Description: desc, Canonical: canonical, NoIndex: f.Search != ""}
 	if utama != nil {
@@ -150,7 +150,7 @@ func (b BlogController) Index(c *web.Context) error {
 		"Cari":     f.Search,
 		"Filter":   f.Category,
 		"Paginasi": knPaginasi("/blog", q, f.Page, hasil.TotalPage),
-		"JSONLD":   []template.JS{knJSONLD(konten.Breadcrumb(remah...))},
+		"JSONLD":   []template.HTML{knJSONLD(seo.Breadcrumbs(remah...))},
 	}))
 }
 
@@ -206,10 +206,10 @@ func (b BlogController) Stories(c *web.Context) error {
 		}
 		links = append(links, linkKategori{Nama: k.Name, URL: "/blog/story?" + v.Encode(), Aktif: k.Slug == f.Category})
 	}
-	remah := []konten.Remah{{Nama: "Beranda", URL: b.base() + "/"}, {Nama: "Blog", URL: b.base() + "/blog"},
-		{Nama: "Cerita", URL: b.base() + "/blog/story"}}
+	remah := []seo.Crumb{{Name: "Beranda", URL: b.base() + "/"}, {Name: "Blog", URL: b.base() + "/blog"},
+		{Name: "Cerita", URL: b.base() + "/blog/story"}}
 	if namaKat != "" {
-		remah = append(remah, konten.Remah{Nama: namaKat, URL: canonical})
+		remah = append(remah, seo.Crumb{Name: namaKat, URL: canonical})
 	}
 	meta := seo.Meta{Title: judul, Canonical: canonical, NoIndex: f.Search != "",
 		Description: "Nikmati cerita bersambung dengan banyak halaman. Setiap halaman punya rating dan komentar tersendiri."}
@@ -219,7 +219,7 @@ func (b BlogController) Stories(c *web.Context) error {
 		"Cari":     f.Search,
 		"Filter":   f.Category,
 		"Paginasi": knPaginasi("/blog/story", q, f.Page, hasil.TotalPage),
-		"JSONLD":   []template.JS{knJSONLD(konten.Breadcrumb(remah...))},
+		"JSONLD":   []template.HTML{knJSONLD(seo.Breadcrumbs(remah...))},
 	}))
 }
 
@@ -256,11 +256,11 @@ func (b BlogController) Show(c *web.Context) error {
 	desc := knDeskripsi(a.MetaDesc, a.Excerpt, a.Content)
 	gambar := konten.URLPenuh(b.base(), knStr(a.CoverImage))
 	profil := models.Profil(ctx)
-	remah := []konten.Remah{{Nama: "Beranda", URL: b.base() + "/"}, {Nama: "Blog", URL: b.base() + "/blog"}}
+	remah := []seo.Crumb{{Name: "Beranda", URL: b.base() + "/"}, {Name: "Blog", URL: b.base() + "/blog"}}
 	if a.CategorySlug != nil {
-		remah = append(remah, konten.Remah{Nama: knStr(a.CategoryName), URL: b.base() + "/blog?category=" + url.QueryEscape(*a.CategorySlug)})
+		remah = append(remah, seo.Crumb{Name: knStr(a.CategoryName), URL: b.base() + "/blog?category=" + url.QueryEscape(*a.CategorySlug)})
 	}
-	remah = append(remah, konten.Remah{Nama: a.Title, URL: link})
+	remah = append(remah, seo.Crumb{Name: a.Title, URL: link})
 	ld := konten.Artikel(konten.InfoArtikel{Tipe: "BlogPosting", Judul: a.Title, Deskripsi: desc, URL: link, Gambar: gambar,
 		Penulis: a.AuthorName, Terbit: a.PublishedAt, Diubah: a.UpdatedAt, Penerbit: profil.ApplicationName,
 		LogoPenerbit: konten.URLPenuh(b.base(), profil.Logo), Kategori: knStr(a.CategoryName)})
@@ -278,7 +278,7 @@ func (b BlogController) Show(c *web.Context) error {
 		"Komentar":  knKomentarViews(kom),
 		"AksiKomen": "/blog/" + url.PathEscape(a.Slug) + "/komentar",
 		"AksiRate":  "/blog/" + url.PathEscape(a.Slug) + "/rating",
-		"JSONLD":    []template.JS{knJSONLD(ld), knJSONLD(konten.Breadcrumb(remah...))},
+		"JSONLD":    []template.HTML{knJSONLD(ld), knJSONLD(seo.Breadcrumbs(remah...))},
 	}))
 }
 
@@ -350,10 +350,10 @@ func (b BlogController) Story(c *web.Context) error {
 		}
 	}
 	profil := models.Profil(ctx)
-	remah := []konten.Remah{{Nama: "Beranda", URL: b.base() + "/"}, {Nama: "Blog", URL: b.base() + "/blog"},
-		{Nama: "Cerita", URL: b.base() + "/blog/story"}, {Nama: s.Title, URL: dasar}}
+	remah := []seo.Crumb{{Name: "Beranda", URL: b.base() + "/"}, {Name: "Blog", URL: b.base() + "/blog"},
+		{Name: "Cerita", URL: b.base() + "/blog/story"}, {Name: s.Title, URL: dasar}}
 	if nomor > 1 {
-		remah = append(remah, konten.Remah{Nama: "Halaman " + strconv.Itoa(nomor), URL: link})
+		remah = append(remah, seo.Crumb{Name: "Halaman " + strconv.Itoa(nomor), URL: link})
 	}
 	bagian := 0
 	if nomor > 1 {
@@ -407,7 +407,7 @@ func (b BlogController) Story(c *web.Context) error {
 		"AksiKomen": "/blog/story/" + url.PathEscape(s.Slug) + "/komentar",
 		"AksiRate":  "/blog/story/" + url.PathEscape(s.Slug) + "/rating",
 		"HalamanID": halID,
-		"JSONLD":    []template.JS{knJSONLD(ld), knJSONLD(konten.Breadcrumb(remah...))},
+		"JSONLD":    []template.HTML{knJSONLD(ld), knJSONLD(seo.Breadcrumbs(remah...))},
 	}))
 }
 
@@ -534,7 +534,7 @@ func (b BlogController) simpanRating(c *web.Context, t konten.Target, kembali st
 func (b BlogController) tidakAda(c *web.Context, judul, link, teks, nav string) error {
 	c.Status(404)
 	return page(c, "blog/tidak-ada", seo.Meta{Title: judul, NoIndex: true}, b.data(nav, web.Map{
-		"Judul": judul, "Link": link, "Teks": teks, "JSONLD": []template.JS{},
+		"Judul": judul, "Link": link, "Teks": teks, "JSONLD": []template.HTML{},
 	}))
 }
 

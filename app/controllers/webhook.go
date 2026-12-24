@@ -5,21 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/url"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Ardiputra614/arves-go/middleware"
+	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
-	"arvemart-go/app/services/midtrans"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/vip"
 )
 
@@ -62,22 +58,16 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		return fail(c, 400, "Invalid JSON")
 	}
 	client := h.Svc.IPaymu()
-	sig := c.Header("X-Signature")
-	if sig == "" {
-		sig = c.Header("signature")
-	}
-	if sig != "" && !ipaymu.VerifyCallback(client.VA, client.APIKey, raw, sig) {
+	ref, err := client.Notice(c.Request, raw)
+	if errors.Is(err, payment.ErrSignature) {
 		c.Logger().Warn("iPaymu callback: tanda tangan salah")
-		return fail(c, 401, "Invalid signature")
-	}
-	if sig == "" && envFlag("IPAYMU_CALLBACK_SIGNATURE") {
 		return fail(c, 401, "Invalid signature")
 	}
 	cb, ok := callbackValues(raw)
 	if !ok {
 		return fail(c, 400, "Invalid JSON")
 	}
-	orderID := cb["reference_id"]
+	orderID, trxID := cb["reference_id"], ref.ID
 	if orderID == "" {
 		return fail(c, 400, "reference_id is empty")
 	}
@@ -87,8 +77,7 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 		c.Logger().Warn("iPaymu callback: transaksi tidak ditemukan", "order", orderID)
 		return fail(c, 404, "Transaction not found")
 	}
-	trxID := cb["trx_id"]
-	verified, desc, data, err := client.CheckStatus(ctx, trxID)
+	st, err := client.Status(ctx, ref)
 	if err != nil {
 		c.Logger().Warn("iPaymu callback: gagal konfirmasi status", "order", orderID, "error", err)
 		return c.JSON(200, web.Map{"status": "pending_verification", "message": "Callback diterima, menunggu konfirmasi status"})
@@ -97,27 +86,22 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 	// bisa dipakai untuk melunasi pesanan lain: ReferenceId dari iPaymu sama
 	// dengan order id, atau trx_id/SessionId sama dengan yang dicatat saat
 	// pesanan dibuat. Nominal (jika iPaymu mengirimnya) tidak boleh kurang.
-	if !ipaymuOwns(t, data, trxID) {
-		c.Logger().Warn("iPaymu callback: transaksi iPaymu bukan milik pesanan ini", "order", orderID, "ref", data.String("ReferenceId"))
+	if !toko.IPaymuOwns(t, st) {
+		c.Logger().Warn("iPaymu callback: transaksi iPaymu bukan milik pesanan ini", "order", orderID, "ref", st.OrderID)
 		return fail(c, 400, "Reference mismatch")
 	}
-	for _, k := range []string{"Amount", "Total"} {
-		if v := data.String(k); v != "" {
-			if amt, err := strconv.ParseFloat(v, 64); err == nil && amt+1 < math.Round(t.GrossAmount) {
-				c.Logger().Warn("iPaymu callback: nominal kurang", "order", orderID, "amount", amt)
-				return fail(c, 400, "Amount mismatch")
-			}
-			break
-		}
+	if !toko.IPaymuCukup(t, st) {
+		c.Logger().Warn("iPaymu callback: nominal kurang", "order", orderID, "amount", st.Amount)
+		return fail(c, 400, "Amount mismatch")
 	}
-	status := ipaymu.MapStatus(verified, cb["status"])
+	status := toko.IPaymuStatus(st)
 	// Pesanan yang sudah lunas tidak turun status karena callback terlambat.
 	if t.PaymentStatus == "settlement" && status != "settlement" {
 		status = "settlement"
 	}
 	resp, _ := json.Marshal(map[string]any{
 		"reference_id": cb["reference_id"], "sid": cb["sid"], "callback_status": cb["status"],
-		"verified_status": verified, "verified_status_desc": desc, "transactionId": trxID,
+		"verified_status": st.State, "verified_status_desc": st.Detail, "transactionId": trxID,
 		"via": cb["via"], "channel": cb["channel"], "total": cb["total"],
 	})
 	vals := map[string]any{"payment_status": status, "ipaymu_response": string(resp), "ipaymu_reference": nullStr(trxID)}
@@ -137,22 +121,6 @@ func (h TokoAPI) WebhookIpaymu(c *web.Context) error {
 	return c.JSON(200, web.Map{"status": status, "message": "iPaymu callback processed"})
 }
 
-// ipaymuOwns memeriksa bahwa transaksi iPaymu yang sudah dicek ulang memang
-// milik pesanan t.
-func ipaymuOwns(t models.Transaction, data ipaymu.Data, trxID string) bool {
-	if ref := data.String("ReferenceId"); ref != "" {
-		return ref == t.OrderID
-	}
-	stored := deref(t.IpaymuSessionID)
-	if stored == "" {
-		stored = deref(t.IpaymuReference)
-	}
-	if stored == "" {
-		return false
-	}
-	return stored == trxID || stored == data.String("SessionId") || stored == data.String("SessionID")
-}
-
 // settle menandai pesanan lunas lewat toko.Service.Settle (dipakai bersama
 // webhook iPaymu dan Midtrans).
 func (h TokoAPI) settle(c *web.Context, t models.Transaction, vals map[string]any, trxID string) error {
@@ -168,14 +136,13 @@ func (h TokoAPI) WebhookMidtrans(c *web.Context) error {
 	if err != nil {
 		return fail(c, 400, "Invalid JSON")
 	}
-	var n midtrans.Notification
-	if err := json.Unmarshal(raw, &n); err != nil || n.OrderID == "" || n.StatusCode == "" || n.GrossAmount == "" {
-		return fail(c, 400, "Invalid notification")
-	}
-	client := h.Svc.Midtrans()
-	if !client.ValidSignature(n.OrderID, n.StatusCode, n.GrossAmount, n.SignatureKey) {
-		c.Logger().Warn("Midtrans notification: tanda tangan salah", "order", n.OrderID)
+	n, err := h.Svc.Midtrans().Notice(c.Request, raw)
+	if errors.Is(err, payment.ErrSignature) {
+		c.Logger().Warn("Midtrans notification: tanda tangan salah")
 		return fail(c, 401, "Invalid signature")
+	}
+	if err != nil {
+		return fail(c, 400, "Invalid notification")
 	}
 	ctx := c.Context()
 	t, err := h.Svc.LoadOrder(ctx, n.OrderID)
@@ -208,26 +175,26 @@ func (h TokoAPI) WebhookTripay(c *web.Context) error {
 	if err != nil {
 		return c.JSON(400, web.Map{"success": false, "message": "Invalid JSON"})
 	}
-	if !h.Svc.Tripay().ValidCallback(raw, c.Header("X-Callback-Signature")) {
+	cb, err := h.Svc.Tripay().Notice(c.Request, raw)
+	if errors.Is(err, payment.ErrSignature) {
 		c.Logger().Warn("Tripay callback: tanda tangan salah")
 		return c.JSON(401, web.Map{"success": false, "message": "Invalid signature"})
 	}
 	if ev := c.Header("X-Callback-Event"); ev != "" && ev != "payment_status" {
 		return c.JSON(200, web.Map{"success": true, "message": "event diabaikan"})
 	}
-	var cb tripay.Callback
-	if err := json.Unmarshal(raw, &cb); err != nil || cb.Reference == "" || cb.MerchantRef == "" {
+	if err != nil {
 		return c.JSON(400, web.Map{"success": false, "message": "Invalid callback"})
 	}
 	ctx := c.Context()
-	t, err := h.Svc.LoadOrder(ctx, cb.MerchantRef)
+	t, err := h.Svc.LoadOrder(ctx, cb.OrderID)
 	if err != nil || !toko.IsTripay(t) {
-		c.Logger().Info("Tripay callback: pesanan Tripay tidak ditemukan", "order", cb.MerchantRef)
+		c.Logger().Info("Tripay callback: pesanan Tripay tidak ditemukan", "order", cb.OrderID)
 		return c.JSON(200, web.Map{"success": true, "message": "Transaction not found"})
 	}
 	// Reference di callback harus milik pesanan ini (dicatat saat checkout).
-	if !strings.EqualFold(cb.Reference, deref(t.TripayReference)) {
-		c.Logger().Warn("Tripay callback: reference bukan milik pesanan ini", "order", cb.MerchantRef)
+	if !strings.EqualFold(cb.ID, deref(t.TripayReference)) {
+		c.Logger().Warn("Tripay callback: reference bukan milik pesanan ini", "order", cb.OrderID)
 		return c.JSON(400, web.Map{"success": false, "message": "Reference mismatch"})
 	}
 	status, err := h.Svc.TripayVerify(ctx, t)
@@ -237,7 +204,7 @@ func (h TokoAPI) WebhookTripay(c *web.Context) error {
 	case errors.Is(err, toko.ErrTripayAmount):
 		return c.JSON(400, web.Map{"success": false, "message": "Amount mismatch"})
 	case err != nil:
-		c.Logger().Warn("Tripay callback: gagal konfirmasi status", "order", cb.MerchantRef, "error", err)
+		c.Logger().Warn("Tripay callback: gagal konfirmasi status", "order", cb.OrderID, "error", err)
 		return c.JSON(503, web.Map{"success": false, "message": "Status belum bisa dikonfirmasi"})
 	}
 	return c.JSON(200, web.Map{"success": true, "status": status})

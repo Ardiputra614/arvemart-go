@@ -287,7 +287,7 @@ func (s *Service) debitSaldo(ctx context.Context, t models.Transaction) error {
 		if err != nil || n == 0 {
 			return err // n == 0: sudah dipotong proses lain
 		}
-		res, err := tx.Exec(ctx, s.rebind("UPDATE profil_aplikasis SET saldo_vip = saldo_vip - ? WHERE id = ? AND saldo_vip >= ?"), price, profil.ID, price)
+		res, err := tx.Exec(ctx, "UPDATE profil_aplikasis SET saldo_vip = saldo_vip - ? WHERE id = ? AND saldo_vip >= ?", price, profil.ID, price)
 		if err != nil {
 			return err
 		}
@@ -316,7 +316,7 @@ func (s *Service) refundSaldo(ctx context.Context, t models.Transaction) error {
 		if err != nil || n == 0 {
 			return err
 		}
-		_, err = tx.Exec(ctx, s.rebind("UPDATE profil_aplikasis SET saldo_vip = saldo_vip + ? WHERE id = ?"), t.PurchasePrice, profil.ID)
+		_, err = tx.Exec(ctx, "UPDATE profil_aplikasis SET saldo_vip = saldo_vip + ? WHERE id = ?", t.PurchasePrice, profil.ID)
 		if err == nil {
 			s.Log.Info("[JOB] saldo dikembalikan", "order", t.OrderID, "jumlah", t.PurchasePrice)
 		}

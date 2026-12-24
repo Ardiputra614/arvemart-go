@@ -67,7 +67,7 @@ func UseVoucher(ctx context.Context, db *database.DB, code string, total float64
 	}
 	// used_count dinaikkan di database (bukan dari nilai yang dibaca), jadi
 	// dua pesanan bersamaan tidak bisa sama-sama lolos saat kuota tinggal 1.
-	res, err := db.Exec(ctx, Rebind(db, "UPDATE vouchers SET used_count = used_count + 1 WHERE id = ? AND (max_uses <= 0 OR used_count < max_uses)"), v.ID)
+	res, err := db.Exec(ctx, "UPDATE vouchers SET used_count = used_count + 1 WHERE id = ? AND (max_uses <= 0 OR used_count < max_uses)", v.ID)
 	if err != nil {
 		return v, 0, err
 	}
@@ -80,7 +80,7 @@ func UseVoucher(ctx context.Context, db *database.DB, code string, total float64
 
 // ReleaseVoucher mengembalikan satu pemakaian voucher (pesanan batal dibuat).
 func ReleaseVoucher(ctx context.Context, db *database.DB, id int64) error {
-	_, err := db.Exec(ctx, Rebind(db, "UPDATE vouchers SET used_count = used_count - 1 WHERE id = ? AND used_count > 0"), id)
+	_, err := db.Exec(ctx, "UPDATE vouchers SET used_count = used_count - 1 WHERE id = ? AND used_count > 0", id)
 	return err
 }
 

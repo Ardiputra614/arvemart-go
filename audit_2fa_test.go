@@ -22,18 +22,16 @@ func TestAdminTwoFactor(t *testing.T) {
 	if m == nil {
 		t.Fatal("kunci tidak tampil")
 	}
-	// Kode TOTP berganti tiap 30 detik; di database asli yang lambat, request
-	// bisa melewati pergantian. Tunggu jendela baru bila sisanya tipis.
-	code := func(d time.Duration) string {
-		if sisa := 30 - time.Now().Unix()%30; sisa < 10 {
-			time.Sleep(time.Duration(sisa) * time.Second)
-		}
-		s, _ := auth.TOTPCode(m[1], time.Now().Add(d))
-		return s
+	// Kode saat ini tetap diterima walau pergantian 30 detik terjadi di tengah
+	// permintaan; kode yang lebih lama tidak.
+	code := func() string { s, _ := auth.TOTPCode(m[1], time.Now()); return s }
+	c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "salah", "kode": code()}).AssertStatus(422).AssertSee("Password salah")
+	r := c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "rahasia1", "kode": code()}).AssertOK().AssertSee("Simpan kode cadangan")
+	// Satu kode per baris: token acak formulir bisa mirip kode.
+	var cadangan []string
+	for _, k := range regexp.MustCompile(`(?m)(?:^|>)([A-Z0-9]{5}-[A-Z0-9]{5})$`).FindAllStringSubmatch(r.Body, -1) {
+		cadangan = append(cadangan, k[1])
 	}
-	c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "salah", "kode": code(0)}).AssertStatus(422).AssertSee("Password salah")
-	r := c.Post("/admin/keamanan/nyalakan", arvestest.Form{"password": "rahasia1", "kode": code(-30 * time.Second)}).AssertOK().AssertSee("Simpan kode cadangan")
-	cadangan := regexp.MustCompile(`[A-Z0-9]{5}-[A-Z0-9]{5}`).FindAllString(r.Body, -1)
 	if len(cadangan) != 8 || strings.Contains(r.Body, m[1]) {
 		t.Fatalf("kode cadangan %d", len(cadangan))
 	}
@@ -75,7 +73,7 @@ func TestAttackTwoFactorGuessing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, _ := auth.TOTPCode(secret, time.Now().Add(-30*time.Second))
+	first, _ := auth.TOTPCode(secret, time.Now())
 	if _, ok, err := auth.EnableTwoFactor(t.Context(), e.app.DB, u.ID, first); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
@@ -87,7 +85,7 @@ func TestAttackTwoFactorGuessing(t *testing.T) {
 	c := arvestest.New(t, routesHandler(e.app))
 	c.Get("/login")
 	c.Post("/login", arvestest.Form{"email": u.Email, "password": "rahasia1"}).AssertRedirect("/login/kode")
-	good, _ := auth.TOTPCode(secret, time.Now())
+	good, _ := auth.TOTPCode(secret, time.Now().Add(30*time.Second)) // benar dan belum dipakai
 	c.Get("/login/kode")
 	c.Post("/login/kode", arvestest.Form{"kode": good}).AssertStatus(303)
 	c.Get("/login/kode").AssertSee("Terlalu banyak kode salah")

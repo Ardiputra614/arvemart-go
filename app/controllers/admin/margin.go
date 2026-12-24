@@ -33,21 +33,12 @@ func (a *Admin) providerCats() *database.Query[models.ProviderCategory] {
 
 // productCounts menghitung produk per kategori (huruf kecil).
 func (a *Admin) productCounts(c *web.Context) (map[string]int, error) {
-	rows, err := a.App.DB.Query(c.Context(), "SELECT category, COUNT(*) FROM products GROUP BY category")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	perKategori, err := a.products().CountBy(c.Context(), "category")
 	out := map[string]int{}
-	for rows.Next() {
-		var cat string
-		var n int
-		if err := rows.Scan(&cat, &n); err != nil {
-			return nil, err
-		}
-		out[strings.ToLower(cat)] += n
+	for cat, n := range perKategori {
+		out[strings.ToLower(cat)] += int(n)
 	}
-	return out, rows.Err()
+	return out, err
 }
 
 // storeCats mengembalikan nama kategori toko yang masih ada (per id), yang

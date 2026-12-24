@@ -139,19 +139,9 @@ func (a *Admin) summary(ctx context.Context) (Summary, error) {
 		}
 		*c.dst = n
 	}
-	rows, err := a.App.DB.Query(ctx, "SELECT COALESCE(AVG(retry_count), 0) FROM transactions WHERE retry_count > 0 AND deleted_at IS NULL")
-	if err != nil {
-		return s, err
-	}
-	defer rows.Close()
-	if rows.Next() {
-		var avg float64
-		if err := rows.Scan(&avg); err != nil {
-			return s, err
-		}
-		s.AverageRetryCount = math.Round(avg*100) / 100
-	}
-	return s, rows.Err()
+	avg, err := a.txs().Where("retry_count", ">", 0).Avg(ctx, "retry_count")
+	s.AverageRetryCount = math.Round(avg*100) / 100
+	return s, err
 }
 
 func (a *Admin) monitorSummary(c *web.Context) (Out, error) {

@@ -334,7 +334,7 @@ func CatatView(ctx context.Context, db *database.DB, t Target, ip, userAgent, re
 	if t.ArticleID == nil {
 		perintah, id = "UPDATE blog_stories SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?", t.StoryID
 	}
-	_, err := db.Exec(ctx, SQL(db, perintah), *id)
+	_, err := db.Exec(ctx, perintah, *id)
 	return err == nil, err
 }
 
@@ -355,7 +355,7 @@ func RingkasanRating(ctx context.Context, db *database.DB, t Target) (Rating, er
 	_, id := kolomTarget(t)
 	var r Rating
 	var avg float64
-	rows, err := db.Query(ctx, SQL(db, q), id)
+	rows, err := db.Query(ctx, q, id)
 	if err != nil {
 		return r, err
 	}
@@ -569,25 +569,6 @@ func cekTarget(ctx context.Context, db *database.DB, t Target) error {
 }
 
 // ---- Bantuan ----
-
-// SQL mengganti tanda ? dengan placeholder database (PostgreSQL memakai $1).
-// Hanya untuk teks SQL tetap di kode, bukan dari input pengguna.
-func SQL(db *database.DB, q string) string {
-	if db.Dialect.Placeholder(1) == "?" {
-		return q
-	}
-	var b strings.Builder
-	n := 0
-	for _, r := range q {
-		if r == '?' {
-			n++
-			b.WriteString(db.Dialect.Placeholder(n))
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
 
 func potong(s string, n int) string {
 	if r := []rune(s); len(r) > n {

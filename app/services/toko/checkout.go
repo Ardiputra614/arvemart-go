@@ -6,18 +6,15 @@ import (
 	"errors"
 	"math"
 	"net/mail"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/packages/payment"
 
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
-	"arvemart-go/app/services/midtrans"
-	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/wa"
 )
 
@@ -242,22 +239,22 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		gateway = GatewayMidtrans // pembeli luar negeri: kartu internasional lewat Midtrans
 	}
 	client := s.IPaymu()
-	var mt *midtrans.Client
-	var tp *tripay.Client
+	var mt *payment.Midtrans
+	var tp *payment.Tripay
 	switch gateway {
 	case GatewayMidtrans:
 		mt = s.Midtrans()
 		if !mt.Configured() {
-			return Order{}, &CheckoutError{Status: 500, Message: midtrans.ErrNotConfigured.Error()}
+			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayMidtrans]}
 		}
 	case GatewayTripay:
 		tp = s.Tripay()
 		if !tp.Configured() {
-			return Order{}, &CheckoutError{Status: 500, Message: tripay.ErrNotConfigured.Error()}
+			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayTripay]}
 		}
 	default:
 		if !client.Configured() {
-			return Order{}, &CheckoutError{Status: 500, Message: ipaymu.ErrNotConfigured.Error()}
+			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayIPaymu]}
 		}
 	}
 	// Voucher dipakai hanya jika pembeli sudah menerapkannya di halaman.
@@ -274,14 +271,14 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	q.Gross = math.Max(0, q.Gross-q.Discount)
 
 	orderID := NewOrderID(s.Now())
-	var pay payment
+	var pay bayar
 	var tpay tripayPayment
 	switch {
 	case tp != nil:
 		tpay, err = s.createTripayPayment(ctx, tp, q, b, orderID, baseURL)
-		pay = payment{url: tpay.paymentURL(), expiry: tpay.expiry}
+		pay = bayar{url: tpay.pay.URL, expiry: tpay.expiry}
 		if pay.url != "" && slices.Contains([]string{"bank_transfer", "qris", "cstore"}, q.Method.Type) &&
-			(tpay.tx.PayCode != "" || tpay.tx.QRString != "") {
+			(tpay.pay.Code != "" || tpay.pay.QR != "") {
 			pay.url = "" // kode bayar atau QR tampil di halaman toko
 		}
 	case mt != nil:
@@ -294,8 +291,7 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		if ce, ok := IsCheckoutError(err); ok {
 			return Order{}, ce
 		}
-		var ue *url.Error
-		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) {
+		if errors.Is(err, payment.ErrUnreachable) {
 			// gangguan jaringan: alamat server gateway tidak ditampilkan
 			s.Log.Warn("gateway pembayaran tidak dapat dihubungi", "gateway", gateway, "order", orderID, "error", err)
 			return Order{}, &CheckoutError{Status: 502, Message: "Layanan pembayaran tidak dapat dihubungi, coba lagi"}
@@ -432,7 +428,8 @@ func strPtr(s string) *string {
 	return &s
 }
 
-type payment struct {
+// bayar adalah hasil pembuatan pembayaran yang disimpan di pesanan.
+type bayar struct {
 	url, session, va, qr, trxCode, ref string
 	expiry                             *time.Time
 	// Khusus Midtrans: jenis pembayaran, token Snap dan jawaban asli.
@@ -440,7 +437,7 @@ type payment struct {
 	raw               json.RawMessage
 }
 
-func (p payment) json() string {
+func (p bayar) json() string {
 	var exp any
 	if p.expiry != nil {
 		exp = p.expiry.Format(time.RFC3339)
@@ -454,79 +451,28 @@ func (p payment) json() string {
 
 // createPayment membuat pembayaran iPaymu sesuai jenis metode: VA, QRIS,
 // gerai retail (cstore) atau redirect untuk e-wallet dan lainnya.
-func (s *Service) createPayment(ctx context.Context, c *ipaymu.Client, q Quote, b Body, orderID, baseURL string) (payment, error) {
-	amount := int64(math.Round(q.Gross))
-	name := b.Str("customer_name")
-	phone := ipaymu.Phone(b.Str("wa_pembeli"))
-	email := b.Str("email")
-	notify := baseURL + "/api/webhook/ipaymu"
-	product := q.Product.ProductName
-	direct := func(method, channel string, withExpiry bool) map[string]any {
-		pl := map[string]any{
-			"name": name, "phone": phone, "amount": amount, "paymentMethod": method, "paymentChannel": channel,
-			"notifyUrl": notify, "referenceId": orderID,
-			"product": []string{product}, "qty": []int{1}, "price": []int64{amount},
-		}
-		if withExpiry {
-			pl["expired"], pl["expiredType"] = 24, "hours"
-		}
-		if email != "" {
-			pl["email"] = email
-		}
-		return pl
+func (s *Service) createPayment(ctx context.Context, c *payment.IPaymu, q Quote, b Body, orderID, baseURL string) (bayar, error) {
+	p, err := c.Create(ctx, gatewayOrder(q, b, orderID, baseURL, "ipaymu"))
+	if errors.Is(err, payment.ErrMethod) {
+		return bayar{}, bad("Invalid payment channel for " + strings.ReplaceAll(q.Method.Type, "bank_transfer", "VA"))
 	}
-	var p payment
+	if err != nil {
+		return bayar{}, err
+	}
+	out := bayar{session: p.ID, ref: orderID, expiry: p.ExpiresAt}
 	switch q.Method.Type {
 	case "bank_transfer":
-		ch := ipaymu.Channel(q.Method.Code)
-		if ch == "" {
-			return p, bad("Invalid payment channel for VA")
-		}
-		d, err := c.Call(ctx, "/payment/direct", direct("va", ch, true))
-		if err != nil {
-			return p, err
-		}
-		p.session, p.va, p.ref = d.String("TransactionId"), d.String("PaymentNo"), d.String("ReferenceId")
-		p.expiry = ipaymu.ParseExpiry(d.String("Expired"), s.Loc)
-	case "qris":
-		d, err := c.Call(ctx, "/payment/direct", direct("qris", "mpm", false))
-		if err != nil {
-			return p, err
-		}
-		p.session, p.qr, p.ref = d.String("TransactionId"), d.String("QrString"), d.String("ReferenceId")
-		if p.qr == "" {
-			p.qr = d.String("Url")
-		}
-		p.expiry = ipaymu.ParseExpiry(d.String("Expired"), s.Loc)
+		out.va = p.Code
 	case "cstore":
-		ch := ipaymu.Channel(q.Method.Code)
-		if ch == "" {
-			return p, bad("Invalid payment channel for cstore")
+		out.trxCode = p.Code
+	case "qris":
+		if out.qr = p.QR; out.qr == "" {
+			out.qr = p.URL
 		}
-		d, err := c.Call(ctx, "/payment/direct", direct("cstore", ch, true))
-		if err != nil {
-			return p, err
-		}
-		p.session, p.trxCode, p.ref = d.String("TransactionId"), d.String("PaymentNo"), d.String("ReferenceId")
-		p.expiry = ipaymu.ParseExpiry(d.String("Expired"), s.Loc)
 	default:
-		pl := map[string]any{
-			"product": []string{product}, "qty": []int{1}, "price": []int64{amount},
-			"returnUrl": baseURL + "/history/" + orderID, "cancelUrl": baseURL + "/history/" + orderID,
-			"notifyUrl": notify, "referenceId": orderID, "buyerName": name, "buyerPhone": phone,
-			"paymentMethod": "redirect", "paymentChannel": ipaymu.Channel(q.Method.Code),
-		}
-		if email != "" {
-			pl["buyerEmail"] = email
-		}
-		d, err := c.Call(ctx, "/payment/", pl)
-		if err != nil {
-			return p, err
-		}
-		p.url, p.session, p.ref = d.String("Url"), d.String("SessionID"), d.String("ReferenceId")
-		p.expiry = ipaymu.ParseExpiry(d.String("Expired"), s.Loc)
+		out.url = p.URL
 	}
-	return p, nil
+	return out, nil
 }
 
 // IsCheckoutError memberi tahu apakah err adalah kesalahan untuk pembeli.

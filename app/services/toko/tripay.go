@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"strings"
 	"time"
 
+	"github.com/Ardiputra614/arves-go/packages/payment"
+
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
-	"arvemart-go/app/services/tripay"
 )
 
 var (
@@ -27,44 +26,25 @@ func IsTripay(t models.Transaction) bool { return deref(t.TripayReference) != ""
 
 // tripayPayment adalah hasil pembuatan transaksi Tripay.
 type tripayPayment struct {
-	tx     tripay.Transaction
+	pay    payment.Payment
 	expiry *time.Time
 }
 
 // createTripayPayment membuat transaksi closed payment untuk metode yang
 // dipilih pembeli. VA dan gerai menampilkan kode bayar, QRIS menampilkan QR
-// di halaman toko; metode lain lewat halaman checkout Tripay.
-func (s *Service) createTripayPayment(ctx context.Context, c *tripay.Client, q Quote, b Body, orderID, baseURL string) (tripayPayment, error) {
-	// Batas bayar mengikuti channel Tripay: QRIS, DANA dan ShopeePay paling lama
-	// 60 menit, VA BSI/Muamalat 3 jam, VA lain dan gerai 24 jam.
-	exp := tripay.Expiry(q.Method.Code, 24*time.Hour)
-	now := s.Now().UTC()
-	tx, err := c.Create(ctx, tripay.Request{
-		Method: q.Method.Code, MerchantRef: orderID, Amount: int64(math.Round(q.Gross)), Product: q.Product.ProductName,
-		Name: b.Str("customer_name"), Email: b.Str("email"), Phone: ipaymu.Phone(b.Str("wa_pembeli")),
-		CallbackURL: baseURL + "/api/webhook/tripay", ReturnURL: baseURL + "/history/" + orderID, Expiry: exp, Now: now,
-	})
+// di halaman toko; metode lain lewat halaman checkout Tripay. Batas bayar
+// mengikuti channel Tripay: QRIS, DANA dan ShopeePay paling lama 60 menit,
+// VA BSI/Muamalat 3 jam, VA lain dan gerai 24 jam.
+func (s *Service) createTripayPayment(ctx context.Context, c *payment.Tripay, q Quote, b Body, orderID, baseURL string) (tripayPayment, error) {
+	o := gatewayOrder(q, b, orderID, baseURL, "tripay")
+	if o.Email == "" {
+		o.Email = "pelanggan@arvemart.com" // Tripay mewajibkan email
+	}
+	p, err := c.Create(ctx, o)
 	if err != nil {
 		return tripayPayment{}, err
 	}
-	if tx.MerchantRef != "" && tx.MerchantRef != orderID {
-		return tripayPayment{}, ErrTripayMismatch
-	}
-	p := tripayPayment{tx: tx, expiry: tx.ExpiredAt}
-	if p.expiry == nil {
-		e := now.Add(exp)
-		p.expiry = &e
-	}
-	return p, nil
-}
-
-// paymentURL adalah halaman bayar pesanan Tripay: pay_url (e-wallet) atau
-// checkout_url.
-func (p tripayPayment) paymentURL() string {
-	if p.tx.PayURL != "" {
-		return p.tx.PayURL
-	}
-	return p.tx.CheckoutURL
+	return tripayPayment{pay: p, expiry: s.batasBayar(p, payment.TripayExpiry(o.Method, 0))}, nil
 }
 
 // fill menyimpan hasil transaksi Tripay ke kolom tripay_*. Metode yang
@@ -72,21 +52,21 @@ func (p tripayPayment) paymentURL() string {
 // kode bayar atau QR dicatat sebagai "redirect" supaya halaman menampilkan
 // tombol Bayar Sekarang.
 func (p tripayPayment) fill(t *models.Transaction) {
-	t.TripayReference = strPtr(p.tx.Reference)
-	t.TripayMethod = fit255(p.tx.Method)
-	t.TripayPaymentURL = strPtr(p.paymentURL())
-	t.TripayPayCode = fit255(p.tx.PayCode)
-	t.TripayQRString = strPtr(p.tx.QRString)
+	t.TripayReference = strPtr(p.pay.ID)
+	t.TripayMethod = fit255(p.pay.Method)
+	t.TripayPaymentURL = strPtr(p.pay.URL)
+	t.TripayPayCode = fit255(p.pay.Code)
+	t.TripayQRString = strPtr(p.pay.QR)
 	t.TripayExpiry = p.expiry
-	raw, _ := json.Marshal(map[string]any{"create": p.tx.Raw})
+	raw, _ := json.Marshal(map[string]any{"create": p.pay.Raw})
 	t.TripayResponse = strPtr(string(raw))
 	switch deref(t.PaymentType) {
 	case "bank_transfer", "cstore":
-		if p.tx.PayCode == "" {
+		if p.pay.Code == "" {
 			t.PaymentType = strPtr("redirect")
 		}
 	case "qris":
-		if p.tx.QRString == "" {
+		if p.pay.QR == "" {
 			t.PaymentType = strPtr("redirect")
 		}
 	}
@@ -100,22 +80,22 @@ func (s *Service) TripayVerify(ctx context.Context, t models.Transaction) (strin
 	if !IsTripay(t) {
 		return "", ErrNotTripay
 	}
-	tx, err := s.Tripay().Detail(ctx, deref(t.TripayReference))
-	if errors.Is(err, tripay.ErrNotFound) {
+	tx, err := s.Tripay().Status(ctx, payment.Ref{ID: deref(t.TripayReference)})
+	if errors.Is(err, payment.ErrNotFound) {
 		return t.PaymentStatus, nil
 	}
 	if err != nil {
 		return "", err
 	}
-	if tx.MerchantRef != t.OrderID || (tx.Reference != "" && !strings.EqualFold(tx.Reference, deref(t.TripayReference))) {
+	if tx.OrderID != t.OrderID {
 		return "", ErrTripayMismatch
 	}
-	status := tripay.MapStatus(tx)
+	status := paymentStatus(tx)
 	if status == "" {
 		return t.PaymentStatus, nil // REFUND: tidak mengubah status toko
 	}
 	if status == "settlement" && !tx.Covers(int64(math.Round(t.GrossAmount))) {
-		s.Log.Warn("Tripay: nominal lunas berbeda dari tagihan", "order", t.OrderID, "amount", tx.Amount, "fee_customer", tx.FeeCustomer, "tagihan", t.GrossAmount)
+		s.Log.Warn("Tripay: nominal lunas berbeda dari tagihan", "order", t.OrderID, "amount", tx.Amount, "fee_customer", tx.Fee, "tagihan", t.GrossAmount)
 		return "", ErrTripayAmount
 	}
 	if t.PaymentStatus == "settlement" {
@@ -128,7 +108,7 @@ func (s *Service) TripayVerify(ctx context.Context, t models.Transaction) (strin
 	if status == "settlement" && tx.PaidAt != nil && t.PaidAt == nil {
 		vals["paid_at"] = *tx.PaidAt
 	}
-	return s.applyStatus(ctx, t, status, vals, tx.Reference)
+	return s.applyStatus(ctx, t, status, vals, tx.ID)
 }
 
 // mergeTripay menyimpan hasil cek detail di samping jawaban create.

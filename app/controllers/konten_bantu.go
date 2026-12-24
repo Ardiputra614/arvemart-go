@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"html/template"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -11,32 +10,11 @@ import (
 
 	"github.com/Ardiputra614/arves-go/config"
 	"github.com/Ardiputra614/arves-go/middleware"
+	"github.com/Ardiputra614/arves-go/seo"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/konten"
 )
-
-// cspKonten sama dengan CSP bawaan ARVES GO, tetapi gambar boleh dari https
-// (sampul artikel, gambar di isi artikel dan logo ada di Cloudinary).
-const cspKonten = "default-src 'self'; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
-
-// cspIklan dipakai di halaman blog bila iklan Adsterra dinyalakan
-// (BLOG_ADS_SCRIPT): skrip iklan memuat skrip dan iframe dari domain lain.
-const cspIklan = cspKonten + "; script-src 'self' https:; frame-src https:; connect-src 'self' https:"
-
-// CSPKonten mengganti header Content-Security-Policy untuk halaman konten.
-func CSPKonten(iklan bool) func(http.Handler) http.Handler {
-	csp := cspKonten
-	if iklan {
-		csp = cspIklan
-	}
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Security-Policy", csp)
-			next.ServeHTTP(w, r)
-		})
-	}
-}
 
 // IklanBlog adalah slot iklan Adsterra seperti komponen AdsterraBanner di Next.
 // Kosong (nil) bila BLOG_ADS_SCRIPT tidak diisi.
@@ -68,9 +46,10 @@ func knHTML(s string) template.HTML {
 	return template.HTML(s) // arves:ignore sudah disanitasi oleh paket konten
 }
 
-// knJSONLD menandai JSON-LD dari konten.JSONLD (json.Marshal meng-escape <, >, &).
-func knJSONLD(v any) template.JS {
-	return template.JS(konten.JSONLD(v)) // arves:ignore keluaran json.Marshal
+// knJSONLD membuat tag data terstruktur untuk mesin pencari.
+func knJSONLD(v any) template.HTML {
+	h, _ := seo.JSONLD(v) // galat hanya untuk nilai yang bukan JSON: tag dilewati
+	return h
 }
 
 func knStr(p *string) string {

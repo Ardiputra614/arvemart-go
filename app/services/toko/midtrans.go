@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Ardiputra614/arves-go/packages/payment"
+
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
-	"arvemart-go/app/services/midtrans"
 )
 
 // Gateway pembayaran untuk pesanan baru (PAYMENT_GATEWAY). Pesanan lama tetap
@@ -58,7 +58,7 @@ func (s *Service) ActiveGateway() string {
 }
 
 // CardIntlAvailable: kartu internasional tersedia bila Midtrans dikonfigurasi.
-func CardIntlAvailable() bool { return midtrans.FromEnv().Configured() }
+func CardIntlAvailable() bool { return payment.MidtransFromEnv().Configured() }
 
 // VisibleMethods menyembunyikan metode kartu internasional bila Midtrans
 // belum dikonfigurasi.
@@ -135,38 +135,29 @@ func midtransQR(t models.Transaction) string {
 
 // createMidtransPayment: Core API untuk VA/QRIS/gerai (nomor tampil di
 // halaman toko), Snap untuk metode lain (pembeli diarahkan ke halaman bayar).
-func (s *Service) createMidtransPayment(ctx context.Context, c *midtrans.Client, q Quote, b Body, orderID, baseURL string) (payment, error) {
-	expiry := 24 * time.Hour
+func (s *Service) createMidtransPayment(ctx context.Context, c *payment.Midtrans, q Quote, b Body, orderID, baseURL string) (bayar, error) {
+	o := gatewayOrder(q, b, orderID, baseURL, "midtrans")
+	o.Expires = 24 * time.Hour
 	if q.Method.Type == "qris" {
-		expiry = time.Hour
-	}
-	ch := midtrans.Charge{
-		OrderID: orderID, Amount: int64(math.Round(q.Gross)), Product: q.Product.ProductName,
-		Name: b.Str("customer_name"), Email: b.Str("email"), Phone: ipaymu.Phone(b.Str("wa_pembeli")),
-		FinishURL: baseURL + "/history/" + orderID, NotifyURL: baseURL + "/api/webhook/midtrans", Method: strings.ToLower(q.Method.Code), Type: q.Method.Type, Expiry: expiry,
+		o.Expires = time.Hour
 	}
 	if q.Method.Type == TypeCardIntl {
 		// Hanya kartu, dengan 3D Secure; tidak jatuh ke metode lain.
-		ch.Method, ch.Strict = "credit_card", true
+		o.Method, o.OnlyMethod = "credit_card", true
 	}
-	mp, err := c.Create(ctx, ch)
+	p, err := c.Create(ctx, o)
 	if err != nil {
-		return payment{}, err
+		return bayar{}, err
 	}
-	p := payment{url: mp.URL, session: mp.TransactionID, va: mp.VA, qr: mp.QR, ref: orderID, mtType: mp.PaymentType, snapToken: mp.SnapToken, raw: mp.Raw}
-	p.expiry = ipaymu.ParseExpiry(mp.Expiry, s.Loc)
-	if p.expiry == nil {
-		e := s.Now().UTC().Add(expiry)
-		p.expiry = &e
-	}
-	return p, nil
+	return bayar{url: p.URL, session: p.ID, va: p.Code, qr: p.QR, expiry: s.batasBayar(p, o.Expires),
+		mtType: p.Method, snapToken: p.Token, raw: p.Raw}, nil
 }
 
 // fillMidtrans menyimpan hasil pembayaran Midtrans ke kolom midtrans_*.
 // Metode yang biasanya tampil di halaman toko (VA, QRIS, gerai) tetapi
 // dibayar lewat Snap dicatat sebagai "snap" supaya halaman menampilkan
 // tombol Bayar Sekarang.
-func (p payment) fillMidtrans(t *models.Transaction, orderID string) {
+func (p bayar) fillMidtrans(t *models.Transaction, orderID string) {
 	t.MidtransOrderID = strPtr(orderID)
 	t.MidtransTransactionID = fit255(p.session)
 	t.MidtransPaymentType = fit255(p.mtType)
@@ -229,8 +220,8 @@ func (s *Service) MidtransVerify(ctx context.Context, t models.Transaction) (str
 	if !IsMidtrans(t) {
 		return "", ErrNotMidtrans
 	}
-	st, err := s.Midtrans().GetStatus(ctx, t.OrderID)
-	if errors.Is(err, midtrans.ErrNotFound) {
+	st, err := s.Midtrans().Status(ctx, payment.Ref{OrderID: t.OrderID})
+	if errors.Is(err, payment.ErrNotFound) {
 		return t.PaymentStatus, nil // pembeli belum membuka halaman bayar
 	}
 	if err != nil {
@@ -239,12 +230,12 @@ func (s *Service) MidtransVerify(ctx context.Context, t models.Transaction) (str
 	if st.OrderID != t.OrderID {
 		return "", ErrMidtransMismatch
 	}
-	status := midtrans.MapStatus(st)
+	status := paymentStatus(st)
 	if status == "" {
 		return t.PaymentStatus, nil // refund/authorize: tidak mengubah status toko
 	}
-	if status == "settlement" && st.GrossAmount != int64(math.Round(t.GrossAmount)) {
-		s.Log.Warn("Midtrans: nominal lunas berbeda dari tagihan", "order", t.OrderID, "gross", st.GrossAmount, "tagihan", t.GrossAmount)
+	if status == "settlement" && st.Amount != int64(math.Round(t.GrossAmount)) {
+		s.Log.Warn("Midtrans: nominal lunas berbeda dari tagihan", "order", t.OrderID, "gross", st.Amount, "tagihan", t.GrossAmount)
 		return "", ErrMidtransAmount
 	}
 	// Pesanan yang sudah lunas tidak turun status karena notifikasi terlambat.
@@ -255,13 +246,13 @@ func (s *Service) MidtransVerify(ctx context.Context, t models.Transaction) (str
 		return status, nil
 	}
 	vals := map[string]any{"payment_status": status, "midtrans_response": mergeResponse(t.MidtransResponse, st.Raw)}
-	if st.TransactionID != "" {
-		vals["midtrans_transaction_id"] = st.TransactionID
+	if st.ID != "" {
+		vals["midtrans_transaction_id"] = st.ID
 	}
-	if st.PaymentType != "" {
-		vals["midtrans_payment_type"] = st.PaymentType
+	if st.Method != "" {
+		vals["midtrans_payment_type"] = st.Method
 	}
-	return s.applyStatus(ctx, t, status, vals, st.TransactionID)
+	return s.applyStatus(ctx, t, status, vals, st.ID)
 }
 
 // applyStatus menyimpan payment_status hasil cek ulang ke gateway (Midtrans

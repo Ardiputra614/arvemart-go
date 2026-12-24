@@ -16,13 +16,11 @@ import (
 
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/foundation"
+	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/queue"
 	"github.com/Ardiputra614/arves-go/realtime"
 	"github.com/Ardiputra614/arves-go/schedule"
 
-	"arvemart-go/app/services/ipaymu"
-	"arvemart-go/app/services/midtrans"
-	"arvemart-go/app/services/tripay"
 	"arvemart-go/app/services/vip"
 	"arvemart-go/app/services/wa"
 )
@@ -41,9 +39,9 @@ type Service struct {
 	WA  *wa.Client
 	// VIP, IPaymu dan Midtrans membuat klien dari env; tes bisa menggantinya.
 	VIP      func() *vip.Client
-	IPaymu   func() *ipaymu.Client
-	Midtrans func() *midtrans.Client
-	Tripay   func() *tripay.Client
+	IPaymu   func() *payment.IPaymu
+	Midtrans func() *payment.Midtrans
+	Tripay   func() *payment.Tripay
 	Now      func() time.Time
 	// Dispatch menjadwalkan proses transaksi id setelah delay. Bawaannya
 	// lewat app.Queue; tes bisa menggantinya supaya berjalan langsung.
@@ -74,7 +72,7 @@ func Of(app *foundation.App) *Service {
 func New(app *foundation.App) *Service {
 	s := &Service{
 		DB: app.DB, Log: app.Logger, Loc: Jakarta, Hub: app.Hub,
-		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymu.FromEnv, Midtrans: midtrans.FromEnv, Tripay: tripay.FromEnv,
+		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymuFromEnv, Midtrans: payment.MidtransFromEnv, Tripay: payment.TripayFromEnv,
 		Now: time.Now,
 	}
 	if s.Loc == nil {
@@ -153,27 +151,6 @@ func (s *Service) Drain(timeout time.Duration) bool {
 		s.Log.Warn("[JOB] berhenti sebelum semua proses selesai", "tunggu", timeout)
 		return false
 	}
-}
-
-// rebind mengganti tanda ? dengan penanda milik database (misalnya $1).
-func (s *Service) rebind(q string) string { return Rebind(s.DB, q) }
-
-// Rebind mengganti tanda ? di q dengan penanda milik database db.
-func Rebind(db *database.DB, q string) string {
-	if db.Dialect.Placeholder(1) == "?" {
-		return q
-	}
-	out := make([]byte, 0, len(q)+8)
-	n := 0
-	for i := 0; i < len(q); i++ {
-		if q[i] == '?' {
-			n++
-			out = append(out, db.Dialect.Placeholder(n)...)
-			continue
-		}
-		out = append(out, q[i])
-	}
-	return string(out)
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

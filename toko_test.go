@@ -18,14 +18,12 @@ import (
 	"github.com/Ardiputra614/arves-go/foundation"
 
 	"arvemart-go/app/models"
-	"arvemart-go/app/services/ipaymu"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/routes"
 )
 
 func md5hex(s string) string { h := md5.Sum([]byte(s)); return hex.EncodeToString(h[:]) }
 
-func routesHandler(app *foundation.App) http.Handler { return routes.Handler(app) }
+func routesHandler(app *foundation.App) http.Handler { return app.Handler() }
 
 func TestCatalogAPIShapes(t *testing.T) {
 	e := setupToko(t)
@@ -276,7 +274,7 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 	e.ip.mu.Lock()
 	e.ip.status["777001"] = 0
 	e.ip.mu.Unlock()
-	send(ipaymu.CallbackSignature("POST", "VA123", "KEYIPAYMU", body), body).AssertOK().AssertSee(`"status":"pending"`)
+	send(ipCallbackSign("VA123", "KEYIPAYMU", body), body).AssertOK().AssertSee(`"status":"pending"`)
 	if e.vip.orderCount() != 0 {
 		t.Fatal("pesanan dikirim sebelum lunas")
 	}
@@ -291,7 +289,7 @@ func TestWebhookIpaymuToVIP(t *testing.T) {
 
 	// Tanda tangan benar + iPaymu menyatakan lunas: order dikirim ke VIP.
 	saldo := e.saldo(t)
-	send(ipaymu.CallbackSignature("POST", "VA123", "KEYIPAYMU", body), body).AssertOK().AssertSee(`"status":"settlement"`, `"message":"iPaymu callback processed"`)
+	send(ipCallbackSign("VA123", "KEYIPAYMU", body), body).AssertOK().AssertSee(`"status":"settlement"`, `"message":"iPaymu callback processed"`)
 	tr := e.tx(t, orderID)
 	if tr.PaymentStatus != "settlement" || tr.PaidAt == nil || deref(tr.TransactionID) != "777001" || deref(tr.IpaymuReference) != "777001" {
 		t.Fatalf("pembayaran = %+v", tr)

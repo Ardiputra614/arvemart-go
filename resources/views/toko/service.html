@@ -1,4 +1,4 @@
-<script type="application/ld+json">{{.JSONLD}}</script>
+{{.JSONLD}}
 <div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
   <div class="cover-empty h-28 overflow-hidden md:h-44" aria-hidden="true">
     <img src="{{if .Cover}}{{.Cover}}{{else}}{{asset "banner-bawaan.jpg"}}{{end}}" alt="" class="h-full w-full object-cover" fetchpriority="high">

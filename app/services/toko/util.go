@@ -91,11 +91,12 @@ func randomString(n int, chars string) string {
 	return string(b)
 }
 
-// NewOrderID membuat order id "ORD-<detik unix><4 angka acak>". Arvemart
+// NewOrderID membuat order id "ORD-<detik unix><8 angka acak>". Arvemart
 // lama memakai "ORD-<detik>", yang bisa bentrok bila dua pesanan masuk di
-// detik yang sama; angka acak juga membuat id tidak mudah ditebak.
+// detik yang sama (dengan 4 angka masih 1 dari 10.000, dan pesanannya gagal
+// disimpan setelah tagihan dibuat di gateway); angka acak juga membuat id tidak mudah ditebak.
 func NewOrderID(now time.Time) string {
-	return "ORD-" + strconv.FormatInt(now.Unix(), 10) + randomString(4, "0123456789")
+	return "ORD-" + strconv.FormatInt(now.Unix(), 10) + randomString(8, "0123456789")
 }
 
 // errorCodes sama dengan ERROR_CODES di lib/utils.ts.

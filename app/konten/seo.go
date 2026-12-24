@@ -2,7 +2,6 @@ package konten
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/seo"
+	"github.com/Ardiputra614/arves-go/view"
 
 	"arvemart-go/app/models"
 )
@@ -98,35 +98,6 @@ func jumlahHalamanStory(ctx context.Context, db *database.DB) (map[int64]int, er
 }
 
 // ---- JSON-LD (data terstruktur schema.org) ----
-
-// JSONLD mengubah data menjadi isi <script type="application/ld+json">.
-// json.Marshal meng-escape <, > dan &, jadi aman di dalam tag script.
-func JSONLD(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
-}
-
-// Remah adalah satu langkah breadcrumb.
-type Remah struct {
-	Nama string
-	URL  string
-}
-
-// Breadcrumb membuat BreadcrumbList schema.org.
-func Breadcrumb(items ...Remah) map[string]any {
-	list := make([]map[string]any, 0, len(items))
-	for i, it := range items {
-		e := map[string]any{"@type": "ListItem", "position": i + 1, "name": it.Nama}
-		if it.URL != "" {
-			e["item"] = it.URL
-		}
-		list = append(list, e)
-	}
-	return map[string]any{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": list}
-}
 
 // InfoArtikel adalah data untuk JSON-LD Article/BlogPosting.
 type InfoArtikel struct {
@@ -217,9 +188,6 @@ func URLPenuh(base, s string) string {
 
 // ---- Tanggal Indonesia ----
 
-var bulanPanjang = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
-	"Agustus", "September", "Oktober", "November", "Desember"}
-
 // WIB adalah zona waktu tampilan.
 var WIB = func() *time.Location {
 	if l, err := time.LoadLocation("Asia/Jakarta"); err == nil {
@@ -234,15 +202,7 @@ func Tanggal(t time.Time, panjang bool) string {
 	if t.IsZero() {
 		return ""
 	}
-	t = t.In(WIB)
-	b := bulanPanjang[t.Month()-1]
-	if !panjang {
-		b = b[:3]
-		if t.Month() == time.August {
-			b = "Agu"
-		}
-	}
-	return strconv.Itoa(t.Day()) + " " + b + " " + strconv.Itoa(t.Year())
+	return view.Date(t.In(WIB), "id", panjang)
 }
 
 // TanggalPendekTanpaTahun menulis "20 Des" (dipakai di komentar, seperti Next).

@@ -14,14 +14,13 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
-	"arvemart-go/routes"
 )
 
 // "/\situs" dan "/<tab>/situs" dibaca browser sebagai situs lain, jadi
 // tautan arvemart tidak boleh dialihkan ke sana.
 func TestAttackTrailingSlashOpenRedirect(t *testing.T) {
 	app, _ := setup(t)
-	h := routes.Handler(app)
+	h := app.Handler()
 	for _, p := range []string{"/%5Cevil.test/", "/%09/evil.test/", "/%0A/evil.test/", "/%5C%5Cevil.test/"} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.RequestURI = p
@@ -65,7 +64,7 @@ func sudahMasuk(c *arvestest.Client) bool {
 func TestPasswordChangeLogsOutOtherDevices(t *testing.T) {
 	app, laptop := setup(t)
 	u := makeUser(t, app, "a@b.com", "rahasia1", true, true)
-	hp := arvestest.New(t, routes.Handler(app))
+	hp := arvestest.New(t, app.Handler())
 	masuk(t, laptop, "a@b.com", "rahasia1")
 	masuk(t, hp, "a@b.com", "rahasia1")
 
@@ -89,7 +88,7 @@ func TestPasswordChangeLogsOutOtherDevices(t *testing.T) {
 	if err := database.For[models.PasswordReset](app.DB).Create(context.Background(), &row); err != nil {
 		t.Fatal(err)
 	}
-	tamu := arvestest.New(t, routes.Handler(app))
+	tamu := arvestest.New(t, app.Handler())
 	tamu.Get("/reset-password?token=tok")
 	tamu.Post("/reset-password", arvestest.Form{"token": "tok", "password": "rahasia4", "password_confirmation": "rahasia4"}).AssertRedirect("/login")
 	if sudahMasuk(hp) {
@@ -110,7 +109,7 @@ func TestDisabledAndDeletedUsersLoseAccess(t *testing.T) {
 		"dihapus": func(id int64) error { _, err := models.Users().Where("id", id).Delete(ctx); return err },
 	} {
 		u := makeUser(t, app, name+"@b.com", "rahasia1", true, true)
-		c := arvestest.New(t, routes.Handler(app))
+		c := arvestest.New(t, app.Handler())
 		masuk(t, c, name+"@b.com", "rahasia1")
 		c.Get("/history").AssertOK()
 		if err := change(u.ID); err != nil {

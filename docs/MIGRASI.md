@@ -75,7 +75,7 @@ Catatan untuk bagian lain:
 - Status dicek lewat endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode -2/0/1/2/3/4/5/6/7). Next memanggil `/payment/` (endpoint pembuat pembayaran, tanpa `Status`) lalu memercayai status `berhasil` dari isi callback, sehingga callback palsu bisa melunasi pesanan. Di sini lunas hanya dari hasil cek (kode 1 atau 6). **Wajib diuji dengan sandbox iPaymu sebelum rilis** (lihat docs/RILIS.md).
 - Pesanan yang sudah kedaluwarsa tetapi tetap dibayar (VA masih berlaku) dibuka lagi dan dikirim, selama belum pernah dikirim ke provider. Kuota voucher dinaikkan/dikembalikan langsung di database (`used_count = used_count + 1`), jadi tidak terlewati saat banyak pesanan bersamaan.
 - Retry dibatasi: setelah 5 kali gagal saldo dikembalikan **sekali**, `next_retry_at` dikosongkan dan pesanan tidak dipesan ulang otomatis. Pesanan yang sudah diterima VIP (`VIP_PENDING`) tidak dikirim dua kali. Callback `error` VIP juga mengikuti batas retry.
-- Order id `ORD-<detik><4 angka acak>` (Next `ORD-<detik>` bisa bentrok).
+- Order id `ORD-<detik><8 angka acak>` (Next `ORD-<detik>` bisa bentrok).
 - Kode status HTTP bermakna (401/403/404/429), bentuk JSON-nya tetap.
 - Sync produk tidak menimpa `slug` produk/pascabayar yang sudah ada (slug menghubungkan produk ke halaman layanan). Produk nonaktif dan gangguan tidak bisa dipesan.
 - Pesanan yang jawabannya tidak diterima dari VIP ditandai `VIP_CHECK` dan menunggu admin, tidak dikirim ulang otomatis seperti di Next (bisa terpesan dua kali). Lihat docs/RILIS.md.
@@ -95,7 +95,7 @@ Catatan untuk bagian lain:
 
 **Lainnya:** status realtime lewat SSE `/realtime` (channel `order.{order_id}` hanya status, `transactions` data disamarkan) menggantikan server WebSocket; QR dibuat di server (PNG); invoice berupa halaman cetak, bukan PDF jsPDF; job kedaluwarsa dan cek status VIP berjalan otomatis; tabel baru `schedule_locks` (migrasi bawaan ARVES).
 
-**Webhook tanpa CSRF:** `routes.Handler(app)` meneruskan webhook (selalu) dan POST API publik dari klien tanpa cookie sesi langsung ke router tanpa middleware sesi/CSRF. POST dari halaman toko sendiri (punya cookie) tetap wajib token CSRF.
+**Webhook tanpa CSRF:** `app.Stateless` di `routes/toko.go` menerima webhook (selalu) dan POST API publik dari klien tanpa cookie sesi, tanpa sesi dan CSRF. POST dari halaman toko sendiri (punya cookie) tetap wajib token CSRF.
 
 ## Tahap 3: admin
 
@@ -103,6 +103,7 @@ Catatan untuk bagian lain:
 
 **Sengaja berbeda:**
 
+- Kategori, FAQ, provider, voucher dan kategori blog memakai ARVES Panel: tampilannya berbeda, isian dan aturannya sama. Alamat formulir tambah menjadi `/admin/.../create`.
 - Hanya `superadmin` (API Next juga menerima peran `admin`, padahal halaman admin Next hanya untuk superadmin). Tamu: halaman dialihkan ke `/login`, API 401; pengguna lain dan superadmin nonaktif: halaman dialihkan ke `/`, API 403.
 - Kode status HTTP bermakna (404, 409, 422 dengan `errors` per kolom, 502, 503) menggantikan 400 untuk semua kesalahan; bentuk JSON tetap. Pesan kesalahan database tidak dikirim ke browser.
 - Dashboard menghitung transaksi `settlement` dan `success` (Next hanya `success`, sehingga omzet selalu 0). Tombol laporan membuat CSV di `/admin/dashboard/report?from=&to=` (Next memanggil `/api/admin/report` yang tidak ada).
@@ -130,7 +131,7 @@ Diperbaiki (setiap perbaikan punya tes yang gagal di kode lama, file `audit_*_te
 - **Voucher:** kuota dinaikkan/dikembalikan di database (`used_count + 1`), 20 pesanan bersamaan dengan kuota 3 tepat memakai 3.
 - **Berhenti aman:** saat SIGTERM, order yang sedang dikirim ke VIP ditunggu sampai tersimpan sebelum database ditutup (sebelumnya bisa dipesan ulang setelah restart).
 - **Zona waktu:** sesi database dipaksa UTC (trigger `set_updated_at` PostgreSQL di server WIB mengisi `updated_at` 7 jam lebih maju sehingga cek status VIP tertunda). perintah lama `waktu:utc` (sekarang `arves time:utc`) menimpa `updated_at` dengan waktu sekarang (ON UPDATE MySQL dan trigger PostgreSQL); kini satu UPDATE per tabel. `APP_ENV=PRODUCTION` dari `.env` Next kini dianggap production (sebelumnya: mode debug, robots.txt menutup situs, webhook VIP terbuka untuk semua IP).
-- **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`routes.Handler`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
+- **Keamanan:** dua pembersih HTML disatukan (`app/sanitasi`, aturan paling ketat, fuzz). Jalur tanpa CSRF (`app.Stateless`) kini membawa header keamanan dan ikut mode perawatan; diuji tidak bisa dipakai dengan cookie sesi asli/palsu. Galat database dan jaringan tidak dikirim ke pembeli. Batas laju halaman per order id (detail, QR, invoice) supaya order id tidak bisa ditebak.
 - **Paritas:** subdomain `blog.*` (middleware.ts), `/favicon.ico`, `/ads.txt`, nomor WA admin bawaan, `/path/` dialihkan 308 ke `/path`.
 - **Performa:** index `products.slug`, `transactions.provider_trx_id`, `next_retry_at`, `created_at`; cache tampilan dengan invalidasi; gzip. Halaman layanan 3,15 ms menjadi 1,4 ms, beranda 1,58 ms menjadi 0,65 ms (PERFORMA.md).
 - **Operasional:** `/readyz` (cek database).

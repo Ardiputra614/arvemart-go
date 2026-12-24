@@ -21,6 +21,11 @@ POST /api/blog/views	sengaja berbeda		View dihitung sekali per IP per 24 jam, cr
 POST /api/blog/comments	sengaja berbeda		Butuh token CSRF dari browser; anti spam; email komentator tidak dikirim balik.
 POST /api/blog/ratings	sengaja berbeda		Butuh token CSRF dari browser.
 GET /api/admin/dashboard/stats	sengaja berbeda		Omzet menghitung status settlement dan success (Next hanya success sehingga selalu 0).
+PAGE /admin/blog/categories	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/categories	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/faq	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
+PAGE /admin/providers	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422. Provider tidak bisa dihapus, hanya dinonaktifkan.
+PAGE /admin/vouchers	sengaja berbeda		Lewat ARVES Panel; tambah data di /create, isian salah dijawab 422.
 PAGE /admin/whatsapp	sengaja berbeda		wa-gateway satu nomor (status, QR, kode pairing, logout, kirim tes); tambah/hapus perangkat WA engine tidak ada.
 PAGE /history/{orderid}	sama		Invoice berupa halaman cetak (/history/{id}/invoice), QR dibuat di server.
 PAGE /blog/story/{slug}	sama		Navigasi halaman cerita lewat ?halaman=N (link biasa, terbaca mesin pencari).
@@ -36,7 +41,7 @@ LIB lib/audit.ts	sama	app/controllers/admin (audit_logs)	Ditambah audit untuk ak
 LIB lib/auth.ts	sengaja berbeda	ARVES auth + app/controllers/auth.go	Sesi cookie terenkripsi menggantikan JWT; hash bcrypt lama tetap diterima (diuji).
 LIB lib/cloudinary.ts	sama	app/services/cloudinary	
 LIB lib/db.ts	sama	ARVES database (MySQL/MariaDB/PostgreSQL/SQLite)	Angka DECIMAL dan JSON dikirim sebagai angka/objek seperti typeCast Next.
-LIB lib/ipaymu.ts	sengaja berbeda	app/services/ipaymu	Tanda tangan dan payload sama; cek status lewat /transaction dengan kode status v2 (Next memakai /payment/).
+LIB lib/ipaymu.ts	sengaja berbeda	app/services/toko/gateway.go	Tanda tangan dan payload sama; cek status lewat /transaction dengan kode status v2 (Next memakai /payment/).
 LIB lib/jobs.ts	sama	app/services/toko/topup.go, service.go	Backoff 1/3/5/10/15 menit, 5x; jadwal retry tiap menit, sync tiap 10 menit; ditambah lease antar-proses, cek status VIP 5 menit, kedaluwarsa otomatis, Drain saat berhenti.
 LIB lib/mail.ts	sama	app/controllers/auth.go (ARVES mail)	Isi email verifikasi dan reset; env SMTP_* Next menjadi MAIL_* (lihat docs/RILIS.md).
 LIB lib/margin.ts	sama	app/services/toko/margin.go	
