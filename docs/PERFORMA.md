@@ -17,7 +17,7 @@ Setiap perintah database adalah satu perjalanan pulang pergi. Server di Indonesi
 
 ### Pindah PostgreSQL ke server yang sama (ARVEDEPLOY)
 
-1. Di project ARVEMART: Environment, **Database project**, pilih PostgreSQL, **Buat database**. Database lama tidak tersentuh. Alamat database baru ada di `DATABASE_URL`.
+1. Buat database PostgreSQL baru di ARVEDEPLOY: Environment, **Database project**, **Buat database**. Per 24 Desember 2026 tombol itu baru muncul untuk project Laravel dan WordPress, jadi project Go seperti ARVEMART perlu tombolnya ditambahkan dulu. Database lama tidak tersentuh, dan alamat database baru ada di `DATABASE_URL`.
 2. Nyalakan maintenance, lalu salin data dengan `pg_dump --no-owner --no-acl "$LAMA" | psql "$DATABASE_URL"` di server. Versi `pg_dump` tidak boleh lebih lama dari server asal.
 3. Isi `DB_CONNECTION=postgres` dan `DB_DSN` dengan nilai `DATABASE_URL`, deploy ulang, cek jumlah produk dan transaksi.
 4. Simpan database lama sampai yakin. Jalankan `arvedeploy backup` (database project ikut) dan simpan salinannya di luar server.
