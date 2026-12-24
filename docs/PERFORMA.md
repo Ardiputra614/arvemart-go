@@ -8,6 +8,20 @@ Data uji (`seedRealistic` di `audit_perf_test.go`): 6 kategori, 50 layanan, 2000
 go test -run XXX -bench 'Page' -benchmem -benchtime 3s .
 ```
 
+## Database jauh dari server
+
+Setiap perintah database adalah satu perjalanan pulang pergi. Server di Indonesia dan database di benua lain berarti kira-kira 0,1 detik per perintah, sedangkan satu klik admin menjalankan 3 sampai 15 perintah. Karena itu:
+
+- Simpan banyak baris lewat `UpdateMany` atau `CreateMany`, jangan satu per satu di dalam loop. Hitung ulang harga, sync produk, dan kategori provider sudah begitu (`lambat_test.go`).
+- Diukur di PostgreSQL 16 dengan jeda buatan 70 ms, 3.000 produk: hitung ulang harga dari 3 menit 36 detik menjadi 1,5 detik, "Lengkapi dari Data Produk" dari 22 detik menjadi 0,8 detik. Membuka halaman admin tetap 0,4 sampai 1,4 detik; itu hanya hilang bila database dipindah ke dekat server.
+
+### Pindah PostgreSQL ke server yang sama (ARVEDEPLOY)
+
+1. Di project ARVEMART: Environment, **Database project**, pilih PostgreSQL, **Buat database**. Database lama tidak tersentuh. Alamat database baru ada di `DATABASE_URL`.
+2. Nyalakan maintenance, lalu salin data dengan `pg_dump --no-owner --no-acl "$LAMA" | psql "$DATABASE_URL"` di server. Versi `pg_dump` tidak boleh lebih lama dari server asal.
+3. Isi `DB_CONNECTION=postgres` dan `DB_DSN` dengan nilai `DATABASE_URL`, deploy ulang, cek jumlah produk dan transaksi.
+4. Simpan database lama sampai yakin. Jalankan `arvedeploy backup` (database project ikut) dan simpan salinannya di luar server.
+
 ## Waktu render per permintaan
 
 | Halaman | Sebelum audit | Sesudah audit | Ukuran HTML | Gzip |

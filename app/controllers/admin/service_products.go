@@ -85,6 +85,7 @@ func (a *Admin) unlinkProducts(c *web.Context, in *Input) (Out, error) {
 		return Out{}, err
 	}
 	var done []any
+	slugs := map[int64]map[string]any{}
 	for _, p := range rows {
 		if p.Slug != s.Slug {
 			continue
@@ -93,10 +94,11 @@ func (a *Admin) unlinkProducts(c *web.Context, in *Input) (Out, error) {
 		if slug == "" || slug == s.Slug {
 			slug = strings.Trim(slug+"-"+toko.Slug(p.BuyerSKUCode), "-")
 		}
-		if _, err := a.products().Where("id", p.ID).Update(c.Context(), map[string]any{"slug": slug}); err != nil {
-			return Out{}, err
-		}
+		slugs[p.ID] = map[string]any{"slug": slug}
 		done = append(done, p.ID)
+	}
+	if _, err := a.products().UpdateMany(c.Context(), slugs); err != nil {
+		return Out{}, err
 	}
 	a.audit(c, AuditProductService, "service", s.ID, web.Map{"slug": s.Slug, "product_id": done}, nil, nil)
 	if len(done) > 0 {

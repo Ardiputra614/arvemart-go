@@ -227,28 +227,25 @@ func RecalcPrices(ctx context.Context, db *database.DB, provider, category strin
 	}
 	out.Total = len(products)
 	seen := map[string]bool{}
-	err = db.Transaction(ctx, func(tx *database.DB) error {
-		for _, p := range products {
-			if rules.storeRule(p.Slug) == nil {
-				seen[p.Category] = true
-			}
-			next := rules.Price(float64(p.Price), p.Category, p.Slug)
-			if p.Price > 0 && next <= p.Price {
-				out.AtCost++
-			}
-			if next == p.SellingPrice {
-				continue
-			}
-			if _, err := database.For[models.Product](tx).Where("id", p.ID).Update(ctx, map[string]any{"selling_price": next}); err != nil {
-				return err
-			}
-			out.Updated++
+	changes := map[int64]map[string]any{}
+	for _, p := range products {
+		if rules.storeRule(p.Slug) == nil {
+			seen[p.Category] = true
 		}
-		return nil
-	})
-	if err != nil {
+		next := rules.Price(float64(p.Price), p.Category, p.Slug)
+		if p.Price > 0 && next <= p.Price {
+			out.AtCost++
+		}
+		if next != p.SellingPrice {
+			changes[p.ID] = map[string]any{"selling_price": next}
+		}
+	}
+	// Sekali kirim per 500 produk: satu UPDATE per produk memakan beberapa
+	// menit bila database jauh dari server.
+	if _, err := database.For[models.Product](db).UpdateMany(ctx, changes); err != nil {
 		return out, err
 	}
+	out.Updated = len(changes)
 	if category == "" {
 		for c := range seen {
 			if !rules.HasCategory(c) {
@@ -274,16 +271,12 @@ func RepriceStore(ctx context.Context, db *database.DB, filter func(*database.Qu
 	if err != nil {
 		return err
 	}
-	return db.Transaction(ctx, func(tx *database.DB) error {
-		for _, p := range products {
-			next := rules.Price(float64(p.Price), p.Category, p.Slug)
-			if next == p.SellingPrice {
-				continue
-			}
-			if _, err := database.For[models.Product](tx).Where("id", p.ID).Update(ctx, map[string]any{"selling_price": next}); err != nil {
-				return err
-			}
+	changes := map[int64]map[string]any{}
+	for _, p := range products {
+		if next := rules.Price(float64(p.Price), p.Category, p.Slug); next != p.SellingPrice {
+			changes[p.ID] = map[string]any{"selling_price": next}
 		}
-		return nil
-	})
+	}
+	_, err = database.For[models.Product](db).UpdateMany(ctx, changes)
+	return err
 }

@@ -96,13 +96,14 @@
       <form method="post" action="/admin/margin/categories" class="flex gap-2">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><input name="category" class="adm-input" placeholder="Kategori baru" required maxlength="255"><button class="adm-btn adm-sm adm-btn-dark">Tambah</button></form>
     </div>
   </div>
+  <p class="m-0 mb-3 text-sm text-gray-500">Ini daftar kategori dari VIP, bukan aturan margin, jadi tidak ikut terhapus oleh tombol Hapus. Yang bertanda "Ikut aturan lain" tidak perlu diisi: produknya memakai margin kategori toko atau default.</p>
   <div class="overflow-x-auto">
     <table class="adm-table">
       <thead><tr><th>Kategori</th><th>Produk</th><th>Margin</th><th>Sync</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {{range .Cats}}
       <tr>
-        <td>{{.Category}}</td><td>{{.ProductCount}}</td><td>{{if index $root.HasMargin (lower .Category)}}<span class="adm-badge tone-green">Ada</span>{{else}}<span class="adm-badge tone-amber">Belum</span>{{end}}</td><td class="text-xs text-gray-500">{{tglp .LastSyncAt}}</td>
+        <td>{{.Category}}</td><td>{{.ProductCount}}</td><td>{{if index $root.HasMargin (lower .Category)}}<span class="adm-badge tone-green">Ada</span>{{else}}<span class="adm-badge tone-gray">Ikut aturan lain</span>{{end}}</td><td class="text-xs text-gray-500">{{tglp .LastSyncAt}}</td>
         <td>{{if .IsActive}}<span class="adm-badge tone-green">Aktif</span>{{else}}<span class="adm-badge tone-gray">Nonaktif</span>{{end}}</td>
         <td><form method="post" action="/admin/margin/categories/{{.ID}}/toggle">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-plain">{{if .IsActive}}Nonaktifkan{{else}}Aktifkan{{end}}</button></form></td>
       </tr>

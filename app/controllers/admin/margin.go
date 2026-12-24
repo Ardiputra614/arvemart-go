@@ -86,33 +86,42 @@ func storeName(names map[int64]string, id int64) string {
 	return "(kategori dihapus)"
 }
 
+// storeView adalah hasil storeCats, supaya halaman Margin tidak membacanya
+// dua kali.
+type storeView struct {
+	names  map[int64]string
+	cats   []models.Category
+	counts map[int64]int
+}
+
 // marginRows: untuk aturan kategori toko, kolom category di hasil diganti
 // nama yang bisa dibaca ("Toko: Pulsa"); kuncinya tetap "toko:<id>" di basis
 // data.
-func (a *Admin) marginRows(c *web.Context, provider string) ([]models.ProductMargin, []map[string]any, error) {
+func (a *Admin) marginRows(c *web.Context, provider string) ([]models.ProductMargin, []map[string]any, storeView, error) {
+	var store storeView
 	rows, err := a.margins().Where("provider", toko.NormalizeProvider(provider)).OrderBy("sort_order").OrderBy("id").Get(c.Context())
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, store, err
 	}
 	counts, err := a.productCounts(c)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, store, err
 	}
-	names, _, storeCounts, err := a.storeCats(c)
+	store.names, store.cats, store.counts, err = a.storeCats(c)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, store, err
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, m := range rows {
 		x := toMap(m)
 		if id, ok := toko.StoreCategoryID(m.Category); ok {
-			x["category"], x["store_category_id"], x["product_count"] = "Toko: "+storeName(names, id), id, storeCounts[id]
+			x["category"], x["store_category_id"], x["product_count"] = "Toko: "+storeName(store.names, id), id, store.counts[id]
 		} else {
 			x["product_count"] = counts[strings.ToLower(m.Category)]
 		}
 		out = append(out, x)
 	}
-	return rows, out, nil
+	return rows, out, store, nil
 }
 
 // repriceAll dipakai setelah aturan kategori toko berubah supaya harga
@@ -196,7 +205,7 @@ func atCostNote(res toko.RecalcResult) string {
 }
 
 func (a *Admin) listMargins(c *web.Context) (Out, error) {
-	_, data, err := a.marginRows(c, c.Query("provider"))
+	_, data, _, err := a.marginRows(c, c.Query("provider"))
 	if err != nil {
 		return Out{}, err
 	}
@@ -344,17 +353,18 @@ func (a *Admin) importMargins(c *web.Context, in *Input) (Out, error) {
 		known[strings.ToLower(strings.TrimSpace(m.Category))] = true
 	}
 	created := []string{}
+	var rows []models.ProductMargin
 	for _, pc := range cats {
 		cat := strings.TrimSpace(pc.Category)
 		if known[strings.ToLower(cat)] {
 			continue
 		}
-		row := models.ProductMargin{Provider: prov, Category: cat, MarginType: toko.MarginFlat, IsActive: true}
-		if err := a.margins().Create(c.Context(), &row); err != nil {
-			return Out{}, err
-		}
+		rows = append(rows, models.ProductMargin{Provider: prov, Category: cat, MarginType: toko.MarginFlat, IsActive: true})
 		known[strings.ToLower(cat)] = true
 		created = append(created, cat)
+	}
+	if _, err := a.margins().CreateMany(c.Context(), rows); err != nil {
+		return Out{}, err
 	}
 	msg := "Semua kategori provider sudah punya aturan margin"
 	if len(created) > 0 {
@@ -533,7 +543,7 @@ func (a *Admin) toggleProviderCat(c *web.Context, in *Input) (Out, error) {
 
 func (a *Admin) MarginPage(c *web.Context) error {
 	prov := toko.NormalizeProvider(c.Query("provider"))
-	rules, data, err := a.marginRows(c, prov)
+	rules, data, store, err := a.marginRows(c, prov)
 	if err != nil {
 		return err
 	}
@@ -541,10 +551,7 @@ func (a *Admin) MarginPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	names, cats, storeCounts, err := a.storeCats(c)
-	if err != nil {
-		return err
-	}
+	names, cats, storeCounts := store.names, store.cats, store.counts
 	atCost, err := a.products().WhereRaw("price > 0 AND selling_price <= price").Count(c.Context())
 	if err != nil {
 		return err
