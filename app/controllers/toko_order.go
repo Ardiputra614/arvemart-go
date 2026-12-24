@@ -461,7 +461,9 @@ func (h TokoAPI) RetryWithNumber(c *web.Context) error {
 		return fail(c, 400, "customer_no is required")
 	}
 	fresh, err := h.Svc.RetryWithNumber(c.Context(), t, no, readProvider(t))
-	if err != nil {
+	if ce, ok := toko.IsCheckoutError(err); ok {
+		return fail(c, ce.Status, ce.Message)
+	} else if err != nil {
 		return err
 	}
 	return c.JSON(200, web.Map{"message": "Nomor tujuan diperbarui, transaksi akan diproses ulang", "data": txMap(fresh)})

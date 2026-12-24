@@ -411,7 +411,7 @@ var navItems = []NavItem{
 	{"/admin/topup", "Top up", "wallet", false},
 	{"/admin/blog", "Blog", "feather", false},
 	{"/admin/blog/comments", "Komentar", "chat", false},
-	{"/admin/monitor", "Monitor Digiflazz", "chart", false},
+	{"/admin/monitor", "Monitor Provider", "chart", false},
 }
 
 func navFor(path string) []NavItem {

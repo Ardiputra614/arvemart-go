@@ -55,17 +55,23 @@
       <dt>Retry Count</dt><dd>{{.RetryCount}} / 5{{if $root.Meta.WillRetry}} · retry berikutnya {{tgl .NextRetryAt}}{{end}}</dd>
     </dl>
 
-    {{if $root.CanFixNumber}}
-    <form method="post" action="/admin/transaction/{{.OrderID}}/retry-with-number" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+    {{if $root.Edit.Allowed}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/retry-with-number" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4" data-confirm="Kirim ulang {{.OrderID}} dengan data ini?">
       {{csrf_field $root}}
-      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">{{if eq $root.RC "54"}}Perbaiki Nomor Tujuan (RC 54){{else}}Coba Provider Lain (RC 02){{end}}</h3>
-      <p class="mt-0 mb-2 text-xs text-gray-600">{{if eq $root.RC "54"}}Nomor {{.CustomerNo}} tidak valid. Masukkan nomor baru.{{else}}Transaksi gagal (RC 02). Coba dengan provider lain atau perbaiki nomor.{{end}}</p>
-      <div class="flex flex-col gap-2 sm:flex-row">
-        <input name="customer_no" value="{{.CustomerNo}}" class="adm-input" placeholder="Nomor baru..." required maxlength="100">
-        <select name="provider" class="adm-input sm:w-48"><option value="">Provider Default</option><option value="vipreseller">VIP-Reseller</option></select>
-        <button class="adm-btn adm-btn-warn">Kirim</button>
+      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">Perbaiki data tujuan lalu proses ulang</h3>
+      <p class="mt-0 mb-2 text-xs text-gray-600">Data sekarang: <span class="font-mono">{{.CustomerNo}}</span>. Pesanan dikirim lagi ke provider dengan data di bawah ini.</p>
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+        {{if $root.Edit.Dual}}
+        <label class="flex-1 text-xs text-gray-600">{{$root.Edit.Label1}}<input name="field1" value="{{$root.Edit.Value1}}" class="adm-input" required maxlength="60"></label>
+        <label class="flex-1 text-xs text-gray-600">{{$root.Edit.Label2}}<input name="field2" value="{{$root.Edit.Value2}}" class="adm-input" required maxlength="30"></label>
+        {{else}}
+        <label class="flex-1 text-xs text-gray-600">{{$root.Edit.Label1}}<input name="customer_no" value="{{$root.Edit.Value1}}" class="adm-input" required maxlength="100"></label>
+        {{end}}
+        <button class="adm-btn adm-btn-warn">Simpan &amp; proses ulang</button>
       </div>
     </form>
+    {{else if $root.ShowReason}}
+    <p class="mt-4 mb-0 text-xs text-gray-500">Data tujuan belum bisa diubah: {{$root.Edit.Reason}}</p>
     {{end}}
     {{if $root.NeedsCheck}}
     <form method="post" action="/admin/transaction/{{.OrderID}}/confirm-provider" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -79,9 +85,9 @@
     </form>
     {{end}}
     {{if $root.CanForce}}
-    <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4" data-confirm="Paksa proses ulang {{.OrderID}} sekarang?">
+    <form method="post" action="/admin/monitor/{{.OrderID}}/force" class="mt-4" data-confirm="{{if $root.Accepted}}Cek status {{.OrderID}} di VIP-Reseller?{{else}}Paksa proses ulang {{.OrderID}} sekarang?{{end}}">
       {{csrf_field $root}}<input type="hidden" name="back" value="/admin/transaction/{{.OrderID}}">
-      <button class="adm-btn adm-btn-primary">Force Retry</button>
+      <button class="adm-btn adm-btn-primary">{{if $root.Accepted}}Cek status di VIP{{else}}Force Retry{{end}}</button>
     </form>
     {{end}}
   </div>
