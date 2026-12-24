@@ -433,6 +433,7 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 	}
 	var inserts []models.Product
 	var synced []any
+	changes := map[int64]map[string]any{}
 	for _, p := range fresh {
 		old, ok := bySku[p.BuyerSKUCode]
 		if !ok {
@@ -449,11 +450,12 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		if sameProduct(old, p) {
 			continue
 		}
-		if _, err := database.For[models.Product](s.DB).Where("id", old.ID).Update(ctx, syncedValues(p)); err != nil {
-			return err
-		}
-		d.Updated++
+		changes[old.ID] = syncedValues(p)
 	}
+	if _, err := database.For[models.Product](s.DB).UpdateMany(ctx, changes); err != nil {
+		return err
+	}
+	d.Updated += len(changes)
 	if len(inserts) > 0 {
 		now := s.Now().UTC()
 		for i := range inserts {
@@ -528,6 +530,7 @@ func (s *Service) savePasca(ctx context.Context, fresh []models.Product, rules M
 		bySku[p.BuyerSKUCode] = p
 	}
 	var inserts []models.ProductPasca
+	changes := map[int64]map[string]any{}
 	for _, p := range fresh {
 		row := pascaFromProduct(p)
 		old, ok := bySku[p.BuyerSKUCode]
@@ -547,11 +550,12 @@ func (s *Service) savePasca(ctx context.Context, fresh []models.Product, rules M
 		if row == old {
 			continue
 		}
-		if _, err := database.For[models.ProductPasca](s.DB).Where("id", old.ID).Update(ctx, vals); err != nil {
-			return err
-		}
-		d.Updated++
+		changes[old.ID] = vals
 	}
+	if _, err := database.For[models.ProductPasca](s.DB).UpdateMany(ctx, changes); err != nil {
+		return err
+	}
+	d.Updated += len(changes)
 	if len(inserts) > 0 {
 		n, err := database.For[models.ProductPasca](s.DB).CreateMany(ctx, inserts)
 		if err != nil {
@@ -605,23 +609,23 @@ func (s *Service) BackfillProviderCategories(ctx context.Context, provider strin
 	for _, k := range known {
 		have[k.Category] = k
 	}
-	added := 0
+	var rows []models.ProviderCategory
+	counts := map[int64]map[string]any{}
 	for c, n := range used {
 		if k, ok := have[c]; ok {
 			if n > k.ProductCount {
-				if _, err := database.For[models.ProviderCategory](s.DB).Where("id", k.ID).Update(ctx, map[string]any{"product_count": n}); err != nil {
-					return added, err
-				}
+				counts[k.ID] = map[string]any{"product_count": n}
 			}
 			continue
 		}
-		row := models.ProviderCategory{Provider: provider, Category: c, ProductCount: n, IsActive: true}
-		if err := database.For[models.ProviderCategory](s.DB).Create(ctx, &row); err != nil {
-			return added, err
-		}
-		added++
+		rows = append(rows, models.ProviderCategory{Provider: provider, Category: c, ProductCount: n, IsActive: true})
 	}
-	return added, nil
+	if _, err := database.For[models.ProviderCategory](s.DB).UpdateMany(ctx, counts); err != nil {
+		return 0, err
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Category < rows[j].Category })
+	added, err := database.For[models.ProviderCategory](s.DB).CreateMany(ctx, rows)
+	return int(added), err
 }
 
 // ProviderActive memberi tahu apakah baris providers.is_active bernilai TRUE.

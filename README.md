@@ -72,6 +72,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `app/cachedata/` | cache tampilan di memori (profil, kategori, layanan, metode bayar, banner, produk per layanan), dibuang saat admin mengubah data dan setelah sync |
 | `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt` |
 | `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
+| `lambat_test.go`, [docs/PERFORMA.md](docs/PERFORMA.md) | jumlah perintah database pada simpan massal, dan cara mengatasi database yang jauh |
 
 ## Akun
 
