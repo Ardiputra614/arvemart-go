@@ -118,30 +118,33 @@ func (a *Admin) Topup(c *web.Context) error {
 func (a *Admin) createTopup(c *web.Context, v topupView, in *Input) (models.Transaction, error) {
 	var t models.Transaction
 	f1, f2 := in.Str("field1"), in.Str("field2")
-	no := f1
+	dual := v.Service.CustomerNoFormat == "dua_input"
 	switch {
-	case v.Service.CustomerNoFormat == "dua_input" && (f1 == "" || f2 == ""):
+	case dual && (f1 == "" || f2 == ""):
 		return t, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label+" dan "+deref(v.Service.Field2Label))
-	case v.Service.CustomerNoFormat == "dua_input":
-		no = f1 + "|" + f2
 	case f1 == "":
 		return t, fail(http.StatusBadRequest, "Lengkapi "+v.Service.Field1Label)
 	}
-	if len(no) > 100 {
-		return t, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang")
+	if !dual {
+		f2 = ""
 	}
 	if in.Str("customer_name") == "" || !in.Truthy("agree", false) {
 		return t, fail(http.StatusBadRequest, "Lengkapi semua data terlebih dahulu")
 	}
 	pid := in.Int("product_id")
-	ok := false
-	for _, p := range v.Products {
+	var product *models.Product
+	for i, p := range v.Products {
 		if p.ID == pid {
-			ok = true
+			product = &v.Products[i]
 		}
 	}
-	if !ok {
+	if product == nil {
 		return t, fail(http.StatusBadRequest, "Pilih produk terlebih dahulu")
+	}
+	// Sama dengan form toko: Game Feature "ID (Zone)", lainnya digabung.
+	no := toko.JoinCustomerNo(product.ProductType, f1, f2)
+	if len(no) > 100 {
+		return t, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang")
 	}
 	admin := me(c)
 	body := toko.Body{

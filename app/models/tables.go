@@ -59,6 +59,8 @@ type Service struct {
 	IsActive          bool    `db:"is_active" json:"is_active"`
 	IsPopular         bool    `db:"is_popular" json:"is_popular"`
 	ViewCount         int     `db:"view_count" json:"view_count"`
+	// DisplayPriority: prioritas tampil, angka besar lebih dulu, 0 urutan lama.
+	DisplayPriority int `db:"display_priority" json:"display_priority"`
 }
 
 // TableName memakai nama tabel lama.

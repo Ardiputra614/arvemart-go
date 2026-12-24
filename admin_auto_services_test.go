@@ -71,7 +71,7 @@ func TestAdminCreatesServicesFromProducts(t *testing.T) {
 		t.Fatalf("kategori telkomsel = %+v %v", cat, err)
 	}
 	ff, err := database.For[models.Service](db).Where("slug", "free-fire").First(ctx)
-	if err != nil || ff.CategoryID != s.cat.ID || ff.Field1Label != "User ID" { // kategori "Games" lama dipakai
+	if err != nil || ff.CategoryID != s.cat.ID || ff.Field1Label != "Player ID" { // kategori "Games" lama dipakai
 		t.Fatalf("free fire = %+v %v", ff, err)
 	}
 	c.Get("/telkomsel").AssertOK().AssertSee("Telkomsel 5.000", "Telkomsel Data 1GB")

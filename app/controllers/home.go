@@ -110,7 +110,7 @@ func (h HomeController) Index(c *web.Context) error {
 			if err != nil {
 				return daftar{}, err
 			}
-			rows, err := q.OrderBy("-id").Limit(page * perPage).Get(ctx)
+			rows, err := q.OrderBy("-display_priority").OrderBy("-id").Limit(page * perPage).Get(ctx)
 			if err != nil {
 				return daftar{}, err
 			}

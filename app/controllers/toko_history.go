@@ -306,7 +306,7 @@ func (h TokoPages) Retry(c *web.Context) error {
 	}
 	no := strings.TrimSpace(c.Form("customer_no"))
 	if no == "" {
-		no = strings.TrimSpace(c.Form("field1")) + strings.TrimSpace(c.Form("field2"))
+		no = toko.JoinCustomerNo(deref(t.ProductType), c.Form("field1"), c.Form("field2"))
 	}
 	if no == "" || len(no) > 100 {
 		c.Session().Flash("error", "Masukkan nomor tujuan baru")

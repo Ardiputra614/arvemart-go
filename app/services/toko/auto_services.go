@@ -162,7 +162,8 @@ func autoSlug(p models.Product) bool {
 }
 
 // serviceName menentukan layanan sebuah produk: brand-nya. Sosmed tanpa brand
-// dikelompokkan per platform (kata pertama kategori).
+// dikelompokkan per platform (kata pertama kategori). Varian game dari
+// katalog (misalnya "Mobile Legends A") disatukan ke nama gamenya.
 func serviceName(p models.Product) string {
 	name := strings.TrimSpace(p.Brand)
 	if name == "" || name == "-" {
@@ -171,8 +172,11 @@ func serviceName(p models.Product) string {
 			name, _, _ = strings.Cut(name, " ")
 		}
 	}
-	if name == "-" || strings.EqualFold(name, "Umum") {
+	if generic(name) {
 		return ""
+	}
+	if g, ok := findGame(name); ok && g.name != "" {
+		return g.name
 	}
 	return tidyName(name)
 }
@@ -198,88 +202,26 @@ func tidyName(s string) string {
 	return strings.Join(words, " ")
 }
 
-// productKind: jenis isian nomor tujuan dan kategori toko.
-func productKind(products []models.Product) string {
-	var all []string
-	for _, p := range products {
-		if p.ProductType == SyncSocialMedia {
-			return "sosmed"
-		}
-		if p.ProductType == SyncGameFeature {
-			return "games"
-		}
-		all = append(all, strings.ToLower(p.Category+" "+p.Brand))
-	}
-	has := func(words ...string) bool {
-		return slices.ContainsFunc(all, func(v string) bool {
-			return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(v, w) })
-		})
-	}
-	switch {
-	case has("pln"):
-		return "pln"
-	case has("game"):
-		return "games"
-	case has("pulsa"):
-		return "pulsa"
-	case has("data", "paket", "sms", "telepon", "money", "wallet", "saldo"):
-		return "hp"
-	}
-	return "lain"
-}
-
 func newService(name, slug string, categoryID int64, products []models.Product) models.Service {
-	v := models.Service{Name: name, Slug: slug, CategoryID: categoryID, IsActive: true, CustomerNoFormat: "satu_input",
-		Field1Label: "Nomor Tujuan", Field1Placeholder: "Masukkan nomor tujuan"}
-	switch productKind(products) {
-	case "sosmed":
-		v.Field1Label, v.Field1Placeholder = "Link atau Username", "Masukkan link atau username"
-	case "pln":
-		v.Field1Label, v.Field1Placeholder = "Nomor Meter / ID Pelanggan", "Masukkan nomor meter"
-	case "pulsa", "hp":
-		v.Field1Label, v.Field1Placeholder = "Nomor HP", "08xxxxxxxxxx"
-	case "games":
-		v.Field1Label, v.Field1Placeholder = "User ID", "Masukkan User ID"
-		if strings.HasPrefix(slug, "mobile-legends") {
-			zone, hint := "Zone ID", "Masukkan Zone ID"
-			v.CustomerNoFormat, v.Field2Label, v.Field2Placeholder = "dua_input", &zone, &hint
-		}
-	}
-	return v
+	d := defaultsFor(name, products)
+	return models.Service{Name: name, Slug: slug, CategoryID: categoryID, IsActive: true,
+		CustomerNoFormat: d.format, Field1Label: d.field1, Field1Placeholder: d.hint1,
+		Field2Label: d.field2, Field2Placeholder: d.hint2,
+		Description: &d.description, HowToTopup: &d.howTo, Notes: &d.notes}
 }
 
 // categoryFor memakai kategori toko yang namanya cocok, atau membuatnya.
 func (s *Service) categoryFor(ctx context.Context, cats *[]models.Category, products []models.Product) (int64, error) {
-	name := ""
-	switch productKind(products) {
-	case "sosmed":
-		name = "Sosial Media"
-	case "pln":
-		name = "PLN"
-	case "games":
-		name = "Games"
-	case "pulsa":
-		name = "Pulsa"
-	default:
-		count := map[string]int{}
-		for _, p := range products {
-			c := strings.TrimSpace(p.Category)
-			if count[c]++; c != "" && c != "-" && count[c] > count[name] {
-				name = c
+	names := categoryNames(products)
+	same := func(v string) string { return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "s") }
+	for _, name := range names {
+		for _, c := range *cats {
+			if same(c.Name) == same(name) {
+				return c.ID, nil
 			}
 		}
-		if name == "" {
-			name = "Lainnya"
-		}
-		name = tidyName(name)
 	}
-	same := func(v string) string { return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "s") }
-	for _, c := range *cats {
-		if same(c.Name) == same(name) {
-			return c.ID, nil
-		}
-	}
-	c := models.Category{Name: name, IsActive: true}
+	c := models.Category{Name: names[0], IsActive: true}
 	if err := database.For[models.Category](s.DB).Create(ctx, &c); err != nil {
 		return 0, err
 	}

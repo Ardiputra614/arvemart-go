@@ -123,7 +123,7 @@
     };
     var customerNo = function () {
       var a = f1 ? f1.value.replace(/\s+/g, "") : "", b = f2 ? f2.value.replace(/\s+/g, "") : "";
-      return dual ? (a && b ? a + b : a || b) : a;
+      return dual ? (a && b ? a + " (" + b.replace(/^\(|\)$/g, "") + ")" : a || b) : a;
     };
     var accountOk = function () { return !!(f1 && f1.value.trim()) && (!dual || !!(f2 && f2.value.trim())); };
     var nameInput = $("[data-name-input]", form), waInput = $("[data-wa-input]", form), agree = $("[data-agree]", form);

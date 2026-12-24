@@ -188,7 +188,8 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		"next_retry_at": nil, "digiflazz_sent_at": s.Now().UTC()}); err != nil {
 		return err
 	}
-	res, err := client.Order(ctx, deref(t.ProductType), t.BuyerSKUCode, t.CustomerNo, "", max(t.Quantity, 1))
+	dataNo, zone := SplitZone(deref(t.ProductType), t.CustomerNo)
+	res, err := client.Order(ctx, deref(t.ProductType), t.BuyerSKUCode, dataNo, zone, max(t.Quantity, 1))
 	if err != nil && len(res.Raw) == 0 {
 		if vip.NotSent(err) {
 			return s.handleError(ctx, id, "VIP_ERROR", "VIP-Reseller API error: "+err.Error())

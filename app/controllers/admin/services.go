@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -95,6 +96,40 @@ func (a *Admin) autoServices(c *web.Context, _ *Input) (Out, error) {
 	return Out{Message: msg, Data: r}, nil
 }
 
+// tidyServices: tombol "Rapikan layanan otomatis". Hanya mengisi bagian
+// yang belum diatur admin (lihat toko.TidyServices).
+func (a *Admin) tidyServices(c *web.Context, _ *Input) (Out, error) {
+	r, err := a.Svc.TidyServices(c.Context())
+	a.audit(c, AuditProductService, "service", "tidy", nil, r, nil)
+	if err != nil {
+		return Out{}, err
+	}
+	if len(r.Names) == 0 {
+		return Out{Message: "Semua layanan sudah rapi, tidak ada yang diubah", Data: r}, nil
+	}
+	msg := fmt.Sprintf("%d layanan dirapikan: %d format isian, %d keterangan, %d pindah kategori (%s)",
+		len(r.Names), r.Inputs, r.Texts, r.Moved, strings.Join(r.Names, ", "))
+	return Out{Message: msg, Data: r}, nil
+}
+
+// servicePriority membaca isian prioritas tampil (0 sampai 9999).
+func servicePriority(in *Input, vals map[string]any) *Err {
+	if !in.Has("display_priority") {
+		return nil
+	}
+	raw := strings.TrimSpace(in.Str("display_priority"))
+	if raw == "" {
+		vals["display_priority"] = 0
+		return nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 || n > 9999 {
+		return invalid1("display_priority", "Prioritas harus angka 0 sampai 9999")
+	}
+	vals["display_priority"] = n
+	return nil
+}
+
 func (a *Admin) listServices(c *web.Context) (Out, error) {
 	cat, _ := strconv.ParseInt(c.Query("category_id"), 10, 64)
 	data, _, err := a.serviceRows(c, c.Query("search"), cat)
@@ -159,6 +194,9 @@ func (a *Admin) createService(c *web.Context, in *Input) (Out, error) {
 	if e := serviceTextValues(in, vals); e != nil {
 		return Out{}, e
 	}
+	if e := servicePriority(in, vals); e != nil {
+		return Out{}, e
+	}
 	logo, _, err := a.changeImage(c, in, serviceLogo, "", "", vals)
 	if err != nil {
 		return Out{}, err
@@ -173,6 +211,9 @@ func (a *Admin) createService(c *web.Context, in *Input) (Out, error) {
 		IsActive: !in.IsFalse("is_active"), IsPopular: in.Has("is_popular") && in.Truthy("is_popular", false)}
 	if f, ok := vals["customer_no_format"].(string); ok {
 		s.CustomerNoFormat = f
+	}
+	if n, ok := vals["display_priority"].(int); ok {
+		s.DisplayPriority = n
 	}
 	str := func(k string) *string {
 		if v, ok := vals[k].(string); ok {
@@ -207,6 +248,9 @@ func (a *Admin) updateService(c *web.Context, in *Input) (Out, error) {
 		vals["is_popular"] = in.Truthy("is_popular", false)
 	}
 	if e := serviceTextValues(in, vals); e != nil {
+		return Out{}, e
+	}
+	if e := servicePriority(in, vals); e != nil {
 		return Out{}, e
 	}
 	for _, k := range []string{"name", "field1_label", "field1_placeholder"} {
@@ -282,6 +326,8 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 		Buttons: []Action{
 			{Label: "Buat otomatis dari produk", URL: "/admin/services/auto", Post: true, Tone: "warn",
 				Confirm: "Buat layanan dari brand produk yang belum punya layanan, lalu masukkan produknya? Layanan baru langsung tampil di toko. Yang sudah ada tidak diubah."},
+			{Label: "Rapikan layanan otomatis", URL: "/admin/services/tidy", Post: true, Tone: "warn",
+				Confirm: "Isi format nomor tujuan (satu atau dua input), deskripsi, cara top up dan catatan, lalu pindahkan layanan dari kategori Umum/Lainnya ke kategori yang cocok? Hanya bagian yang belum kamu atur: isian yang masih bawaan, teks yang masih kosong, dan kategori umum. Yang sudah kamu ubah tidak disentuh."},
 			{Label: "+ Tambah Service", URL: "/admin/services/new", Tone: "dark"}},
 		Filters:      []Filter{{Name: "search", Label: "Cari service...", Value: c.Query("search")}, {Name: "category_id", Label: "Semua Kategori", Type: "select", Value: c.Query("category_id"), Options: catOpts}, {Name: "status", Label: "Semua Status", Type: "select", Value: status, Options: []Opt{{"active", "Aktif"}, {"inactive", "Nonaktif"}}}},
 		FilterAction: "/admin/services",
@@ -294,6 +340,9 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 		cell := Cell{Text: s.Name, Sub: "/" + s.Slug, Img: deref(s.Logo), Link: "/" + s.Slug}
 		if s.IsPopular {
 			cell.Extra = []Badge{{"Populer", "amber"}}
+		}
+		if s.DisplayPriority > 0 {
+			cell.Extra = append(cell.Extra, Badge{"Prioritas " + itoa(s.DisplayPriority), "blue"})
 		}
 		format := "Satu input"
 		if s.CustomerNoFormat == "dua_input" {
@@ -333,6 +382,8 @@ func (a *Admin) serviceForm(c *web.Context) (Form, error) {
 		{Name: "icon", Label: "Ikon (maks. 5MB)", Type: "file", Remove: "remove_icon"},
 		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
 		{Name: "is_popular", Label: "Populer", Type: "checkbox"},
+		{Name: "display_priority", Label: "Prioritas tampil", Type: "number", Min: "0", Value: "0",
+			Help: "Angka lebih besar tampil lebih dulu di kategori dan daftar populer. 0 = urutan biasa."},
 	}}
 	if id := idParam(c, "id"); id > 0 {
 		s, err := find(c.Context(), a.services(), id, "Service tidak ditemukan")
@@ -348,6 +399,7 @@ func (a *Admin) serviceForm(c *web.Context) (Form, error) {
 		}
 		f.Fields[11].Img, f.Fields[12].Img = deref(s.Logo), deref(s.Icon)
 		f.Fields[13].Checked, f.Fields[14].Checked = s.IsActive, s.IsPopular
+		f.Fields[15].Value = itoa(s.DisplayPriority)
 	}
 	return f, nil
 }
