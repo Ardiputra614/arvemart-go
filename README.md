@@ -11,6 +11,13 @@ ARVEMART dibangun ulang dengan [ARVES GO](https://github.com/Ardiputra614/arves-
 
 Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent, audit sampai rilis)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan, [docs/PARITAS.md](docs/PARITAS.md) untuk peta setiap halaman/API/fitur Next, [docs/RILIS.md](docs/RILIS.md) untuk langkah deploy dan daftar periksa go-live, [docs/PERFORMA.md](docs/PERFORMA.md) untuk hasil ukur.
 
+## Tampilan toko
+
+- Warna mengikuti logo (biru tua, cyan, kuning): token `--color-*` di `resources/css/app.css`. Admin dan blog memakai tema terang sendiri.
+- Beranda: banner lebar, kartu Populer ringkas, tab kategori, dan kartu layanan 3 kolom di HP. HP punya menu bawah (Topup, Cari, Cek Transaksi, Akun).
+- Halaman layanan memakai **banner aktif pertama** (Admin → Banner) sebagai gambar atas. Di HP, bilah "Pesan Sekarang" muncul setelah nominal dipilih.
+- Nama produk yang panjang dipotong tiga baris di daftar, dan tampil utuh begitu dipilih.
+
 ## Menjalankan
 
 Butuh Go 1.26 atau lebih baru dan CLI `arves`:

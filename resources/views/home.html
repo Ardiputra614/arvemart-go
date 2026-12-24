@@ -1,9 +1,9 @@
 <h1 class="sr-only">{{.Profil.ApplicationName}}: top up game, pulsa dan bayar tagihan</h1>
 
-<div class="bg-page p-3 sm:p-4 md:p-6">
+<div class="md:p-6">
   <section aria-label="Promo">
     {{if .Banners}}
-    <div class="relative aspect-[3/1] w-full overflow-hidden rounded-2xl" data-carousel>
+    <div class="relative aspect-[3/1] w-full overflow-hidden md:rounded-2xl" data-carousel>
       {{range $i, $b := .Banners}}
       <div class="absolute inset-0 transition-opacity duration-700 {{if eq $i 0}}z-10 opacity-100{{else}}z-0 opacity-0{{end}}" data-slide>
         {{if $b.Link}}<a href="{{$b.Link}}" class="block h-full w-full">{{end}}
@@ -23,13 +23,14 @@
     <div class="py-10 text-center text-gray-500">No Banner</div>
     {{end}}
   </section>
+  <div class="grad-line" aria-hidden="true"></div>
 </div>
 
 {{if .Query}}
 <section class="container mb-10 px-4">
   <h2 class="text-xl font-bold text-white">Hasil pencarian "{{.Query}}"</h2>
   {{if .Results}}
-  <div class="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+  <div class="poster-grid mt-4">
     {{range .Results}}{{template "components/service-card" .}}{{end}}
   </div>
   {{else}}<p class="text-gray-400">Tidak ditemukan</p>{{end}}
@@ -37,18 +38,15 @@
 {{end}}
 
 {{if .Popular}}
-<section class="container mb-10 px-4">
-  <div class="mb-4">
-    <h2 class="flex items-center gap-2 text-xl font-bold text-white">🔥 POPULER SEKARANG!</h2>
-    <p class="text-sm text-gray-400">Berikut adalah beberapa produk yang paling populer saat ini.</p>
-  </div>
-  <div class="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-3">
+<section class="container mt-5 mb-6 px-4">
+  <h2 class="m-0 mb-3 text-lg font-bold text-white uppercase md:text-xl">Populer Sekarang</h2>
+  <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
     {{range .Popular}}
-    <a href="{{.Href}}" class="relative flex items-center gap-3 overflow-hidden rounded-2xl p-4 no-underline transition hover:scale-[1.02] {{.Gradient}}">
-      <img src="{{gambar .Logo 112}}" alt="{{.Name}}" width="56" height="56" class="h-14 w-14 rounded-xl object-cover" loading="lazy">
-      <div>
-        <h3 class="m-0 text-sm font-semibold text-white md:text-base">{{.Name}}</h3>
-        <p class="m-0 text-xs text-gray-200">{{if .Category}}{{.Category}}{{else}}Game{{end}}</p>
+    <a href="{{.Href}}" class="popular" title="{{.Name}}">
+      <img src="{{if .Logo}}{{gambar .Logo 112}}{{else}}/assets/placeholder.svg{{end}}" alt="{{.Name}}" width="44" height="44" class="h-11 w-11 shrink-0 rounded-lg object-cover" loading="lazy">
+      <div class="min-w-0">
+        <h3 class="m-0 line-clamp-2 text-xs leading-tight font-bold break-words text-white md:text-sm">{{.Name}}</h3>
+        <p class="m-0 truncate text-[11px] text-muted">{{if .Category}}{{.Category}}{{else}}Game{{end}}</p>
       </div>
     </a>
     {{end}}
@@ -56,20 +54,20 @@
 </section>
 {{end}}
 
-<section class="container mx-auto bg-page px-4 pb-10" id="layanan">
-  <nav class="mb-6 flex gap-2 overflow-x-auto" aria-label="Kategori">
+<section class="container mx-auto px-4 pb-6" id="layanan">
+  <nav class="tabs" aria-label="Kategori">
     {{range .Categories}}
-    <a href="/?kategori={{.ID}}#layanan" class="rounded-xl px-4 py-2 whitespace-nowrap no-underline {{if eq $.Selected .ID}}bg-white text-black{{else}}bg-gray-700 text-white{{end}}">{{.Name}}</a>
+    <a href="/?kategori={{.ID}}#layanan" class="tab {{if eq $.Selected .ID}}tab-on{{end}}">{{.Name}}</a>
     {{end}}
   </nav>
   <h2 class="sr-only">{{.SelectedName}}</h2>
   {{if .Services}}
-  <div class="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+  <div class="poster-grid">
     {{range .Services}}{{template "components/service-card" .}}{{end}}
   </div>
   {{if .HasMore}}
   <div class="mt-6 text-center">
-    <a href="/?kategori={{.Selected}}&amp;page={{.NextPage}}#layanan" class="inline-block rounded-xl bg-blue-600 px-6 py-3 text-white no-underline">Load More</a>
+    <a href="/?kategori={{.Selected}}&amp;page={{.NextPage}}#layanan" class="inline-block rounded-full border border-line bg-panel px-6 py-2.5 text-sm font-semibold text-white no-underline">Tampilkan lainnya</a>
   </div>
   {{end}}
   {{else}}

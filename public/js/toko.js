@@ -105,7 +105,7 @@
       toggle.hidden = false;
       var view = function (v) {
         $$("[data-view-panel]", page).forEach(function (p) { p.classList.toggle("hidden", p.dataset.viewPanel !== v); if (p.dataset.viewPanel === "topup") p.classList.toggle("md:block", true); if (p.dataset.viewPanel === "info") p.classList.add("md:hidden"); });
-        $$("[data-view]", toggle).forEach(function (b) { b.classList.toggle("bg-gray-600", b.dataset.view !== v); b.classList.toggle("bg-gray-800", b.dataset.view === v); });
+        $$("[data-view]", toggle).forEach(function (b) { b.classList.toggle("seg-on", b.dataset.view === v); });
       };
       $$("[data-view]", toggle).forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });
       view("topup");
@@ -183,7 +183,28 @@
       $("[data-submit]", form).disabled = miss.length > 0;
       var hint = $("[data-missing]", form);
       if (hint) { hint.hidden = !miss.length; hint.textContent = miss.length ? "Lengkapi: " + miss.join(", ") : ""; }
+      if (bar) {
+        $("[data-bar-product]", bar).textContent = p ? p.dataset.name : "";
+        $("[data-bar-method]", bar).textContent = m ? m.dataset.name : "Pilih metode pembayaran";
+        $("[data-bar-total]", bar).textContent = rupiah(total);
+        showBar();
+      }
     }
+
+    // Bilah pesan di HP: muncul setelah nominal dipilih, hilang saat
+    // konfirmasi pembayaran sudah terlihat di layar.
+    var bar = $("[data-orderbar]", form), summary = $("#ringkasan", form), summarySeen = false;
+    function showBar() { bar.hidden = !product() || summarySeen; }
+    if (bar && summary && window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (es) { summarySeen = es[es.length - 1].isIntersecting; showBar(); });
+      io.observe(summary);
+      saatPergi(function () { io.disconnect(); });
+      $("[data-bar-go]", bar).addEventListener("click", function () {
+        var submit = $("[data-submit]", form);
+        if (submit.disabled) { summary.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+        form.requestSubmit(submit);
+      });
+    } else { bar = null; }
 
     function setQtyRange() {
       var p = product();

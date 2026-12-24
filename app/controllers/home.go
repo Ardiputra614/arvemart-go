@@ -23,19 +23,9 @@ type HomeController struct{ App *foundation.App }
 // perPage adalah jumlah layanan per muatan, sama dengan limit=12 di Next.
 const perPage = 12
 
-// gradients adalah warna kartu layanan populer, berurutan seperti Next.
-var gradients = []string{
-	"bg-linear-to-r from-yellow-800 to-yellow-600",
-	"bg-linear-to-r from-blue-700 to-blue-500",
-	"bg-linear-to-r from-indigo-700 to-indigo-500",
-	"bg-linear-to-r from-orange-700 to-orange-500",
-	"bg-linear-to-r from-purple-700 to-purple-500",
-	"bg-linear-to-r from-gray-700 to-gray-500",
-}
-
 // ServiceCard adalah satu layanan di beranda.
 type ServiceCard struct {
-	Name, Href, Logo, Category, Gradient string
+	Name, Href, Logo, Category string
 }
 
 func cardFor(s models.Service, cat string) ServiceCard {
@@ -50,10 +40,8 @@ func cardFor(s models.Service, cat string) ServiceCard {
 func cardsFor(ctx context.Context, svcs []models.Service) []ServiceCard {
 	cats, _ := categoryMap(ctx, svcs)
 	out := make([]ServiceCard, 0, len(svcs))
-	for i, s := range svcs {
-		c := cardFor(s, cats[s.CategoryID].Name)
-		c.Gradient = gradients[i%len(gradients)]
-		out = append(out, c)
+	for _, s := range svcs {
+		out = append(out, cardFor(s, cats[s.CategoryID].Name))
 	}
 	return out
 }

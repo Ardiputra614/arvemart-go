@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -161,7 +162,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		defName, defWA, defEmail = user.Name, user.NoHp, user.Email
 	}
 	return page(c, "toko/service", meta, web.Map{
-		"Service": svc, "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
+		"Service": svc, "Cover": coverImage(ctx), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
 		"Groups": groupProducts(products), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
@@ -169,6 +170,14 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		"DualInput": svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat),
 		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": productJSONLD(h.App.Config.URL+path, svc, products),
 	})
+}
+
+// coverImage adalah gambar lebar di atas halaman layanan: banner aktif pertama.
+func coverImage(ctx context.Context) string {
+	if b := activeBanners(ctx); len(b) > 0 {
+		return b[0].Img
+	}
+	return ""
 }
 
 // productJSONLD membuat data terstruktur Product + AggregateOffer untuk SEO.

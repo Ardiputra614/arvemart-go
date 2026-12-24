@@ -3,7 +3,7 @@
 <div class="mx-auto max-w-3xl px-3 py-6">
   <h1 class="mb-8 text-center text-2xl font-bold">Kontak Kami</h1>
   <div class="space-y-6">
-    <div class="space-y-5 rounded-xl bg-[#2a2a2e] p-6">
+    <div class="space-y-5 rounded-xl bg-panel p-6">
       <div class="flex items-center gap-4">
         <span class="kontak-ikon" aria-hidden="true">&#9742;</span>
         <div><p class="text-sm text-gray-400">Telepon</p><p class="font-medium">{{$k.Telepon}}</p></div>
@@ -23,7 +23,7 @@
     {{end}}
 
     {{if or $k.Facebook $k.Instagram $k.Twitter}}
-    <div class="rounded-xl bg-[#2a2a2e] p-6">
+    <div class="rounded-xl bg-panel p-6">
       <h2 class="mb-4 text-lg font-semibold">Ikuti Kami</h2>
       <div class="flex flex-wrap gap-4">
         {{with $k.Facebook}}<a href="{{.}}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-blue-600 px-4 py-3 text-sm font-medium text-white no-underline hover:opacity-80">Facebook</a>{{end}}
