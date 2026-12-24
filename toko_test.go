@@ -122,7 +122,7 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 	c.Get("/token-pln").AssertOK().AssertSee("Cek PLN", "Data PLN", "PLN</div>")
 	c.Get("/mobile-legends/pascabayar").AssertOK().AssertSee("Bayar Tagihan", `/mobile-legends/pascabayar`)
 	c.Get("/tidak-ada").AssertStatus(404).AssertSee("Service tidak ditemukan", "noindex")
-	c.Get("/").AssertOK().AssertSee("POPULER SEKARANG", "Mobile Legends", "Games", "Cek Transaksi", "BCA VA")
+	c.Get("/").AssertOK().AssertSee("Populer Sekarang", "Mobile Legends", "Games", "Cek Transaksi", "BCA VA")
 	c.Get("/?q=legend").AssertOK().AssertSee("Hasil pencarian")
 	c.Get("/sitemap.xml").AssertOK().AssertSee("http://localhost:8080/mobile-legends</loc>", "/token-pln</loc>", "/cek-transaksi</loc>").AssertDontSee("layanan-mati")
 }

@@ -1,36 +1,39 @@
 /* Sumber Tailwind CSS. arves serve dan arves build membuat public/app.css
    dari file ini; jangan ubah public/app.css langsung.
-   Warna mengikuti arvemart-nextjs: latar #37353E, header #1a191d,
-   footer #44444E, kartu gray-800. */
+   Toko memakai warna logo ARVEMART: biru tua, cyan dan kuning. */
 @import "tailwindcss";
 @source "../views";
 @source "../../public/js";
 
 @theme {
-  --color-brand: #3b82f6;
+  --color-brand: #22d3ee;
+  --color-accent: #fbbf24;
   --color-ink: #f9fafb;
-  --color-page: #37353e;
-  --color-bar: #1a191d;
-  --color-panel: #1f2937;
-  --color-panel2: #374151;
-  --color-line: #4b5563;
+  --color-muted: #8b9bb4;
+  --color-page: #070b14;
+  --color-bar: #0b1220;
+  --color-panel: #101827;
+  --color-panel2: #17233a;
+  --color-line: #27354e;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --radius-card: 16px;
 }
 
 @layer base {
   body { @apply m-0 min-h-screen bg-page font-sans text-white antialiased; }
-  a { @apply text-blue-400; }
+  a { @apply text-brand; }
   h1 { @apply mb-3 text-2xl font-bold leading-tight; }
   h2 { @apply mt-4 mb-1 text-lg font-semibold; }
   summary::-webkit-details-marker { display: none; }
   [hidden] { display: none !important; }
+  /* Abu-abu Tailwind di halaman toko dibuat kebiruan; admin dan blog tetap. */
+  body.toko { --color-gray-600: #33445f; --color-gray-700: #27354e; --color-gray-800: #101827; --color-gray-900: #0b1220; }
 }
 
 @layer components {
   /* layout */
-  .topnav { @apply sticky top-0 z-50 border-b border-gray-800 bg-bar; }
-  .menu-on { @apply border-b-2 border-blue-500 pb-1 text-white no-underline; }
+  .topnav { @apply sticky top-0 z-50 border-b border-line bg-bar; }
+  .menu-on { @apply border-b-2 border-brand pb-1 text-white no-underline; }
   .menu-off { @apply pb-1 text-gray-300 no-underline hover:text-white; }
   .menu-item { @apply block px-4 py-3 text-sm text-gray-300 no-underline hover:bg-gray-700; }
   .foot-link { @apply text-gray-400 no-underline transition hover:text-teal-400; }
@@ -56,27 +59,32 @@
   .muted { @apply text-sm text-gray-400; }
   .notice { @apply rounded-xl bg-blue-500/10 px-4 py-3 text-sm text-blue-300; }
   .alert { @apply rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400; }
-  .btn { @apply mt-2 inline-block cursor-pointer rounded-xl border-0 bg-blue-600 px-4 py-2.5 text-center font-semibold text-white no-underline hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply mt-2 inline-block cursor-pointer rounded-xl border-0 px-4 py-2.5 text-center font-bold text-gray-950 no-underline hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
   .foot { @apply mx-auto max-w-5xl px-4 py-8 text-sm text-gray-400; }
 
   /* toko */
-  .panel { @apply rounded-2xl bg-panel p-6 shadow-lg; }
-  .step { @apply mr-4 flex h-10 w-10 items-center justify-center rounded-lg font-bold text-white; }
-  .field { @apply w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-gray-100 transition outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30; }
+  .panel { @apply rounded-2xl border border-line bg-panel p-4 shadow-lg md:p-6; }
+  .step { @apply mr-3 flex w-11 shrink-0 items-center justify-center self-stretch text-base font-black text-gray-950 md:w-14; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+  .field { @apply w-full rounded-lg border border-line bg-bar px-4 py-3 text-gray-100 transition outline-none focus:border-brand focus:ring-2 focus:ring-brand/30; }
   .chip { @apply cursor-pointer rounded-lg border-0 px-4 py-2 text-sm whitespace-nowrap transition; }
-  .chip-on { @apply bg-blue-600 text-white; }
-  .chip-off { @apply bg-gray-700 text-gray-300; }
-  .product { @apply relative block cursor-pointer rounded-xl border-2 border-transparent bg-panel2 p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg; }
-  .product:has(input:checked) { @apply scale-105 border-gray-500 bg-gray-600/40 shadow-lg; }
-  .product .tick { @apply absolute -top-2 -right-2 hidden rounded-full bg-gray-600 px-2 py-1 text-xs font-bold text-white shadow-md; }
+  .chip-on { @apply border border-solid border-brand bg-brand/10 text-white; }
+  .chip-off { @apply border border-solid border-line bg-panel text-gray-300; }
+  .product { @apply relative flex min-h-20 cursor-pointer flex-col rounded-xl border border-line bg-bar p-3 transition-colors; }
+  .product:has(input:checked) { @apply border-brand bg-brand/10; }
+  .product-name { @apply mb-2 line-clamp-3 text-xs font-bold break-words text-gray-100 md:text-sm; }
+  /* Nama yang panjang tampil utuh di nominal yang dipilih. */
+  .product:has(input:checked) .product-name { display: block; overflow: visible; }
+  .product .tick { @apply absolute -top-2 -right-2 hidden rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-gray-950 shadow-md; }
   .product:has(input:checked) .tick { @apply block; }
-  .product-off { @apply relative cursor-not-allowed rounded-xl border-2 border-red-500/25 bg-panel2/50 p-4 opacity-60; }
-  .method { @apply flex cursor-pointer items-center rounded-xl border-2 border-line bg-panel p-4 transition-all; }
-  .method:has(input:checked) { @apply scale-105 border-emerald-500 bg-panel2 shadow-lg; }
-  .method .tick { @apply hidden h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white; }
+  .product-off { @apply relative flex flex-col cursor-not-allowed rounded-xl border border-red-500/25 bg-panel2/50 p-3 opacity-60; }
+  .method { @apply flex cursor-pointer items-center rounded-xl border border-line bg-bar p-3 transition-colors; }
+  .method:has(input:checked) { @apply border-accent bg-accent/10; }
+  .method .tick { @apply ml-2 hidden h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-gray-950; }
   .method:has(input:checked) .tick { @apply flex; }
   .acc { @apply overflow-hidden rounded-xl border border-line; }
-  .acc > summary { @apply flex w-full cursor-pointer list-none items-center justify-between bg-panel2 p-4 font-bold text-white; }
+  .acc > summary { @apply flex w-full cursor-pointer list-none items-center justify-between gap-3 bg-bar px-3 py-2.5 font-bold text-white; }
+  .acc[open] > summary { @apply bg-panel2; }
+  .acc-plus, .acc-minus { @apply shrink-0 text-lg text-brand; }
   .acc[open] .acc-plus { @apply hidden; }
   .acc:not([open]) .acc-minus { @apply hidden; }
   .row-line { @apply flex items-center justify-between; }
@@ -86,6 +94,32 @@
   .steps-list { @apply mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-400; }
   .howto > summary { @apply mt-4 flex w-full cursor-pointer list-none items-center justify-between rounded-lg bg-gray-900/50 px-4 py-3 text-sm text-gray-300 hover:text-white; }
   .pill { @apply flex items-center rounded-full bg-gray-800 px-3 py-1; }
+
+  /* tampilan toko: gradasi logo, beranda, menu bawah dan bilah pesan */
+  .grad { @apply text-gray-950; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+  .grad-line { height: 3px; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+  .cover-empty { background: linear-gradient(120deg, #17233a, #0e3a4a 60%, #3a3420); }
+  .popular { @apply flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-brand bg-panel p-2 no-underline transition-colors hover:bg-panel2; }
+  .tabs { @apply mb-4 flex gap-5 overflow-x-auto border-b border-line; scrollbar-width: none; }
+  .tab { @apply border-b-[3px] border-transparent pb-2 text-sm font-medium whitespace-nowrap text-muted no-underline; }
+  .tab-on { @apply font-bold text-white; border-image: linear-gradient(90deg, #22d3ee, #fbbf24) 1; }
+  .poster-grid { @apply grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-6; }
+  .poster { @apply block overflow-hidden rounded-xl border border-line bg-bar no-underline transition-transform hover:-translate-y-1; }
+  .seg { @apply flex gap-1 rounded-xl border border-line bg-panel p-1; }
+  .seg-btn { @apply flex-1 cursor-pointer rounded-lg border-0 bg-transparent py-2 text-sm font-medium text-muted; }
+  .seg-on { @apply font-bold text-gray-950; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+  .step-head { @apply -mx-4 -mt-4 mb-4 flex min-h-11 items-stretch overflow-hidden rounded-t-2xl bg-panel2 md:-mx-6 md:-mt-6 md:mb-6 md:min-h-14; }
+  .step-head > h2, .step-head > div:not(.step) { @apply self-center; }
+  .botnav { @apply fixed inset-x-3 bottom-3 z-40 flex rounded-3xl border border-line bg-bar/95 py-2 backdrop-blur-sm md:hidden; }
+  .botnav > * { @apply flex flex-1 cursor-pointer flex-col items-center gap-0.5 border-0 bg-transparent p-0 text-[10px] text-muted no-underline; }
+  .botnav > .bot-on { @apply text-brand; }
+  .orderbar { @apply fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t-2 border-brand bg-panel px-4 pt-3 pb-3 lg:hidden; }
+  /* Halaman layanan memakai bilah pesan, bukan menu bawah. */
+  body:has([data-service]) .botnav { display: none; }
+  @media (width < 48rem) {
+    body:has([data-orderbar]:not([hidden])) .chat-cs { bottom: 9rem; }
+    body:not(:has([data-service])) .chat-cs { bottom: 5rem; }
+  }
 }
 
 /* admin (tahap 3): tema terang seperti app/admin di arvemart-nextjs */

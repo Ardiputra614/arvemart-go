@@ -1,10 +1,9 @@
-<a href="{{.Href}}" class="group no-underline">
-  <div class="relative aspect-[3/4] overflow-hidden rounded-xl bg-gray-800 shadow-lg transition-transform duration-200 hover:scale-[1.06] hover:rotate-2">
+<a href="{{.Href}}" class="poster group" title="{{.Name}}">
+  <div class="relative aspect-[3/4] overflow-hidden bg-panel2">
     <img src="{{if .Logo}}{{gambar .Logo 400}}{{else}}/assets/placeholder.svg{{end}}" alt="{{.Name}}" loading="lazy" class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
-    <div class="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100"></div>
-    <div class="absolute bottom-0 w-full bg-black/60 p-4">
-      <h3 class="m-0 text-sm font-bold text-white">{{.Name}}</h3>
-      {{with .Category}}<span class="text-xs text-gray-300">{{.}}</span>{{end}}
-    </div>
+  </div>
+  <div class="px-2 py-2">
+    <h3 class="m-0 line-clamp-2 min-h-[2.5em] text-xs leading-tight font-bold break-words text-white sm:text-sm">{{.Name}}</h3>
+    {{with .Category}}<span class="block truncate text-[11px] text-muted">{{.}}</span>{{end}}
   </div>
 </a>

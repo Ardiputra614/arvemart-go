@@ -6,12 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {{seo_tags .}}
   <meta name="csrf-token" content="{{csrf_token .}}">
-  <meta name="theme-color" content="#1a191d">
+  <meta name="theme-color" content="#0b1220">
   <link rel="stylesheet" href="{{asset "app.css"}}">
   {{arves_navigate}}
   <script src="{{asset "js/toko.js"}}" defer></script>
 </head>
-<body>
+<body class="toko">
   <nav class="topnav" id="top">
     <div class="mx-auto max-w-7xl px-4">
       <div class="flex h-16 items-center justify-between gap-4">
@@ -22,7 +22,7 @@
 
         <form action="{{route "home"}}" method="get" class="relative hidden max-w-2xl flex-1 md:block" role="search" data-search>
           <input type="search" name="q" placeholder="Cari Game dan lainnya" autocomplete="off" aria-label="Cari layanan"
-            class="w-full rounded-full border border-gray-700 bg-[#2a2a2e] px-5 py-2.5 text-white outline-none focus:border-blue-500" data-search-input>
+            class="w-full rounded-full border border-gray-700 bg-panel px-5 py-2.5 text-white outline-none focus:border-blue-500" data-search-input>
           <div class="search-results hidden" data-search-results></div>
         </form>
 
@@ -37,18 +37,18 @@
               <span class="hidden md:block">{{.Name}}</span>
               {{template "components/icon" dict "N" "chevron-down" "C" "h-4 w-4"}}
             </summary>
-            <div class="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-700 bg-[#222] shadow-lg">
+            <div class="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-700 bg-panel shadow-lg">
               <a href="{{route "history"}}" class="menu-item">History</a>
               <a href="{{route "profile"}}" class="menu-item">Profile</a>
               <form method="post" action="{{route "logout"}}">{{csrf_field $}}<button class="menu-item w-full cursor-pointer border-0 bg-transparent text-left text-red-400">Logout</button></form>
             </div>
           </details>
           {{else}}
-          <a href="{{route "login"}}" class="text-gray-300 no-underline hover:text-white">Login</a>
+          <a href="{{route "login"}}" class="grad hidden rounded-lg px-4 py-2 text-sm font-bold no-underline md:block">Masuk</a>
           {{end}}
           <details class="md:hidden">
             <summary class="list-none text-white" aria-label="Menu">{{template "components/icon" dict "N" "menu" "C" "h-6 w-6"}}</summary>
-            <div class="absolute inset-x-0 top-16 z-40 space-y-4 border-t border-gray-800 bg-[#1a191d] px-4 py-4">
+            <div class="absolute inset-x-0 top-16 z-40 space-y-4 border-t border-gray-800 bg-bar px-4 py-4">
               <a href="{{route "home"}}" class="block text-gray-300 no-underline">Topup</a>
               <a href="{{route "cek-transaksi"}}" class="block text-gray-300 no-underline">Cek Transaksi</a>
               {{if .User}}
@@ -69,12 +69,12 @@
     </div>
   </nav>
 
-  <div class="fixed inset-0 z-[999] hidden flex-col bg-[#1a191d]" id="mobile-search" data-search>
+  <div class="fixed inset-0 z-[999] hidden flex-col bg-bar" id="mobile-search" data-search>
     <div class="flex items-center gap-3 border-b border-gray-700 p-4">
       <button type="button" class="cursor-pointer border-0 bg-transparent text-white" data-close="mobile-search" aria-label="Tutup">{{template "components/icon" dict "N" "x" "C" "h-6 w-6"}}</button>
       <form action="{{route "home"}}" method="get" class="flex-1" role="search">
         <input type="search" name="q" placeholder="Cari Game..." autocomplete="off" aria-label="Cari layanan"
-          class="w-full rounded-lg bg-[#2a2a2e] px-4 py-2 text-white outline-none" data-search-input>
+          class="w-full rounded-lg bg-panel px-4 py-2 text-white outline-none" data-search-input>
       </form>
     </div>
     <div class="flex-1 overflow-y-auto" data-search-results></div>
@@ -89,11 +89,11 @@
     <summary class="flex h-14 w-14 cursor-pointer list-none items-center justify-center rounded-full bg-green-500 text-white shadow-lg hover:bg-green-600" aria-label="Hubungi kami">
       {{template "components/icon" dict "N" "message" "C" "h-5 w-5"}}
     </summary>
-    <div class="fixed right-6 bottom-24 z-50 w-80 max-w-[90vw] overflow-hidden rounded-2xl bg-[#2F2F37] shadow-xl">
-      <div class="bg-[#44444E] p-4 text-white"><p class="m-0 font-bold">Hubungi Kami</p></div>
+    <div class="fixed right-6 bottom-24 z-50 w-80 max-w-[90vw] overflow-hidden rounded-2xl bg-panel shadow-xl">
+      <div class="bg-panel2 p-4 text-white"><p class="m-0 font-bold">Hubungi Kami</p></div>
       <div class="space-y-3 p-3">
         {{range .}}
-        <a href="{{.Link}}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl bg-[#3A3A42] p-3 no-underline transition hover:bg-[#4A4A52]">
+        <a href="{{.Link}}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl bg-panel2 p-3 no-underline transition hover:bg-line">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-gray-700 text-white">💬</span>
           <span><span class="block text-sm font-semibold text-white">{{.Name}}</span><span class="block text-xs text-gray-400">{{.Desc}}</span></span>
         </a>
@@ -103,12 +103,19 @@
   </details>
   {{end}}
 
-  <footer class="mt-16 border-t border-gray-700/50 bg-[#44444E]">
+  <nav class="botnav" aria-label="Menu bawah">
+    <a href="{{route "home"}}" class="{{if eq .Shell.Path "/"}}bot-on{{end}}">{{template "components/icon" dict "N" "bag" "C" "h-5 w-5"}}<span>Topup</span></a>
+    <button type="button" data-open="mobile-search">{{template "components/icon" dict "N" "search" "C" "h-5 w-5"}}<span>Cari</span></button>
+    <a href="{{route "cek-transaksi"}}" class="{{if eq .Shell.Path "/cek-transaksi"}}bot-on{{end}}">{{template "components/icon" dict "N" "check-circle" "C" "h-5 w-5"}}<span>Cek Transaksi</span></a>
+    <a href="{{if .User}}{{route "profile"}}{{else}}{{route "login"}}{{end}}">{{template "components/icon" dict "N" "user" "C" "h-5 w-5"}}<span>Akun</span></a>
+  </nav>
+
+  <footer class="mt-10 border-t border-line bg-bar pb-24 md:pb-0">
     <div class="mx-auto max-w-7xl px-4 py-12">
       <div class="mb-10 grid grid-cols-1 gap-8 md:grid-cols-3">
         <div class="space-y-6">
           <div class="flex items-center gap-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#44444E] text-white">{{template "components/icon" dict "N" "zap" "C" "h-5 w-5"}}</div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-panel2 text-white">{{template "components/icon" dict "N" "zap" "C" "h-5 w-5"}}</div>
             <p class="m-0 text-sm text-gray-400">Top Up &amp; Payment</p>
           </div>
           <p class="text-gray-300">Platform top up terpercaya dengan layanan lengkap dan proses instan.</p>
