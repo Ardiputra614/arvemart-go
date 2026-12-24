@@ -1,9 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/Ardiputra614/arves-go v0.0.0-20261223063741-9f097162cc65 h1:dVwELeiuezaVQ5uuFHDkyxt+PreyVYn0HDPbXEicgwQ=
-github.com/Ardiputra614/arves-go v0.0.0-20261223063741-9f097162cc65/go.mod h1:bi5ev5ZAm4BkjL3g+e9bea9dL/TkE0sW/A256QcPsiE=
-github.com/Ardiputra614/arves-go v0.0.0-20261224014549-645edcf4958e h1:Ngz2XWmBRnTbRKPdbm6XLgn3ol+dmmrydMo2e5rl440=
-github.com/Ardiputra614/arves-go v0.0.0-20261224014549-645edcf4958e/go.mod h1:bi5ev5ZAm4BkjL3g+e9bea9dL/TkE0sW/A256QcPsiE=
+github.com/Ardiputra614/arves-go v0.0.0-20261224034949-bef1405d7627 h1:a7ypOJH4cELjg/c1GiJtNqUAgdEKL3e0F4lX1btBJN4=
+github.com/Ardiputra614/arves-go v0.0.0-20261224034949-bef1405d7627/go.mod h1:bi5ev5ZAm4BkjL3g+e9bea9dL/TkE0sW/A256QcPsiE=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261223125216-eb06b5990dfe h1:/VLXh5CPblYYFyjtnWMzfHYsxRCCSRHXeEodyJhT5So=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261223125216-eb06b5990dfe/go.mod h1:ir7VhiG1g9JF8KYwhKgZ1p68tnE9xPG9yr7hIAqUnnw=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

@@ -6,6 +6,7 @@ ARVEMART dibangun ulang dengan [ARVES GO](https://github.com/Ardiputra614/arves-
 
 - **Database sama:** tabel dan kolom sama dengan `arvemart-nextjs`, jadi database lama (MySQL, MariaDB atau PostgreSQL) langsung terbaca tanpa pindah data. Akun dan password lama tetap bisa dipakai.
 - **URL sama:** halaman memakai alamat yang sama (`/login`, `/register`, `/verify?token=`, `/reset-password?token=`, `/profile`, dan seterusnya).
+- **Terasa seperti aplikasi:** pindah halaman toko tanpa muat ulang, dengan garis loading (`{{arves_navigate}}` ARVES GO, di `resources/views/layouts/app.html`). Server tetap mengirim HTML lengkap. Checkout, login dan form `POST` lain, blog serta admin tetap dimuat penuh.
 - **SEO:** setiap halaman dirender di server dengan title, description, canonical dan Open Graph; ada `/sitemap.xml` dan `/robots.txt`. Halaman akun diberi `noindex`.
 
 Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE Agent, audit sampai rilis)**. Lihat [docs/MIGRASI.md](docs/MIGRASI.md) untuk peta fitur dan tahapan, [docs/PARITAS.md](docs/PARITAS.md) untuk peta setiap halaman/API/fitur Next, [docs/RILIS.md](docs/RILIS.md) untuk langkah deploy dan daftar periksa go-live, [docs/PERFORMA.md](docs/PERFORMA.md) untuk hasil ukur.
@@ -63,7 +64,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
 | `app/services/ipaymu/`, `tripay/`, `midtrans/`, `vip/`, `wa/` | klien iPaymu, Tripay, Midtrans, VIP Reseller, wa-gateway dan Telegram |
-| `public/js/toko.js` | JavaScript kecil tanpa framework (pencarian, form pesanan, status realtime, salin, hitung mundur) |
+| `public/js/toko.js` | JavaScript kecil tanpa framework (pencarian, form pesanan, status realtime, salin, hitung mundur); dipasang ulang setiap pindah halaman |
 | `app/models/` | model tabel lama (`users`, `email_verifieds`, `password_resets`, `profil_aplikasis`) |
 | `database/migrations/sql/` | skema dasar MySQL dan PostgreSQL, disalin dari `arvemart-nextjs` |
 | `resources/views/` | tampilan HTML |
