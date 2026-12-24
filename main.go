@@ -47,10 +47,20 @@ func main() {
 	if err != nil {
 		errs.Exit(err)
 	}
-	if len(os.Args) < 2 || os.Args[1] == "serve" {
-		errs.Exit(serve(app))
+	errs.Exit(run(app, os.Args[1:]))
+}
+
+// run menjalankan server (tanpa argumen atau "serve") atau perintah konsol.
+// Setelah server berhenti dengan bersih (SIGTERM dari ARVEDEPLOY atau
+// systemd), proses harus selesai. Dulu main memanggil app.Start() setelah
+// serve selesai, sehingga server kedua menyala lagi di port yang sama dengan
+// database sudah ditutup: proses lama tidak pernah keluar sendiri dan setiap
+// request yang sampai ke sana dijawab 500.
+func run(app *foundation.App, args []string) error {
+	if len(args) == 0 || args[0] == "serve" {
+		return serve(app)
 	}
-	errs.Exit(app.Start())
+	return app.Start()
 }
 
 // newApp merakit aplikasi; dipakai juga oleh tes.

@@ -91,6 +91,7 @@ server {
 
 - `GET /healthz` — proses hidup (tanpa database).
 - `GET /readyz` — 200 bila database bisa dihubungi, 503 bila tidak (bawaan ARVES GO; juga `/livez`). Pakai ini untuk load balancer/pemantau.
+- Saat dihentikan (SIGTERM dari ARVEDEPLOY atau systemd), server berhenti menerima koneksi baru, menunggu request berjalan paling lama 10 detik, menunggu order yang sedang dikirim paling lama 30 detik, lalu proses keluar. Proses yang masih hidup setelah itu berarti ada yang macet; lihat log aplikasi.
 
 ## 7. Daftar periksa sebelum go-live
 
