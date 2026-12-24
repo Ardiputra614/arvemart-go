@@ -102,7 +102,7 @@ func (h TokoAPI) Services(c *web.Context) error {
 	if err != nil {
 		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
 	}
-	rows, err := q.OrderBy("-id").Limit(limit).Offset((page - 1) * limit).Get(c.Context())
+	rows, err := q.OrderBy("-display_priority").OrderBy("-id").Limit(limit).Offset((page - 1) * limit).Get(c.Context())
 	if err != nil {
 		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
 	}
@@ -161,7 +161,7 @@ func (h TokoAPI) Search(c *web.Context) error {
 // PopularServices adalah 6 layanan populer dengan view terbanyak.
 func PopularServices(ctx context.Context) ([]models.Service, error) {
 	return cachedata.Remember(ctx, "layanan:populer", func() ([]models.Service, error) {
-		return activeServices().Where("is_popular", true).OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
+		return activeServices().Where("is_popular", true).OrderBy("-display_priority").OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
 	})
 }
 

@@ -245,12 +245,11 @@ func (h TokoPages) Order(c *web.Context) error {
 	field1 := strings.Join(strings.Fields(f.Field1), "")
 	field2 := strings.Join(strings.Fields(f.Field2), "")
 	e := validate.Errors{}
-	customerNo := field1
-	if svc.CustomerNoFormat == "dua_input" && !isPLN(cat) && deref(svc.Field2Label) != "" {
-		if field2 == "" {
-			e.Add("field2", "Wajib diisi")
-		}
-		customerNo = field1 + field2
+	dual := svc.CustomerNoFormat == "dua_input" && !isPLN(cat) && deref(svc.Field2Label) != ""
+	if !dual {
+		field2 = ""
+	} else if field2 == "" {
+		e.Add("field2", "Wajib diisi")
 	}
 	if field1 == "" {
 		e.Add("field1", "Wajib diisi")
@@ -286,6 +285,8 @@ func (h TokoPages) Order(c *web.Context) error {
 	if err != nil || p.Slug != svc.Slug {
 		return backWith(c, back, oneError("product_id", "Produk tidak ditemukan"))
 	}
+	// Nomor tujuan mengikuti jenis produk yang dipilih (lihat toko.JoinCustomerNo).
+	customerNo := toko.JoinCustomerNo(p.ProductType, field1, field2)
 	m, err := database.For[models.PaymentMethod](h.Svc.DB).Find(ctx, f.MethodID)
 	if err != nil {
 		return backWith(c, back, oneError("payment_method_id", "Metode pembayaran tidak tersedia"))

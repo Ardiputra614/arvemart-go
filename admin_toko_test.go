@@ -280,7 +280,7 @@ func TestAdminTopupCashAndDashboard(t *testing.T) {
 	}
 	orderID := strings.TrimPrefix(r.Header.Get("Location"), "/admin/transaction/")
 	tr := e.tx(t, orderID)
-	if tr.PaymentStatus != "settlement" || !tr.IsAdmin || tr.CustomerNo != "123|456" || tr.GrossAmount != 21000 || deref(tr.CreatedByRole) != "admin" ||
+	if tr.PaymentStatus != "settlement" || !tr.IsAdmin || tr.CustomerNo != "123456" || tr.GrossAmount != 21000 || deref(tr.CreatedByRole) != "admin" ||
 		tr.CreatedBy == nil || *tr.CreatedBy != admin.ID || deref(tr.AdminNote) != "bayar di toko" || deref(tr.ProviderTrxID) != "VIP-1" {
 		t.Fatalf("transaksi cash = %+v", tr)
 	}
