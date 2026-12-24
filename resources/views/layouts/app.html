@@ -8,6 +8,7 @@
   <meta name="csrf-token" content="{{csrf_token .}}">
   <meta name="theme-color" content="#1a191d">
   <link rel="stylesheet" href="{{asset "app.css"}}">
+  {{arves_navigate}}
   <script src="{{asset "js/toko.js"}}" defer></script>
 </head>
 <body>
@@ -123,7 +124,7 @@
             <li><a href="/term-condition" class="foot-link">Syarat &amp; Ketentuan</a></li>
             <li><a href="/privacy-policy" class="foot-link">Kebijakan Privasi</a></li>
             <li><a href="/refund-policy" class="foot-link">Kebijakan Refund</a></li>
-            <li><a href="/blog" class="foot-link">Blog</a></li>
+            <li><a href="/blog" class="foot-link" data-nav="off">Blog</a></li>
             <li><a href="/faq" class="foot-link">FAQ</a></li>
             <li><a href="/contact" class="foot-link">Kontak</a></li>
           </ul>
