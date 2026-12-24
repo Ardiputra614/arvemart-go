@@ -73,6 +73,12 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `routes/kompres.go`, `routes/berkas.go` | gzip untuk jawaban teks (`COMPRESS=false` mematikan), `/favicon.ico`, `/ads.txt` |
 | `audit_*_test.go` | tes serangan, ketahanan, SEO dan performa dari tahap audit |
 
+## Logo dan ikon
+
+- Ikon (favicon, apple-touch, PWA di `public/manifest.json`, sidebar admin) memakai tanda "A" ARVEMART di `public/favicon.ico` dan `public/icons/`.
+- Logo lengkap (tanda + tulisan) ada di halaman login (`public/icons/logo.png`) dan gambar pratinjau saat beranda dibagikan (`public/icons/og.jpg`).
+- Logo di header toko (juga dipakai aplikasi admin) diatur di **Admin → Profil Aplikasi → Upload logo baru**. Tulisannya putih, jadi unggah versi berlatar gelap.
+
 ## Akun
 
 - Daftar: nama, email, nomor HP, password (8 sampai 72 karakter). Link verifikasi dikirim lewat email dan berlaku 1 jam.
