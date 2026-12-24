@@ -220,7 +220,7 @@ func productFromItem(t string, it item, rules MarginRules) models.Product {
 	multi, _ := it["multi_trx"].(bool)
 	return models.Product{
 		ProductName: name, Slug: slug, Category: category, Brand: brand, Type: typ,
-		ProductType: t, SellerName: "VIPayment", Price: price, SellingPrice: rules.Price(float64(price), category),
+		ProductType: t, SellerName: "VIPayment", Price: price, SellingPrice: rules.Price(float64(price), category, slug),
 		BuyerSKUCode: sku, BuyerProductStatus: active, SellerProductStatus: active,
 		StartCutOff: start, EndCutOff: end, Provider: "vipreseller",
 		UnlimitedStock: t != SyncGameFeature, Multi: multi, Description: desc,
@@ -376,9 +376,9 @@ func (s *Service) SyncProducts(ctx context.Context, t, provider string) SyncResu
 	sort.Strings(res.Data.CategoriesWithoutMargin)
 
 	if t == SyncPostpaid {
-		err = s.savePasca(ctx, fresh, &res.Data)
+		err = s.savePasca(ctx, fresh, rules, &res.Data)
 	} else {
-		err = s.saveProducts(ctx, t, fresh, &res.Data)
+		err = s.saveProducts(ctx, t, fresh, rules, &res.Data)
 	}
 	if err != nil {
 		return done(false, fmt.Sprintf("Gagal menyimpan produk (%d baru, %d diperbarui sudah tersimpan): %v", res.Data.Inserted, res.Data.Updated, err))
@@ -418,7 +418,7 @@ func sameProduct(a, b models.Product) bool {
 		a.UnlimitedStock == b.UnlimitedStock && a.Multi == b.Multi && a.MinQuantity == b.MinQuantity && a.MaxQuantity == b.MaxQuantity
 }
 
-func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Product, d *SyncData) error {
+func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Product, rules MarginRules, d *SyncData) error {
 	existing, err := database.For[models.Product](s.DB).Get(ctx)
 	if err != nil {
 		return err
@@ -438,11 +438,14 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		if !ok {
 			if slug := inherit[kelompok(p)]; slug != "" {
 				p.Slug = slug
+				p.SellingPrice = rules.Price(float64(p.Price), p.Category, slug)
 			}
 			inserts = append(inserts, p)
 			continue
 		}
 		synced = append(synced, old.ID)
+		// Slug produk lama tetap dipakai, jadi kategori tokonya juga.
+		p.SellingPrice = rules.Price(float64(p.Price), p.Category, old.Slug)
 		if sameProduct(old, p) {
 			continue
 		}
@@ -515,7 +518,7 @@ func (s *Service) serviceSlugs(ctx context.Context, existing []models.Product) (
 	return out, nil
 }
 
-func (s *Service) savePasca(ctx context.Context, fresh []models.Product, d *SyncData) error {
+func (s *Service) savePasca(ctx context.Context, fresh []models.Product, rules MarginRules, d *SyncData) error {
 	existing, err := database.For[models.ProductPasca](s.DB).Get(ctx)
 	if err != nil {
 		return err
@@ -532,6 +535,7 @@ func (s *Service) savePasca(ctx context.Context, fresh []models.Product, d *Sync
 			inserts = append(inserts, row)
 			continue
 		}
+		row.SellingPrice = rules.Price(float64(row.Price), row.Category, old.Slug)
 		vals := map[string]any{
 			"product_name": row.ProductName, "category": row.Category, "brand": row.Brand, "type": row.Type,
 			"product_type": row.ProductType, "seller_name": row.SellerName, "price": row.Price, "selling_price": row.SellingPrice,

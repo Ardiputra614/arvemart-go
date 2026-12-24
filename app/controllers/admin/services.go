@@ -89,6 +89,11 @@ func (a *Admin) autoServices(c *web.Context, _ *Input) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
+	if r.Linked > 0 {
+		if err := a.repriceStore(c); err != nil {
+			return Out{}, err
+		}
+	}
 	msg := fmt.Sprintf("%d layanan baru, %d produk dimasukkan", r.Created, r.Linked)
 	if r.Skipped > 0 {
 		msg += fmt.Sprintf(", %d dilewati (atur lewat tombol Produk)", r.Skipped)
@@ -103,6 +108,11 @@ func (a *Admin) tidyServices(c *web.Context, _ *Input) (Out, error) {
 	a.audit(c, AuditProductService, "service", "tidy", nil, r, nil)
 	if err != nil {
 		return Out{}, err
+	}
+	if r.Moved > 0 {
+		if err := a.repriceStore(c); err != nil {
+			return Out{}, err
+		}
 	}
 	if len(r.Names) == 0 {
 		return Out{Message: "Semua layanan sudah rapi, tidak ada yang diubah", Data: r}, nil
@@ -277,6 +287,11 @@ func (a *Admin) updateService(c *web.Context, in *Input) (Out, error) {
 	}
 	a.drop(c, staleLogo)
 	a.drop(c, staleIcon)
+	if id, ok := vals["category_id"].(int64); ok && id != s.CategoryID {
+		if err := a.reprice(c, "slug", s.Slug); err != nil {
+			return Out{}, err
+		}
+	}
 	fresh, err := a.services().Find(c.Context(), s.ID)
 	return Out{Message: "Service berhasil diperbarui", Data: fresh}, err
 }

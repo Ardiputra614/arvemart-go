@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
@@ -71,6 +72,9 @@ func (a *Admin) linkProducts(c *web.Context, in *Input) (Out, error) {
 		return Out{}, err
 	}
 	a.audit(c, AuditProductService, "service", s.ID, nil, web.Map{"slug": s.Slug, "product_id": ids}, nil)
+	if err := a.reprice(c, "id", ids...); err != nil {
+		return Out{}, err
+	}
 	return Out{Message: fmt.Sprintf("%d produk dimasukkan ke %s", len(ids), s.Name), NoData: true}, nil
 }
 
@@ -95,6 +99,11 @@ func (a *Admin) unlinkProducts(c *web.Context, in *Input) (Out, error) {
 		done = append(done, p.ID)
 	}
 	a.audit(c, AuditProductService, "service", s.ID, web.Map{"slug": s.Slug, "product_id": done}, nil, nil)
+	if len(done) > 0 {
+		if err := a.reprice(c, "id", done...); err != nil {
+			return Out{}, err
+		}
+	}
 	return Out{Message: fmt.Sprintf("%d produk dikeluarkan dari %s", len(done), s.Name), NoData: true}, nil
 }
 
@@ -181,6 +190,21 @@ func (a *Admin) ServiceProductsPage(c *web.Context) error {
 	}
 	data["Members"], data["Found"] = in, out
 	return a.render(c, "admin/service-products", "Produk "+s.Name, data)
+}
+
+// reprice menghitung ulang harga produk yang baru pindah layanan atau
+// kategori toko (hanya berpengaruh bila ada margin per kategori toko).
+func (a *Admin) reprice(c *web.Context, column string, values ...any) error {
+	return toko.RepriceStore(c.Context(), a.App.DB, func(q *database.Query[models.Product]) *database.Query[models.Product] {
+		return q.WhereIn(column, values...)
+	})
+}
+
+// repriceStore: seperti reprice, untuk perubahan banyak layanan sekaligus.
+func (a *Admin) repriceStore(c *web.Context) error {
+	return toko.RepriceStore(c.Context(), a.App.DB, func(q *database.Query[models.Product]) *database.Query[models.Product] {
+		return q
+	})
 }
 
 // slugCounts menghitung produk per slug untuk daftar layanan.

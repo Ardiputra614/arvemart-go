@@ -175,6 +175,8 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Get("/margin", a.MarginPage).Name("admin.margin")
 	g.Get("/margin/{id}/edit", a.MarginForm)
 	g.Post("/margin", act("createMargin", "/admin/margin"))
+	g.Post("/margin/store", act("saveStoreMargin", "/admin/margin"))
+	g.Post("/margin/delete-empty", act("deleteEmptyMargins", "/admin/margin"))
 	g.Post("/margin/import", act("importMargins", "/admin/margin"))
 	g.Post("/margin/recalc", act("recalcMargins", "/admin/margin"))
 	g.Post("/margin/categories", act("createProviderCat", "/admin/margin"))

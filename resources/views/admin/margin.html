@@ -3,23 +3,49 @@
 <div class="adm-card mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
   <div>
     <h1>Margin Produk</h1>
-    <p class="m-0 text-sm text-gray-500">Aturan margin per kategori provider. Harga jual dihitung otomatis saat sync: <span class="font-medium text-gray-700">harga jual = harga VIP + margin kategori</span>.</p>
+    <p class="m-0 text-sm text-gray-500"><span class="font-medium text-gray-700">Harga jual = harga VIP + margin.</span> Yang dipakai: margin kategori toko, kalau tidak ada margin kategori VIP, kalau tidak ada margin default.</p>
   </div>
   <div class="flex flex-wrap gap-2">
     <form method="post" action="/admin/margin/categories/refresh">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-plain">Tarik Kategori dari Katalog</button></form>
-    <form method="post" action="/admin/margin/import">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-plain">Buat Baris Margin</button></form>
     <form method="post" action="/admin/margin/recalc" data-confirm="Hitung ulang harga jual SEMUA produk dari aturan margin sekarang? Sync 10 menit juga akan melakukan ini otomatis.">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-warn">Hitung Ulang Harga</button></form>
   </div>
 </div>
 
 <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-  <div class="adm-stat"><p class="text-sm text-gray-500">Total Kategori</p><p class="text-2xl font-bold">{{len .Rules}}</p></div>
+  <div class="adm-stat"><p class="text-sm text-gray-500">Produk Seharga Modal</p><p class="text-2xl font-bold">{{.AtCost}}</p>{{if .AtCost}}<p class="text-xs text-amber-600">Isi margin Default di bawah, lalu simpan.</p>{{end}}</div>
   <div class="adm-stat"><p class="text-sm text-gray-500">Produk Termasuk Kategori</p><p class="text-2xl font-bold">{{.TotalProducts}}</p></div>
   <div class="adm-stat"><p class="text-sm text-gray-500">Margin Default</p><p class="text-2xl font-bold">{{or .Default "belum ada"}}</p>{{if not .Default}}<p class="text-xs text-amber-600">Belum ada margin default. Tambahkan kategori * supaya kategori baru tidak dijual seharga modal.</p>{{end}}</div>
 </div>
 
+{{if .Empty}}
 <div class="adm-card mb-5">
-  <h2>Tambah Aturan Margin</h2>
+  <h2>{{.Empty}} aturan kosong (Rp 0)</h2>
+  <p class="m-0 mb-3 text-sm text-gray-500">Baris ini belum diisi dan tidak dipakai; produknya ikut margin di atasnya atau default. Hapus sekaligus supaya daftarnya rapi.</p>
+  <form method="post" action="/admin/margin/delete-empty" data-confirm="Hapus {{.Empty}} aturan margin yang nilainya kosong, lalu hitung ulang harga?">{{csrf_field .}}<input type="hidden" name="provider" value="{{.Provider}}"><button class="adm-btn adm-btn-danger">Hapus {{.Empty}} aturan kosong</button></form>
+</div>
+{{end}}
+
+<div class="adm-card mb-5">
+  <h2>Margin per Kategori</h2>
+  <form method="post" action="/admin/margin/store" class="grid grid-cols-1 gap-3 md:grid-cols-4">
+    {{csrf_field .}}
+    <input type="hidden" name="provider" value="{{.Provider}}">
+    <label><span class="adm-label">Kategori</span>
+      <select name="store_category" class="adm-input" required>
+        <option value="">Pilih kategori</option>
+        {{range .StoreCats}}<option value="{{.ID}}">{{.Name}} ({{.Products}} produk)</option>{{end}}
+        <option value="*">Default (semua yang belum diatur)</option>
+      </select></label>
+    <label><span class="adm-label">Jenis</span>
+      <select name="margin_type" class="adm-input"><option value="flat">Rupiah (Rp)</option><option value="percentage">Persen (%)</option></select></label>
+    <label><span class="adm-label">Nilai</span><input type="number" name="value" min="0" step="any" inputmode="decimal" class="adm-input" placeholder="misalnya 500" required></label>
+    <div class="flex items-end"><button class="adm-btn adm-btn-primary w-full">Simpan</button></div>
+  </form>
+  <p class="m-0 mt-2 text-xs text-gray-500">Harga langsung dihitung ulang. Produk ikut kategori layanannya (menu Service).</p>
+</div>
+
+<div class="adm-card mb-5">
+  <h2>Aturan Lanjutan (kategori VIP)</h2>
   <form method="post" action="/admin/margin" class="grid grid-cols-1 gap-3 md:grid-cols-6">
     {{csrf_field .}}
     <input type="hidden" name="provider" value="{{.Provider}}">
@@ -43,7 +69,7 @@
       <tbody>
       {{range .Rules}}
       <tr>
-        <td class="font-medium">{{if eq .Category "*"}}* (default){{else}}{{.Category}}{{end}}</td>
+        <td class="font-medium">{{.Label}}</td>
         <td>{{.MarginType}}</td>
         <td>{{.Rule}}</td>
         <td>{{.Products}}</td>
@@ -51,11 +77,11 @@
         <td>{{if .IsActive}}<span class="adm-badge tone-green">Aktif</span>{{else}}<span class="adm-badge tone-red">Nonaktif</span>{{end}}</td>
         <td><div class="flex flex-wrap gap-2">
           <a href="/admin/margin/{{.ID}}/edit" class="adm-btn adm-sm adm-btn-warn">Edit</a>
-          <form method="post" action="/admin/margin/{{.ID}}/delete" data-confirm="Hapus margin {{.Category}}?">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-danger">Hapus</button></form>
+          <form method="post" action="/admin/margin/{{.ID}}/delete" data-confirm="Hapus margin {{.Label}}?">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-danger">Hapus</button></form>
         </div></td>
       </tr>
       {{else}}
-      <tr><td colspan="7" class="p-10 text-center text-gray-500">Belum ada aturan margin. Tarik kategori dari katalog lalu buat baris margin.</td></tr>
+      <tr><td colspan="7" class="p-10 text-center text-gray-500">Belum ada aturan margin. Isi lewat Margin per Kategori di atas.</td></tr>
       {{end}}
       </tbody>
     </table>
