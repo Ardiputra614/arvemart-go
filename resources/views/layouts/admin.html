@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <link rel="icon" href="/favicon.ico" sizes="any">
+  {{template "components/ikon-situs" .}}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {{seo_tags .}}
   <meta name="csrf-token" content="{{csrf_token .}}">
@@ -12,7 +12,7 @@
 <body class="adm">
   <aside class="adm-side" aria-label="Menu admin">
     <a href="/admin/dashboard" class="flex h-16 items-center gap-3 border-b border-gray-100 px-5 no-underline">
-      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-lg font-bold text-white">A</span>
+      <img src="{{asset "icons/icon-192.png"}}" alt="" width="40" height="40" class="h-10 w-10">
       <span><span class="block text-lg font-bold text-gray-900">AdminPanel</span><span class="block text-xs text-gray-500">Management System</span></span>
     </a>
     <nav class="space-y-1 p-3">

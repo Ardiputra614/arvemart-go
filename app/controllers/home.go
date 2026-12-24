@@ -125,9 +125,7 @@ func (h HomeController) Index(c *web.Context) error {
 		Title:       "Top Up Game, Pulsa dan Tagihan",
 		Description: "Top up game, pulsa, paket data, token listrik dan bayar tagihan dengan cepat dan aman. Bayar apa aja disini!",
 		Canonical:   h.App.Config.URL + "/",
-	}
-	if p := profilTampil(ctx); p.Logo != "" {
-		meta.Image = p.Logo
+		Image:       h.App.Config.URL + "/assets/icons/og.jpg",
 	}
 	return page(c, "home", meta, data)
 }
