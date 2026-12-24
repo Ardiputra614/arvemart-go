@@ -3,10 +3,10 @@ module arvemart-go
 go 1.26.0
 
 require (
-	github.com/Ardiputra614/arves-go v0.0.0-20261224063902-681e34e201f9
-	github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224063902-681e34e201f9
-	github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224063902-681e34e201f9
-	github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224063902-681e34e201f9
+	github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc
+	github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc
+	github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc
+	github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224065614-6d2e55924adc
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
