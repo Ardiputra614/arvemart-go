@@ -942,3 +942,18 @@ func TestLongQRStringKeptOutOfColumn(t *testing.T) {
 	c.Get(loc + "/qr.png").AssertOK()
 	c.Get("/api/history/" + strings.TrimPrefix(loc, "/history/")).AssertOK().AssertSee(long)
 }
+
+// Semua kelompok metode bayar memakai name yang sama, jadi browser hanya
+// membuka satu kelompok sekaligus.
+func TestPaymentGroupsOpenOneAtATime(t *testing.T) {
+	e := setupToko(t)
+	e.seed(t)
+	body := e.c.Get("/mobile-legends").AssertOK().Body
+	all := strings.Count(body, `<details class="acc"`)
+	if all < 2 {
+		t.Fatalf("kelompok metode bayar = %d, butuh minimal 2", all)
+	}
+	if named := strings.Count(body, `<details class="acc" name="metode-bayar"`); named != all {
+		t.Errorf("kelompok bernama metode-bayar = %d dari %d", named, all)
+	}
+}
