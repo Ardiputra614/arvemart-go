@@ -75,7 +75,7 @@ Catatan untuk bagian lain:
 - Status dicek lewat endpoint cek transaksi iPaymu v2 (`POST /transaction`, kode -2/0/1/2/3/4/5/6/7). Next memanggil `/payment/` (endpoint pembuat pembayaran, tanpa `Status`) lalu memercayai status `berhasil` dari isi callback, sehingga callback palsu bisa melunasi pesanan. Di sini lunas hanya dari hasil cek (kode 1 atau 6). **Wajib diuji dengan sandbox iPaymu sebelum rilis** (lihat docs/RILIS.md).
 - Pesanan yang sudah kedaluwarsa tetapi tetap dibayar (VA masih berlaku) dibuka lagi dan dikirim, selama belum pernah dikirim ke provider. Kuota voucher dinaikkan/dikembalikan langsung di database (`used_count = used_count + 1`), jadi tidak terlewati saat banyak pesanan bersamaan.
 - Retry dibatasi: setelah 5 kali gagal saldo dikembalikan **sekali**, `next_retry_at` dikosongkan dan pesanan tidak dipesan ulang otomatis. Pesanan yang sudah diterima VIP (`VIP_PENDING`) tidak dikirim dua kali. Callback `error` VIP juga mengikuti batas retry.
-- Order id `ORD-<detik><4 angka acak>` (Next `ORD-<detik>` bisa bentrok).
+- Order id `ORD-<detik><8 angka acak>` (Next `ORD-<detik>` bisa bentrok).
 - Kode status HTTP bermakna (401/403/404/429), bentuk JSON-nya tetap.
 - Sync produk tidak menimpa `slug` produk/pascabayar yang sudah ada (slug menghubungkan produk ke halaman layanan). Produk nonaktif dan gangguan tidak bisa dipesan.
 - Pesanan yang jawabannya tidak diterima dari VIP ditandai `VIP_CHECK` dan menunggu admin, tidak dikirim ulang otomatis seperti di Next (bisa terpesan dua kali). Lihat docs/RILIS.md.
