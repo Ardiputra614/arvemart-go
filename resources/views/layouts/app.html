@@ -17,7 +17,7 @@
       <div class="flex h-16 items-center justify-between gap-4">
         <a href="{{route "home"}}" class="flex items-center gap-2 no-underline">
           {{if .Profil.Logo}}<img src="{{gambar .Profil.Logo 320}}" alt="{{.Profil.ApplicationName}}" class="h-8 w-auto object-contain" height="32">
-          {{else}}<span class="text-lg font-bold text-white">{{.Profil.ApplicationName}}</span>{{end}}
+          {{else}}<img src="{{asset "icons/logo.png"}}" alt="{{.Profil.ApplicationName}}" class="h-8 w-auto object-contain" width="169" height="32">{{end}}
         </a>
 
         <form action="{{route "home"}}" method="get" class="relative hidden max-w-2xl flex-1 md:block" role="search" data-search>

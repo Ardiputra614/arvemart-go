@@ -98,6 +98,13 @@
   /* tampilan toko: gradasi logo, beranda, menu bawah dan bilah pesan */
   .grad { @apply text-gray-950; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
   .grad-line { height: 3px; background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+  .ubin { @apply flex items-center justify-center font-black text-white italic; }
+  .ubin-1 { background: linear-gradient(135deg, #1d4ed8, #22d3ee); }
+  .ubin-2 { background: linear-gradient(135deg, #b45309, #f59e0b); }
+  .ubin-3 { background: linear-gradient(135deg, #374151, #a16207); }
+  .ubin-4 { background: linear-gradient(135deg, #991b1b, #f43f5e); }
+  .ubin-5 { background: linear-gradient(135deg, #4c1d95, #38bdf8); }
+  .ubin-6 { background: linear-gradient(135deg, #064e3b, #22c55e); }
   .cover-empty { background: linear-gradient(120deg, #17233a, #0e3a4a 60%, #3a3420); }
   .popular { @apply flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-brand bg-panel p-2 no-underline transition-colors hover:bg-panel2; }
   .tabs { @apply mb-4 flex gap-5 overflow-x-auto border-b border-line; scrollbar-width: none; }

@@ -177,8 +177,18 @@ func clip255(v string) string {
 
 // productFromItem menyusun baris produk dari item katalog. Kolom yang
 // tidak ada di katalog diisi nilai bawaan tabel.
+// cleanName membuang sisa salah-encoding dari katalog, misalnya
+// "600 Â + 120" (spasi khusus yang terbaca sebagai "Â ").
+func cleanName(s string) string {
+	if !strings.Contains(s, "\u00c2") {
+		return s
+	}
+	s = strings.NewReplacer("\u00c2\u00a0", " ", "\u00c2 ", " ").Replace(s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
 func productFromItem(t string, it item, rules MarginRules) models.Product {
-	name := it.str("name")
+	name := cleanName(it.str("name"))
 	category := it.str("category")
 	brand := it.str("brand")
 	if t == SyncGameFeature {
