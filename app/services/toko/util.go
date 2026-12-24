@@ -91,9 +91,6 @@ func randomString(n int, chars string) string {
 	return string(b)
 }
 
-// ProviderTrxID membuat id baru untuk kirim ulang pesanan: ORDERID-XXXXXX.
-func ProviderTrxID(orderID string) string { return orderID + "-" + randomString(6, idChars) }
-
 // NewOrderID membuat order id "ORD-<detik unix><4 angka acak>". Arvemart
 // lama memakai "ORD-<detik>", yang bisa bentrok bila dua pesanan masuk di
 // detik yang sama; angka acak juga membuat id tidak mudah ditebak.

@@ -46,7 +46,7 @@
         <td class="text-xs">{{with str .LastErrorCode}}<span class="font-mono">{{.}}</span>{{end}}<div class="text-gray-500">{{.ErrDesc}}</div></td>
         <td class="text-xs">{{tglp .NextRetryAt}}</td>
         <td>{{if or (eq .DigiflazzStatus "pending") (eq .DigiflazzStatus "processing")}}
-          <form method="post" action="/admin/monitor/{{.OrderID}}/force" data-confirm="Paksa proses ulang {{.OrderID}}?">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-primary">Force Retry</button></form>
+          <form method="post" action="/admin/monitor/{{.OrderID}}/force" data-confirm="{{if eq (str .LastErrorCode) "VIP_PENDIN"}}Cek status {{.OrderID}} di VIP-Reseller?{{else}}Paksa proses ulang {{.OrderID}}?{{end}}">{{csrf_field $root}}<button class="adm-btn adm-sm adm-btn-primary">{{if eq (str .LastErrorCode) "VIP_PENDIN"}}Cek status{{else}}Force Retry{{end}}</button></form>
         {{end}}</td>
       </tr>
       {{else}}

@@ -26,9 +26,6 @@ func TestIDsAndText(t *testing.T) {
 	if !regexp.MustCompile(`^ORD-1700000000\d{4}$`).MatchString(id) {
 		t.Fatalf("NewOrderID = %q", id)
 	}
-	if !regexp.MustCompile(`^ORD-1-[A-Z0-9]{6}$`).MatchString(ProviderTrxID("ORD-1")) {
-		t.Fatal("ProviderTrxID salah")
-	}
 	if *TruncateErrorCode("VIP_PENDING_X") != "VIP_PENDIN" || TruncateErrorCode("") != nil {
 		t.Fatal("TruncateErrorCode salah")
 	}

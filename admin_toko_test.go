@@ -257,7 +257,7 @@ func TestAdminTransactionsMonitorAndForceRetry(t *testing.T) {
 	if _, err := database.For[models.Transaction](e.app.DB).Where("id", tr2.ID).Update(ctx, map[string]any{"digiflazz_status": "failed", "last_error_code": "54"}); err != nil {
 		t.Fatal(err)
 	}
-	c.Get("/admin/transaction/" + tr2.OrderID).AssertSee("Perbaiki Nomor Tujuan (RC 54)")
+	c.Get("/admin/transaction/" + tr2.OrderID).AssertSee("Perbaiki data tujuan lalu proses ulang")
 	c.Post("/admin/transaction/"+tr2.OrderID+"/retry-with-number", arvestest.Form{"customer_no": "08777"}).AssertRedirect("/admin/transaction/" + tr2.OrderID)
 	if got := e.tx(t, tr2.OrderID); got.CustomerNo != "08777" {
 		t.Fatalf("nomor tidak diganti: %+v", got.CustomerNo)
