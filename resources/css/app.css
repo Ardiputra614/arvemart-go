@@ -70,6 +70,8 @@
   .chip-on { @apply border border-solid border-brand bg-brand/10 text-white; }
   .chip-off { @apply border border-solid border-line bg-panel text-gray-300; }
   .product { @apply relative flex min-h-20 cursor-pointer flex-col rounded-xl border border-line bg-bar p-3 transition-colors; }
+  .product-foot { @apply -mx-3 mt-3 -mb-3 flex justify-end rounded-b-xl bg-panel2 px-2 py-1.5; }
+  .product-badge { @apply flex items-center gap-1 rounded-md bg-bar px-2 py-0.5 text-[10px] font-semibold text-gray-200; }
   .product:has(input:checked) { @apply border-brand bg-brand/10; }
   .product-name { @apply mb-2 line-clamp-3 text-xs font-bold break-words text-gray-100 md:text-sm; }
   /* Nama yang panjang tampil utuh di nominal yang dipilih. */

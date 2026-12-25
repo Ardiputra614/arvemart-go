@@ -2,7 +2,9 @@ package controllers
 
 import (
 	"bytes"
+	"cmp"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +43,33 @@ type ProductView struct {
 	Type      string
 	Min, Max  int
 	Available bool
+}
+
+// ProductSection adalah bagian berjudul di dalam satu kelompok produk.
+type ProductSection struct {
+	Title    string
+	Products []ProductView
+}
+
+// specialRe mengenali item yang bukan mata uang game (pass dan keanggotaan)
+// dari nama produknya. Hanya mengatur judul, tidak mengubah pesanan.
+var specialRe = regexp.MustCompile(`(?i)\b(pass|membership|member|starlight)\b`)
+
+// Sections memisahkan item spesial dari top up biasa. Bila hanya ada satu
+// jenis, hasilnya satu bagian tanpa judul.
+func (g ProductGroup) Sections() []ProductSection {
+	var special, plain []ProductView
+	for _, p := range g.Products {
+		if specialRe.MatchString(p.Name) {
+			special = append(special, p)
+		} else {
+			plain = append(plain, p)
+		}
+	}
+	if len(special) == 0 || len(plain) == 0 {
+		return []ProductSection{{Products: g.Products}}
+	}
+	return []ProductSection{{Title: "Item Spesial", Products: special}, {Title: "Top Up", Products: plain}}
 }
 
 // MethodGroup adalah satu jenis metode pembayaran (akordion).
@@ -101,25 +130,80 @@ func methodRank(t string) int {
 	return 4
 }
 
+// groupProducts membuat satu kelompok per kategori produk. Nama yang hanya
+// beda huruf besar atau spasi dianggap sama, karena tampilnya sama.
 func groupProducts(ps []models.Product) []ProductGroup {
 	var out []ProductGroup
 	idx := map[string]int{}
 	for _, p := range ps {
-		cat := p.Category
+		cat := strings.Join(strings.Fields(p.Category), " ")
 		if cat == "" {
 			cat = "lainnya"
 		}
-		i, ok := idx[cat]
+		name := strings.ToUpper(cat)
+		i, ok := idx[name]
 		if !ok {
 			i = len(out)
-			idx[cat] = i
-			out = append(out, ProductGroup{Name: strings.ToUpper(cat), Key: "tab-" + strconv.Itoa(i)})
+			idx[name] = i
+			out = append(out, ProductGroup{Name: name, Key: "tab-" + strconv.Itoa(i)})
 		}
 		out[i].Products = append(out[i].Products, ProductView{
 			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
 		})
 	}
+	return out
+}
+
+// regions adalah tulisan wilayah dalam kurung di akhir nama game dari
+// provider, misalnya "PUBG Mobile (Global)", dan judulnya di toko. Isi kurung
+// lain tidak dianggap wilayah.
+var regions = map[string]string{
+	"ALL REGION": "All Region", "GLOBAL": "Region Global", "INDONESIA": "Region Indonesia", "INDO": "Region Indonesia", "ID": "Region Indonesia",
+	"MALAYSIA": "Region Malaysia", "SINGAPORE": "Region Singapore", "PHILIPPINES": "Region Philippines",
+	"THAILAND": "Region Thailand", "VIETNAM": "Region Vietnam",
+}
+
+// regionGroups menyusun ulang kelompok menjadi satu per wilayah, bila setiap
+// kelompok menyebut wilayahnya dan wilayahnya lebih dari satu. Selain itu nil,
+// supaya halaman tetap memakai tab biasa (wilayah tidak pernah ditebak).
+func regionGroups(groups []ProductGroup) []ProductGroup {
+	var out []ProductGroup
+	idx := map[string]int{}
+	for _, g := range groups {
+		open := strings.LastIndex(g.Name, "(")
+		if open < 0 || !strings.HasSuffix(g.Name, ")") {
+			return nil
+		}
+		title, ok := regions[strings.TrimSpace(g.Name[open+1:len(g.Name)-1])]
+		if !ok {
+			return nil
+		}
+		i, ok := idx[title]
+		if !ok {
+			i = len(out)
+			idx[title] = i
+			out = append(out, ProductGroup{Name: title, Key: g.Key})
+		}
+		out[i].Products = append(out[i].Products, g.Products...)
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	for _, g := range out {
+		slices.SortStableFunc(g.Products, func(a, b ProductView) int { return cmp.Compare(a.Price, b.Price) })
+	}
+	// Yang berlaku di semua wilayah tampil dulu.
+	rank := func(g ProductGroup) int {
+		switch g.Name {
+		case "All Region":
+			return 0
+		case "Region Global":
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(out, func(a, b ProductGroup) int { return cmp.Compare(rank(a), rank(b)) })
 	return out
 }
 
@@ -173,6 +257,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		meta.Title = svc.Name + " - Bayar Tagihan"
 		meta.Description = "Bayar tagihan " + svc.Name + " di " + profil.ApplicationName + ". " + desc
 	}
+	groups := groupProducts(products)
 	user := currentUser(c)
 	defName, defWA, defEmail := "", "", ""
 	if user != nil {
@@ -180,7 +265,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	}
 	return page(c, "toko/service", meta, web.Map{
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
-		"Groups": groupProducts(products), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
+		"Groups": groups, "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),

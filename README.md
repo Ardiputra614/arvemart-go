@@ -16,6 +16,7 @@ Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE 
 - Warna mengikuti logo (biru tua, cyan, kuning): token `--color-*` di `resources/css/app.css`. Admin dan blog memakai tema terang sendiri.
 - Beranda: banner tampil utuh (tidak dipotong), kartu Populer ringkas, tab kategori, dan kartu layanan 3 kolom di HP. "Tampilkan lainnya" menambah kartu di bawah tanpa pindah posisi. HP punya menu bawah (Topup, Cari, Cek Transaksi, Akun).
 - Banner (Admin → Banner) tampil di beranda; tanpa banner dipakai `public/banner-bawaan.jpg`. Halaman layanan memakai latar tenang: logo layanan yang dikaburkan dan diredupkan.
+- Pilih Nominal memakai tab per nama game dari provider. Bila satu layanan berisi beberapa wilayah yang tertulis di nama itu, misalnya "(Indonesia)" dan "(Global)", nominal tampil berurutan dengan judul wilayah. Pass dan keanggotaan (dikenali dari nama produk) dipisah dengan judul "Item Spesial".
 - Di HP, deskripsi layanan ada di tab Keterangan, dan catatan layanan (misalnya "pastikan nomor benar") tampil di bawah isian akun.
 - Layanan tanpa logo tampil sebagai kotak berwarna berisi inisial (unggah logo di Admin → Services). Kartu "Populer" hanya muncul bila ada layanan yang ditandai populer.
 - Link CSS/JS berisi versi isi file (`?v=…`, dari ARVES GO), jadi tampilan baru langsung terpakai setelah deploy. Di HP, bilah "Pesan Sekarang" muncul setelah nominal dipilih.
