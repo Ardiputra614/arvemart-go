@@ -126,7 +126,7 @@
             <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
               {{range $s := $g.Sections}}
               {{with $s.Title}}<h4 class="col-span-full m-0 mt-1 text-xs font-bold text-gray-300 md:text-sm">{{.}}</h4>{{end}}
-              {{range $s.Products}}{{template "components/nominal" dict "P" . "Logo" $.Logo "Old" (print (old $ "product_id"))}}{{end}}
+              {{range $s.Products}}{{template "components/nominal" dict "P" . "Icon" $.Icon "Old" (print (old $ "product_id"))}}{{end}}
               {{end}}
             </div>
             {{end}}
@@ -138,7 +138,7 @@
             <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4" data-tab-panel="{{$g.Key}}">
               {{range $s := $g.Sections}}
               {{with $s.Title}}<h4 class="col-span-full m-0 mt-1 text-xs font-bold text-gray-300 md:text-sm">{{.}}</h4>{{end}}
-              {{range $s.Products}}{{template "components/nominal" dict "P" . "Logo" $.Logo "Old" (print (old $ "product_id"))}}{{end}}
+              {{range $s.Products}}{{template "components/nominal" dict "P" . "Icon" $.Icon "Old" (print (old $ "product_id"))}}{{end}}
               {{end}}
             </div>
             {{end}}
