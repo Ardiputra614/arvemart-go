@@ -253,7 +253,7 @@ func TestAdminPagesRender(t *testing.T) {
 		"/admin/categories": "Games", "/admin/categories/create": "Tambah kategori", "/admin/providers": "vipreseller", "/admin/providers/create": "Tambah provider",
 		"/admin/payment-method": "QRIS", "/admin/payment-method/new": "Kode metode", "/admin/users": "admin@toko.id", "/admin/users/new": "Tambah User",
 		"/admin/transaction": tr.OrderID, "/admin/transaction/" + tr.OrderID: "Detail Transaksi", "/admin/vouchers": "Voucher", "/admin/vouchers/create": "Tipe diskon",
-		"/admin/banners": "Banner", "/admin/banners/new": "Gambar", "/admin/faq": "FAQ", "/admin/faq/create": "Pertanyaan",
+		"/admin/reviews": "Ulasan", "/admin/banners": "Banner", "/admin/banners/new": "Gambar", "/admin/faq": "FAQ", "/admin/faq/create": "Pertanyaan",
 		"/admin/profil-aplikasi": "Syarat &amp; Ketentuan", "/admin/profile": "Password saat ini", "/admin/monitor": "Job Monitor",
 		"/admin/monitor?tab=stats": "Retry Statistics", "/admin/monitor?tab=retry": "Retry Jobs", "/admin/monitor/" + tr.OrderID: "Job Details",
 		"/admin/whatsapp": "Status perangkat", "/admin/topup": "Mobile Legends", "/admin/topup/mobile-legends": "86 Diamonds",

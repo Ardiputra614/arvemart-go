@@ -482,3 +482,18 @@ type Transaction struct {
 
 // TableName memakai nama tabel lama.
 func (Transaction) TableName() string { return "transactions" }
+
+// ServiceReview adalah ulasan pembeli untuk satu layanan. Name sudah
+// disamarkan saat disimpan.
+type ServiceReview struct {
+	database.Model
+	ServiceID     int64  `db:"service_id" json:"service_id"`
+	TransactionID int64  `db:"transaction_id" json:"transaction_id"`
+	Name          string `db:"name" json:"name"`
+	Rating        int    `db:"rating" json:"rating"`
+	Comment       string `db:"comment" json:"comment"`
+	IsHidden      bool   `db:"is_hidden" json:"is_hidden"`
+}
+
+// TableName memakai tabel baru ARVES GO.
+func (ServiceReview) TableName() string { return "service_reviews" }

@@ -129,6 +129,7 @@ type Detail struct {
 	CustomerName, WaPembeli, Email                    string
 	IpaymuReference                                   string
 	ShowPay                                           bool
+	Review                                            ReviewForm
 }
 
 // parseStatus sama dengan parseStatus di halaman detail Next.
@@ -237,6 +238,7 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 		}
 		d.Desc = descView(deref(t.DigiflazzResponse))
 	}
+	d.Review = reviewForm(c, t)
 	if d.Status == "pending" {
 		switch d.PaymentType {
 		case "qris":

@@ -34,11 +34,15 @@ func (a *Admin) Panel() *panel.Panel {
 	})
 	// Provider dipakai transaksi lama, jadi hanya bisa dinonaktifkan.
 	auth.Define("providers.delete", func(*web.Context, int64, any) bool { return false })
+	// Ulasan hanya datang dari pembeli; admin hanya bisa menyembunyikan.
+	auth.Define("reviews.create", func(*web.Context, int64, any) bool { return false })
+	auth.Define("reviews.delete", func(*web.Context, int64, any) bool { return false })
 
 	p := panel.New(a.App, panel.Config{Title: "AdminPanel", Home: "/admin/dashboard"})
 	add := map[string]func(*panel.Panel, NavItem){
 		"/admin/categories": a.panelKategori, "/admin/faq": a.panelFAQ, "/admin/providers": a.panelProvider,
 		"/admin/vouchers": a.panelVoucher, "/admin/blog/categories": a.panelKategoriBlog,
+		"/admin/reviews": a.panelUlasan,
 	}
 	for _, n := range navItems {
 		switch fn := add[n.Href]; {
@@ -204,6 +208,44 @@ func (a *Admin) diskon(ctx context.Context, ids []int64) (map[int64]string, erro
 		if v.DiscountType == "percentage" {
 			out[v.ID] = ftoa(v.DiscountValue) + "%"
 		}
+	}
+	return out, err
+}
+
+func (a *Admin) panelUlasan(p *panel.Panel, n NavItem) {
+	panel.Add(p, panel.Resource[models.ServiceReview]{
+		Slug: slugOf(n), Label: "Ulasan", Icon: "inbox", PerPage: 25,
+		Table: []*panel.Column{panel.Computed("Layanan", a.layananUlasan), panel.Text("name").Label("Pembeli").Searchable(),
+			panel.Text("rating").Label("Bintang").Sortable(), panel.Text("comment").Label("Ulasan").Searchable(),
+			panel.Bool("is_hidden").Label("Disembunyikan"), panel.Date("created_at").Label("Dikirim").Sortable()},
+		Form: []*panel.Field{
+			panel.Toggle("is_hidden").Label("Sembunyikan").Help("Ulasan yang disembunyikan tidak tampil dan tidak dihitung di toko. Isinya tidak bisa diubah."),
+		},
+	})
+}
+
+// layananUlasan menulis nama layanan tiap ulasan.
+func (a *Admin) layananUlasan(ctx context.Context, ids []int64) (map[int64]string, error) {
+	in := make([]any, len(ids))
+	for i, id := range ids {
+		in[i] = id
+	}
+	rows, err := database.For[models.ServiceReview](a.App.DB).WhereIn("id", in...).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sids := make([]any, len(rows))
+	for i, r := range rows {
+		sids[i] = r.ServiceID
+	}
+	services, err := database.For[models.Service](a.App.DB).WithTrashed().WhereIn("id", sids...).Get(ctx)
+	names := map[int64]string{}
+	for _, s := range services {
+		names[s.ID] = s.Name
+	}
+	out := map[int64]string{}
+	for _, r := range rows {
+		out[r.ID] = names[r.ServiceID]
 	}
 	return out, err
 }
