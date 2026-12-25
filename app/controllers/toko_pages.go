@@ -15,6 +15,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 	qrcode "github.com/skip2/go-qrcode"
 
+	"arvemart-go/app/konten"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 )
@@ -167,7 +168,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		Title:       svc.Name + " - Top Up Murah, Cepat & Aman",
 		Description: "Top up " + svc.Name + " di " + profil.ApplicationName + ". " + desc,
 		Canonical:   h.App.Config.URL + path,
-		Image:       deref(svc.Logo),
+		Image:       konten.URLPenuh(h.App.Config.URL, deref(svc.Logo)),
 	}
 	if pasca {
 		meta.Title = svc.Name + " - Bayar Tagihan"
@@ -185,7 +186,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
 		"DualInput": svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat),
-		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": knJSONLD(productJSONLD(h.App.Config.URL+path, svc, products)),
+		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": knJSONLD(productJSONLD(h.App.Config.URL, path, svc, products)),
 	})
 }
 
@@ -198,9 +199,10 @@ func coverImage(ctx context.Context) string {
 }
 
 // productJSONLD membuat data terstruktur Product + AggregateOffer untuk SEO.
-func productJSONLD(url string, s models.Service, ps []models.Product) map[string]any {
+func productJSONLD(base, path string, s models.Service, ps []models.Product) map[string]any {
+	url := base + path
 	ld := map[string]any{"@context": "https://schema.org", "@type": "Product", "name": s.Name, "url": url}
-	if logo := deref(s.Logo); logo != "" {
+	if logo := konten.URLPenuh(base, deref(s.Logo)); logo != "" {
 		ld["image"] = logo
 	}
 	if d := deref(s.Description); d != "" {

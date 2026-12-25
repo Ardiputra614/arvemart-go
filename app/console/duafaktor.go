@@ -17,6 +17,7 @@ import (
 // Register mendaftarkan semua perintah aplikasi.
 func Register(app *foundation.App) {
 	app.Command("admin:2fa-mati", twoFactorOff)
+	app.Command("gambar:r2", pindahR2)
 }
 
 // twoFactorOff mematikan verifikasi dua langkah satu akun, untuk admin yang

@@ -18,6 +18,7 @@ import (
 	"arvemart-go/app/console"
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/providers"
+	"arvemart-go/app/services/gambar"
 	"arvemart-go/app/services/toko"
 	_ "arvemart-go/database/migrations"
 	_ "arvemart-go/database/seeders"
@@ -60,6 +61,9 @@ func newApp() (*foundation.App, error) {
 	// public/ads.txt (verifikasi penerbit iklan).
 	for _, name := range []string{"favicon.ico", "ads.txt"} {
 		app.Router.File("/"+name, publicFS, name).Name("root." + name)
+	}
+	if kurang := gambar.Kurang(); kurang != nil {
+		app.Logger.Warn("R2 belum dipakai karena variabelnya belum lengkap", "kurang", strings.Join(kurang, ", "))
 	}
 	routes.Web(app)
 	routes.Bungkus(app)

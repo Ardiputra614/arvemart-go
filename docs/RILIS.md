@@ -34,6 +34,7 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `MAIL_DRIVER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP email verifikasi dan reset | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`/`APP_PASSWORD_GMAIL`, `SYSTEM_EMAIL` |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | sama dengan Next | sama |
 | `CLOUDINARY_FOLDER` | tidak ada | opsional, bawaan `arvemart` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | tidak ada | opsional; gambar di Cloudflare R2, lihat [R2.md](R2.md) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_GAGAL`, `TELEGRAM_CHAT_GANGGUAN` | opsional | sama |
 
 Tidak dipakai lagi: `SECRET_KEY`, `SECRET_JWT`, `REDIS_URL`, `COOKIE_DOMAIN`, `NEXT_PUBLIC_*`, `FRONTEND_URL`, `WA_ENGINE_URL`.
@@ -130,7 +131,7 @@ Database tidak diubah bentuknya, jadi rollback cukup mengganti aplikasi:
 1. Hentikan arvemart-go (tunggu sampai berhenti sendiri supaya order yang sedang dikirim tersimpan).
 2. **Bila `time:utc` sudah dijalankan**, geser waktu kembali ke WIB sebelum Next jalan: hapus penandanya (`DELETE FROM arves_flags WHERE name = 'utc_times'`), lalu `./arvemart time:utc --from=-07:00 --yes`. Data yang ditulis arvemart-go (UTC) ikut digeser ke WIB, sesuai cara Next membaca MySQL.
 3. Jalankan lagi aplikasi Next dengan `.env` lamanya. Tabel tambahan (`migrations`, `schedule_locks`, `arves_flags`, `user_sessions`, `jobs`) dan index baru tidak mengganggu Next dan boleh dibiarkan.
-4. Pengguna masuk ulang di Next (cookie sesi ARVES tidak dibaca Next).
+4. Pengguna masuk ulang di Next (cookie sesi ARVES tidak dibaca Next). Gambar yang sudah disimpan di R2 (alamat `/uploads/...`) tidak bisa dibuka Next; unggah ulang atau kembalikan alamat lamanya dari keluaran `gambar:r2`.
 5. Pesanan yang dibuat selama arvemart-go berjalan tetap ada di tabel `transactions` yang sama; yang masih `pending`/`processing` diproses job Next seperti biasa.
 
 Selama masa uji coba, simpan backup dari langkah 3 sampai yakin tidak perlu kembali.
