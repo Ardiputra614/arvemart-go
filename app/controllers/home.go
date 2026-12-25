@@ -147,7 +147,7 @@ func activeBanners(ctx context.Context) []BannerView {
 		if img == "" {
 			continue
 		}
-		out = append(out, BannerView{ID: b.ID, Title: b.Title, Img: UkuranGambar(img, 1280, 720) + "?v=" + strconv.FormatInt(b.ID, 10), Link: deref(b.Link)})
+		out = append(out, BannerView{ID: b.ID, Title: b.Title, Img: UkuranGambar(img, 1280, 0) + "?v=" + strconv.FormatInt(b.ID, 10), Link: deref(b.Link)})
 	}
 	return out
 }

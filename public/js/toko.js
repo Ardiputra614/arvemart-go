@@ -469,4 +469,15 @@
   document.addEventListener("DOMContentLoaded", pasang);
   document.addEventListener("arvesnav:before-swap", function () { pembersih.splice(0).forEach(function (fn) { fn(); }); });
   document.addEventListener("arvesnav:load", pasang);
+
+  // "Tampilkan lainnya": halaman berikutnya memuat semua kartu sampai halaman
+  // itu, jadi cukup tetap di posisi gulir supaya kartu baru muncul di bawah.
+  var tahan = null;
+  document.addEventListener("click", function (e) {
+    tahan = e.target.closest && e.target.closest("a[data-lanjut]") ? window.scrollY : null;
+  }, true);
+  document.addEventListener("arvesnav:load", function () {
+    if (tahan !== null) window.scrollTo({ top: tahan, behavior: "instant" });
+    tahan = null;
+  });
 })();

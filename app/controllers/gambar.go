@@ -11,7 +11,7 @@ import (
 // URL selain Cloudinary, SVG, dan URL yang sudah bertransformasi dibiarkan.
 //
 // tinggi 0 = hanya perkecil selebar lebar (tidak pernah diperbesar);
-// tinggi > 0 = potong pas lebar x tinggi (banner).
+// tinggi > 0 = potong pas lebar x tinggi.
 func UkuranGambar(u string, lebar, tinggi int) string {
 	const tanda = "/image/upload/"
 	i := strings.Index(u, tanda)

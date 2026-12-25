@@ -1,8 +1,8 @@
 {{.JSONLD}}
 <div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
   {{/* Latar tenang: logo layanan yang dikaburkan dan diredupkan, bukan banner promo. */}}
-  <div class="cover-empty relative h-24 overflow-hidden md:h-40" aria-hidden="true">
-    {{if .Logo}}<img src="{{gambar .Logo 240}}" alt="" class="h-full w-full scale-125 object-cover opacity-60 blur-md">{{end}}
+  <div class="cover-empty relative h-24 overflow-hidden md:mx-auto md:h-40 md:max-w-7xl md:rounded-b-2xl" aria-hidden="true">
+    {{if .Logo}}<img src="{{gambar .Logo 240}}" alt="" class="h-full w-full scale-125 object-cover opacity-60 blur-md md:opacity-40 md:blur-2xl">{{end}}
     <div class="absolute inset-0 bg-linear-to-t from-page to-transparent"></div>
   </div>
   <div class="container mx-auto max-w-7xl px-4">

@@ -14,7 +14,7 @@ Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE 
 ## Tampilan toko
 
 - Warna mengikuti logo (biru tua, cyan, kuning): token `--color-*` di `resources/css/app.css`. Admin dan blog memakai tema terang sendiri.
-- Beranda: banner lebar, kartu Populer ringkas, tab kategori, dan kartu layanan 3 kolom di HP. HP punya menu bawah (Topup, Cari, Cek Transaksi, Akun).
+- Beranda: banner tampil utuh (tidak dipotong), kartu Populer ringkas, tab kategori, dan kartu layanan 3 kolom di HP. "Tampilkan lainnya" menambah kartu di bawah tanpa pindah posisi. HP punya menu bawah (Topup, Cari, Cek Transaksi, Akun).
 - Banner (Admin → Banner) tampil di beranda; tanpa banner dipakai `public/banner-bawaan.jpg`. Halaman layanan memakai latar tenang: logo layanan yang dikaburkan dan diredupkan.
 - Di HP, deskripsi layanan ada di tab Keterangan, dan catatan layanan (misalnya "pastikan nomor benar") tampil di bawah isian akun.
 - Layanan tanpa logo tampil sebagai kotak berwarna berisi inisial (unggah logo di Admin → Services). Kartu "Populer" hanya muncul bila ada layanan yang ditandai populer.
