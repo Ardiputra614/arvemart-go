@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path"
@@ -14,6 +15,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/services/cloudinary"
+	"arvemart-go/app/services/gambar"
 )
 
 // Batas upload sama dengan lib/upload.ts: 5 MB, gambar JPG/PNG/WEBP/GIF.
@@ -22,23 +24,16 @@ const maxUpload = 5 << 20
 
 var imageRules = web.UploadRules{MaxSize: maxUpload, Types: []string{"image/jpeg", "image/png", "image/webp", "image/gif"}}
 
-func uploadDirFromEnv() string {
-	if d := strings.TrimSpace(os.Getenv("UPLOAD_DIR")); d != "" {
-		return d
-	}
-	return filepath.Join("storage", "uploads")
-}
-
 // image adalah gambar yang sudah disimpan.
 type image struct {
 	URL      string
-	PublicID string // kosong untuk simpanan lokal
+	PublicID string // kosong untuk R2 dan simpanan lokal
 }
 
 // upload menyimpan file dari field form: isi file dicek dengan
-// web.UploadRules (tipe asli dan ukuran), lalu dikirim ke Cloudinary ke
-// folder "{folder}/{tahun}/{bulan}". Jika Cloudinary belum diatur, file
-// disimpan di UploadDir dan disajikan di /uploads/..., seperti Next.
+// web.UploadRules (tipe asli dan ukuran), lalu disimpan ke folder
+// "{folder}/{tahun}/{bulan}": di R2 bila diatur, kalau tidak di Cloudinary,
+// kalau tidak di UploadDir. R2 dan UploadDir disajikan di /uploads/....
 func (a *Admin) upload(c *web.Context, field, folder string) (image, error) {
 	tmp, err := os.MkdirTemp("", "arvemart-upload-")
 	if err != nil {
@@ -54,6 +49,20 @@ func (a *Admin) upload(c *web.Context, field, folder string) (image, error) {
 		return image{}, err
 	}
 	saved := filepath.Join(tmp, name)
+	now := time.Now()
+	rel := path.Join(folder, now.Format("2006"), now.Format("01"), name)
+	if disk := a.R2(); disk != nil {
+		f, err := os.Open(saved)
+		if err != nil {
+			return image{}, err
+		}
+		defer f.Close()
+		if err := disk.Put(rel, f); err != nil {
+			a.log().Warn("[UPLOAD] gagal ke R2", "error", err)
+			return image{}, fail(http.StatusBadGateway, "Upload gagal. Coba lagi sebentar lagi.")
+		}
+		return image{URL: "/uploads/" + rel}, nil
+	}
 	cloud := a.Cloud()
 	if cloud.Configured() {
 		data, err := os.ReadFile(saved)
@@ -72,8 +81,6 @@ func (a *Admin) upload(c *web.Context, field, folder string) (image, error) {
 		}
 		return image{URL: res.URL, PublicID: res.PublicID}, nil
 	}
-	now := time.Now()
-	rel := path.Join(folder, now.Format("2006"), now.Format("01"), name)
 	dst := filepath.Join(a.UploadDir, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 		return image{}, err
@@ -148,6 +155,11 @@ func (a *Admin) removeImage(ctx context.Context, url, publicID string) {
 		return
 	}
 	if rel, ok := strings.CutPrefix(url, "/uploads/"); ok {
+		if disk := a.R2(); disk != nil {
+			if err := disk.Delete(rel); err != nil {
+				a.log().Warn("[UPLOAD] gagal hapus gambar di R2", "file", rel, "error", err)
+			}
+		}
 		root, err := os.OpenRoot(a.UploadDir)
 		if err != nil {
 			return
@@ -157,11 +169,31 @@ func (a *Admin) removeImage(ctx context.Context, url, publicID string) {
 	}
 }
 
-// Uploads menyajikan gambar lokal di /uploads/... (tanpa daftar folder).
+// Uploads menyajikan gambar R2 dan lokal di /uploads/... (tanpa daftar
+// folder). Dengan R2 diatur, R2 dibaca dulu; file lama yang belum
+// dipindahkan tetap dibaca dari UploadDir.
 func (a *Admin) Uploads(c *web.Context) error {
 	rel := strings.TrimPrefix(c.Request.URL.Path, "/uploads/")
 	if rel == "" || strings.HasSuffix(rel, "/") {
 		return web.Abort(http.StatusNotFound, "Not Found")
+	}
+	var remote error
+	if disk, typ := a.R2(), gambar.Tipe(rel); disk != nil && typ != "" {
+		var body io.ReadCloser
+		if body, remote = disk.Open(rel); remote == nil {
+			defer body.Close()
+			c.SetHeader("Cache-Control", "public, max-age=2592000")
+			c.SetHeader("Content-Type", typ)
+			c.SetHeader("X-Content-Type-Options", "nosniff")
+			if typ == "image/svg+xml" {
+				c.SetHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+			}
+			_, err := io.Copy(c.Response, body)
+			return err
+		}
+		if !errors.Is(remote, os.ErrNotExist) {
+			a.log().Warn("[UPLOAD] gagal baca dari R2", "file", rel, "error", remote)
+		}
 	}
 	root, err := os.OpenRoot(a.UploadDir)
 	if err != nil {

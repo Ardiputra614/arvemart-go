@@ -23,12 +23,14 @@ import (
 	"github.com/Ardiputra614/arves-go/auth"
 	"github.com/Ardiputra614/arves-go/foundation"
 	"github.com/Ardiputra614/arves-go/seo"
+	"github.com/Ardiputra614/arves-go/storage"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/cachedata"
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/cloudinary"
+	"arvemart-go/app/services/gambar"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/wa"
 )
@@ -42,7 +44,9 @@ type Admin struct {
 	// Cloud dan WA membuat klien dari env; tes bisa menggantinya.
 	Cloud func() *cloudinary.Client
 	WA    func() *wa.Client
-	// UploadDir menyimpan gambar saat Cloudinary belum diatur (bawaan
+	// R2 memberi disk Cloudflare R2, atau nil bila R2_* belum diatur.
+	R2 func() *storage.S3
+	// UploadDir menyimpan gambar saat R2 dan Cloudinary belum diatur (bawaan
 	// storage/uploads, disajikan di /uploads/...), seperti public/uploads
 	// di Next.
 	UploadDir string
@@ -55,8 +59,9 @@ func New(app *foundation.App, svc *toko.Service, guard *auth.Guard) *Admin {
 	return &Admin{
 		App: app, Svc: svc, Guard: guard,
 		Cloud:     cloudinary.FromEnv,
+		R2:        gambar.R2,
 		WA:        func() *wa.Client { return wa.FromEnv(app.Logger) },
-		UploadDir: uploadDirFromEnv(),
+		UploadDir: gambar.UploadDir(),
 	}
 }
 
