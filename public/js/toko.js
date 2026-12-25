@@ -408,7 +408,9 @@
       timer = setInterval(tick, 1000);
     }
     countdown();
-    if (box.dataset.terminal === "1") { setLive(false); return; }
+    // Pesanan yang sudah selesai tidak perlu dipantau lagi, supaya form ulasan
+    // tidak tertimpa pembaruan saat sedang diketik.
+    if (box.dataset.terminal === "1" || isTerminal()) { setLive(false); return; }
     es = listen("order." + id, "order_update", function () { refresh(true); }, setLive);
     poll = setInterval(function () { if (!live) refresh(true); }, 7000);
   }

@@ -258,6 +258,10 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		meta.Description = "Bayar tagihan " + svc.Name + " di " + profil.ApplicationName + ". " + desc
 	}
 	groups := groupProducts(products)
+	reviews, err := serviceReviews(ctx, svc.ID)
+	if err != nil {
+		return err
+	}
 	user := currentUser(c)
 	defName, defWA, defEmail := "", "", ""
 	if user != nil {
@@ -265,7 +269,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	}
 	return page(c, "toko/service", meta, web.Map{
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
-		"Groups": groups, "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
+		"Reviews": reviews, "Groups": groups, "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),

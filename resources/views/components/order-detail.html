@@ -144,6 +144,31 @@
 {{end}}
 {{end}}
 
+{{if $d.Review.Show}}
+<div class="mb-6 rounded-xl bg-gray-800 p-6">
+  <h2 class="mt-0 mb-2 text-base font-semibold">Beri ulasan</h2>
+  <form method="post" action="/history/{{$d.OrderID}}/review" class="space-y-3">
+    {{csrf_field .}}
+    <fieldset class="m-0 flex flex-row-reverse justify-end gap-1 border-0 p-0">
+      <legend class="sr-only">Jumlah bintang</legend>
+      {{range $d.Review.Stars}}<input type="radio" id="bintang-{{.}}" name="rating" value="{{.}}" class="peer sr-only" required>
+      <label for="bintang-{{.}}" class="cursor-pointer text-3xl leading-none text-gray-600 peer-checked:text-accent peer-focus-visible:underline" title="{{.}} bintang"><span aria-hidden="true">★</span><span class="sr-only">{{.}} bintang</span></label>
+      {{end}}
+    </fieldset>
+    <label class="block text-sm text-gray-400" for="ulasan">Ulasan (boleh dikosongkan)</label>
+    <textarea id="ulasan" name="comment" rows="3" maxlength="500" class="field" placeholder="Ceritakan pengalaman kamu"></textarea>
+    <p class="m-0 text-xs text-gray-500">Nama kamu tampil disamarkan di halaman layanan.</p>
+    <button class="w-full cursor-pointer rounded-lg border-0 bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700">Kirim Ulasan</button>
+  </form>
+</div>
+{{else}}{{with $d.Review.Done}}
+<div class="mb-6 rounded-xl bg-gray-800 p-6">
+  <h2 class="mt-0 mb-2 text-base font-semibold">Ulasan kamu</h2>
+  <p class="m-0 text-accent">{{.Rating}} ★</p>
+  {{with .Comment}}<p class="mt-2 mb-0 text-sm break-words whitespace-pre-wrap text-gray-300">{{.}}</p>{{end}}
+</div>
+{{end}}{{end}}
+
 <div class="rounded-xl bg-gray-800 p-6">
   <h2 class="mt-0 mb-4 border-b border-gray-700 pb-3 text-base font-semibold">Informasi Transaksi</h2>
   <div class="space-y-3">

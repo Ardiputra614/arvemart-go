@@ -103,6 +103,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 	r.Group("", func(g *router.Router) {
 		g.Use(strict)
 		g.Post("/history/{orderid}/retry", pages.Retry).Name("history.retry")
+		g.Post("/history/{orderid}/review", pages.Review).Name("history.review")
 		g.Post("/transaction/{orderid}/expire", api.Expire).Name("transaction.expire")
 		g.Post("/{slug}", pages.Order).Name("service.order")
 		g.Post("/{slug}/pascabayar", pages.Order).Name("service.pasca.order")
