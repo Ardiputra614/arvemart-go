@@ -68,7 +68,7 @@ Migrasi `2026_12_21_000001_index_kueri_utama` (hanya menambah index, dilewati bi
 
 Kompresi gzip aktif untuk HTML, CSS, JS, JSON, XML dan SVG di atas 1 KB (`middleware.Compress` ARVES GO); matikan dengan `COMPRESS=false` bila reverse proxy sudah mengompres. Gambar katalog memakai `loading="lazy"` dan ukuran tetap (atau wadah berukuran tetap) supaya tata letak tidak bergeser.
 
-Gambar Cloudinary diminta sesuai ukuran tampil (`app/controllers/gambar.go`: kartu layanan 400 px, logo populer 112 px, banner 1280x720). Sebelumnya file asli yang dikirim, karena parameter `?f_auto,...` di akhir URL tidak dikenali Cloudinary.
+Gambar Cloudinary diminta sesuai ukuran tampil (`app/controllers/gambar.go`: kartu layanan 400 px, logo populer 112 px, banner selebar 1280 px tanpa dipotong). Sebelumnya file asli yang dikirim, karena parameter `?f_auto,...` di akhir URL tidak dikenali Cloudinary.
 
 ## Cache tampilan
 

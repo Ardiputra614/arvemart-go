@@ -1,0 +1,21 @@
+{{- with .P -}}
+{{if .Available}}
+<label class="product" title="{{.Name}}">
+  <input type="radio" name="product_id" value="{{.ID}}" class="sr-only" required {{if eq $.Old (print .ID)}}checked{{end}}
+    data-price="{{.Price}}" data-name="{{.Name}}" data-type="{{.Type}}" data-min="{{.Min}}" data-max="{{.Max}}">
+  <span class="tick">✓</span>
+  <span class="product-name">{{.Name}}</span>
+  <span class="mt-auto flex items-center gap-2">
+    {{with $.Logo}}<img src="{{gambar . 64}}" alt="" width="28" height="28" class="h-7 w-7 shrink-0 rounded-md object-cover" loading="lazy">{{end}}
+    <span class="text-sm font-extrabold text-accent md:text-lg">{{rp .Price}}</span>
+  </span>
+  <span class="product-foot"><span class="product-badge">{{template "components/icon" dict "N" "zap" "C" "h-3 w-3 text-accent"}} Otomatis</span></span>
+</label>
+{{else}}
+<div class="product-off" title="{{.Name}}">
+  <span class="absolute top-2 right-2 rounded-full bg-red-500/20 px-2 py-1 text-xs font-medium text-red-400">TIDAK AKTIF</span>
+  <span class="mb-2 line-clamp-3 block text-xs font-bold break-words text-gray-400 md:text-sm">{{.Name}}</span>
+  <span class="mt-auto block text-sm font-bold text-gray-500 md:text-lg">{{rp .Price}}</span>
+</div>
+{{end}}
+{{- end -}}

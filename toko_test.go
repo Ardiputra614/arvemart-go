@@ -117,7 +117,7 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 		`"@type":"AggregateOffer"`, "86 Diamonds", "5 Diamonds", "Zone ID", "Pilih Nominal", "Metode Pembayaran",
 		"QRIS", "BCA VA", "Virtual Account", "Pesan Sekarang", "Masukkan User ID dan Zone ID").
 		AssertDontSee("Habis", "Mati")
-	c.Get("/token-pln").AssertOK().AssertSee("Cek PLN", "Data PLN", "PLN</div>")
+	c.Get("/token-pln").AssertOK().AssertSee("Cek PLN", "Data PLN")
 	// Tanpa logo: kotak inisial, latar polos tanpa banner promo, link berversi.
 	c.Get("/instagram-followers").AssertOK().AssertSee(">IF</div>", "/assets/app.css?v=").AssertDontSee("banner-bawaan")
 	c.Get("/mobile-legends/pascabayar").AssertOK().AssertSee("Bayar Tagihan", `/mobile-legends/pascabayar`)

@@ -1,14 +1,15 @@
 <h1 class="sr-only">{{.Profil.ApplicationName}}: top up game, pulsa dan bayar tagihan</h1>
 
 <div class="md:p-6">
-  <section aria-label="Promo">
+  <section aria-label="Promo" class="md:mx-auto md:max-w-4xl">
+    {{/* Gambar tampil utuh sesuai rasionya; semua slide bertumpuk di satu sel grid. */}}
     {{if .Banners}}
-    <div class="relative aspect-[3/1] w-full overflow-hidden md:rounded-2xl" data-carousel>
+    <div class="relative grid w-full grid-cols-1 overflow-hidden md:rounded-2xl" data-carousel>
       {{range $i, $b := .Banners}}
-      <div class="absolute inset-0 transition-opacity duration-700 {{if eq $i 0}}z-10 opacity-100{{else}}z-0 opacity-0{{end}}" data-slide>
-        {{if $b.Link}}<a href="{{$b.Link}}" class="block h-full w-full">{{end}}
+      <div class="relative col-start-1 row-start-1 self-center transition-opacity duration-700 {{if eq $i 0}}z-10 opacity-100{{else}}z-0 opacity-0{{end}}" data-slide>
+        {{if $b.Link}}<a href="{{$b.Link}}" class="block">{{end}}
         <img src="{{$b.Img}}" alt="{{if $b.Title}}{{$b.Title}}{{else}}banner{{end}}" width="1600" height="900"
-          class="h-full w-full object-cover object-center" {{if eq $i 0}}fetchpriority="high"{{else}}loading="lazy"{{end}}>
+          class="block h-auto w-full" {{if eq $i 0}}fetchpriority="high"{{else}}loading="lazy"{{end}}>
         {{if $b.Title}}<div class="absolute inset-0 flex items-end bg-black/30 p-4"><p class="m-0 text-lg font-semibold text-white drop-shadow md:text-2xl">{{$b.Title}}</p></div>{{end}}
         {{if $b.Link}}</a>{{end}}
       </div>
@@ -21,7 +22,7 @@
     </div>
     {{else}}
     <img src="{{asset "banner-bawaan.jpg"}}" alt="Top up game instan di {{.Profil.ApplicationName}}" width="1280" height="720" fetchpriority="high"
-      class="aspect-[3/1] w-full object-cover md:rounded-2xl">
+      class="block h-auto w-full md:rounded-2xl">
     {{end}}
   </section>
   <div class="grad-line" aria-hidden="true"></div>
@@ -69,7 +70,7 @@
   </div>
   {{if .HasMore}}
   <div class="mt-6 text-center">
-    <a href="/?kategori={{.Selected}}&amp;page={{.NextPage}}#layanan" class="inline-block rounded-full border border-line bg-panel px-6 py-2.5 text-sm font-semibold text-white no-underline">Tampilkan lainnya</a>
+    <a href="/?kategori={{.Selected}}&amp;page={{.NextPage}}#layanan" data-lanjut class="inline-block rounded-full border border-line bg-panel px-6 py-2.5 text-sm font-semibold text-white no-underline">Tampilkan lainnya</a>
   </div>
   {{end}}
   {{else}}
