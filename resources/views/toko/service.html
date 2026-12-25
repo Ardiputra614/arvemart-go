@@ -118,8 +118,11 @@
             <small class="err">{{error . "product_id"}}</small>
             {{if .Regions}}
             {{/* Beda wilayah: semua tampil berurutan dengan judul, bukan tab. */}}
+            <nav class="mb-4 flex gap-2 overflow-x-auto" aria-label="Loncat ke wilayah">
+              {{range $g := .Regions}}<a class="chip chip-off shrink-0" href="#wilayah-{{$g.Key}}">{{$g.Name}}</a>{{end}}
+            </nav>
             {{range $g := .Regions}}
-            <h3 class="mt-0 mb-2 text-sm font-bold text-gray-100 md:text-base">{{$g.Name}}</h3>
+            <h3 id="wilayah-{{$g.Key}}" class="mt-0 mb-2 scroll-mt-20 text-sm md:scroll-mt-32 font-bold text-gray-100 md:text-base">{{$g.Name}}</h3>
             <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
               {{range $s := $g.Sections}}
               {{with $s.Title}}<h4 class="col-span-full m-0 mt-1 text-xs font-bold text-gray-300 md:text-sm">{{.}}</h4>{{end}}

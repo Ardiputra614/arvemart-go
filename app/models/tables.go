@@ -497,3 +497,16 @@ type ServiceReview struct {
 
 // TableName memakai tabel baru ARVES GO.
 func (ServiceReview) TableName() string { return "service_reviews" }
+
+// ServiceMerge mencatat layanan yang digabung ke layanan lain.
+type ServiceMerge struct {
+	database.Model
+	SourceID int64  `db:"source_id" json:"source_id"`
+	TargetID int64  `db:"target_id" json:"target_id"`
+	OldName  string `db:"old_name" json:"old_name"` // nama tujuan sebelum digabung
+	NewName  string `db:"new_name" json:"new_name"`
+	Moved    string `db:"moved" json:"moved"` // JSON produk yang dipindah
+}
+
+// TableName memakai tabel baru ARVES GO.
+func (ServiceMerge) TableName() string { return "service_merges" }

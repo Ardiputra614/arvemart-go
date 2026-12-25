@@ -160,10 +160,15 @@ func (h TokoPages) Review(c *web.Context) error {
 // serviceReviews merangkum ulasan yang tampil: rata-rata, jumlah dan yang
 // terbaru.
 func serviceReviews(ctx context.Context, serviceID int64) (ReviewList, error) {
-	q := func() *database.Query[models.ServiceReview] {
-		return database.For[models.ServiceReview](database.Default()).Where("service_id", serviceID).Where("is_hidden", false)
-	}
 	var out ReviewList
+	// Ulasan layanan yang digabung ke sini ikut tampil.
+	ids, err := toko.MergedIDs(ctx, database.Default(), serviceID)
+	if err != nil {
+		return out, err
+	}
+	q := func() *database.Query[models.ServiceReview] {
+		return database.For[models.ServiceReview](database.Default()).WhereIn("service_id", ids...).Where("is_hidden", false)
+	}
 	count, err := q().Count(ctx)
 	if err != nil || count == 0 {
 		return out, err

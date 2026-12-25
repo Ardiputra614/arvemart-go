@@ -3,7 +3,9 @@ package controllers
 import (
 	"bytes"
 	"cmp"
+	"maps"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -155,37 +157,28 @@ func groupProducts(ps []models.Product) []ProductGroup {
 	return out
 }
 
-// regions adalah tulisan wilayah dalam kurung di akhir nama game dari
-// provider, misalnya "PUBG Mobile (Global)", dan judulnya di toko. Isi kurung
-// lain tidak dianggap wilayah.
-var regions = map[string]string{
-	"ALL REGION": "All Region", "GLOBAL": "Region Global", "INDONESIA": "Region Indonesia", "INDO": "Region Indonesia", "ID": "Region Indonesia",
-	"MALAYSIA": "Region Malaysia", "SINGAPORE": "Region Singapore", "PHILIPPINES": "Region Philippines",
-	"THAILAND": "Region Thailand", "VIETNAM": "Region Vietnam",
-}
-
-// regionGroups menyusun ulang kelompok menjadi satu per wilayah, bila setiap
-// kelompok menyebut wilayahnya dan wilayahnya lebih dari satu. Selain itu nil,
-// supaya halaman tetap memakai tab biasa (wilayah tidak pernah ditebak).
+// regionGroups menyusun ulang kelompok menjadi satu per wilayah, bila ada
+// kelompok yang menyebut wilayahnya dan hasilnya lebih dari satu judul.
+// Kelompok tanpa wilayah tetap memakai namanya sendiri (wilayah tidak pernah
+// ditebak). Selain itu nil, supaya halaman tetap memakai tab biasa.
 func regionGroups(groups []ProductGroup) []ProductGroup {
 	var out []ProductGroup
-	idx := map[string]int{}
+	idx, region := map[string]int{}, map[string]bool{}
 	for _, g := range groups {
-		open := strings.LastIndex(g.Name, "(")
-		if open < 0 || !strings.HasSuffix(g.Name, ")") {
-			return nil
-		}
-		title, ok := regions[strings.TrimSpace(g.Name[open+1:len(g.Name)-1])]
+		_, title, ok := toko.SplitRegion(g.Name)
 		if !ok {
-			return nil
+			title = g.Name
 		}
-		i, ok := idx[title]
-		if !ok {
+		i, seen := idx[title]
+		if !seen {
 			i = len(out)
-			idx[title] = i
+			idx[title], region[title] = i, ok
 			out = append(out, ProductGroup{Name: title, Key: g.Key})
 		}
 		out[i].Products = append(out[i].Products, g.Products...)
+	}
+	if !slices.Contains(slices.Collect(maps.Values(region)), true) {
+		return nil
 	}
 	if len(out) < 2 {
 		return nil
@@ -193,15 +186,17 @@ func regionGroups(groups []ProductGroup) []ProductGroup {
 	for _, g := range out {
 		slices.SortStableFunc(g.Products, func(a, b ProductView) int { return cmp.Compare(a.Price, b.Price) })
 	}
-	// Yang berlaku di semua wilayah tampil dulu.
+	// Nominal utama (tanpa wilayah) dan yang berlaku di semua wilayah dulu.
 	rank := func(g ProductGroup) int {
-		switch g.Name {
-		case "All Region":
+		switch {
+		case !region[g.Name]:
 			return 0
-		case "Region Global":
+		case g.Name == "All Region":
 			return 1
+		case g.Name == "Region Global":
+			return 2
 		}
-		return 2
+		return 3
 	}
 	slices.SortStableFunc(out, func(a, b ProductGroup) int { return cmp.Compare(rank(a), rank(b)) })
 	return out
@@ -218,6 +213,16 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	if err != nil {
 		if !database.IsNotFound(err) {
 			return err
+		}
+		// Link layanan yang sudah digabung diarahkan ke layanan barunya.
+		// 302, bukan 301: gabungan bisa dibatalkan.
+		target, err := toko.MergedSlug(ctx, h.App.DB, slug)
+		if err != nil {
+			return err
+		}
+		if target != "" {
+			http.Redirect(c.Response, c.Request, "/"+url.PathEscape(target), http.StatusFound)
+			return nil
 		}
 		c.Status(http.StatusNotFound)
 		return page(c, "toko/not-found", seo.Meta{Title: "Layanan tidak ditemukan", NoIndex: true}, web.Map{"Message": ""})

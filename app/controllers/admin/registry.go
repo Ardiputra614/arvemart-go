@@ -18,7 +18,7 @@ func (a *Admin) ops() map[string]Op {
 		"importMargins": a.importMargins, "recalcMargins": a.recalcMargins, "saveStoreMargin": a.saveStoreMargin, "deleteEmptyMargins": a.deleteEmptyMargins,
 		"createProviderCat": a.createProviderCat, "refreshProviderCats": a.refreshProviderCats,
 		"backfillProviderCats": a.backfillProviderCats, "toggleProviderCat": a.toggleProviderCat,
-		"autoServices": a.autoServices, "tidyServices": a.tidyServices, "linkProducts": a.linkProducts, "unlinkProducts": a.unlinkProducts,
+		"autoServices": a.autoServices, "tidyServices": a.tidyServices, "mergeServices": a.mergeServices, "unmergeService": a.unmergeService, "linkProducts": a.linkProducts, "unlinkProducts": a.unlinkProducts,
 		"createService": a.createService, "updateService": a.updateService, "deleteService": a.deleteService,
 		"createCategory": a.createCategory, "updateCategory": a.updateCategory, "deleteCategory": a.deleteCategory,
 		"createProvider": a.createProvider, "updateProvider": a.updateProvider, "deleteProvider": a.deleteProvider, "toggleProvider": a.toggleProvider,
