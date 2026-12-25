@@ -325,6 +325,9 @@
     update();
   }
 
+  // Safari iOS baru memakai gaya :active (efek sentuh kartu) bila ada pendengar sentuh.
+  document.addEventListener("touchstart", function () {}, { passive: true });
+
   // ---- salin teks ----
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copy]");

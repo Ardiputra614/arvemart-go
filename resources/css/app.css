@@ -106,12 +106,14 @@
   .ubin-5 { background: linear-gradient(135deg, #4c1d95, #38bdf8); }
   .ubin-6 { background: linear-gradient(135deg, #064e3b, #22c55e); }
   .cover-empty { background: linear-gradient(120deg, #17233a, #0e3a4a 60%, #3a3420); }
-  .popular { @apply flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-brand bg-panel p-2 no-underline transition-colors hover:bg-panel2; }
+  .popular { @apply flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-brand bg-panel p-2 no-underline hover:bg-panel2; }
   .tabs { @apply mb-4 flex gap-5 overflow-x-auto border-b border-line; scrollbar-width: none; }
   .tab { @apply border-b-[3px] border-transparent pb-2 text-sm font-medium whitespace-nowrap text-muted no-underline; }
   .tab-on { @apply font-bold text-white; border-image: linear-gradient(90deg, #22d3ee, #fbbf24) 1; }
   .poster-grid { @apply grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-6; }
-  .poster { @apply block overflow-hidden rounded-xl border border-line bg-bar no-underline transition-transform hover:-translate-y-1; }
+  .poster { @apply block overflow-hidden rounded-xl border border-line bg-bar no-underline; }
+  /* Kartu layanan: sedikit pudar dan miring saat disorot atau disentuh. */
+  .poster, .popular { @apply transition duration-200 hover:opacity-80 active:opacity-80 motion-safe:hover:-translate-y-1 motion-safe:hover:-rotate-2 motion-safe:active:-rotate-2 motion-safe:active:scale-95; }
   .seg { @apply flex gap-1 rounded-xl border border-line bg-panel p-1; }
   .seg-btn { @apply flex-1 cursor-pointer rounded-lg border-0 bg-transparent py-2 text-sm font-medium text-muted; }
   .seg-on { @apply font-bold text-gray-950; background: linear-gradient(90deg, #22d3ee, #fbbf24); }

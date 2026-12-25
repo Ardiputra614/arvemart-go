@@ -118,8 +118,8 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 		"QRIS", "BCA VA", "Virtual Account", "Pesan Sekarang", "Masukkan User ID dan Zone ID").
 		AssertDontSee("Habis", "Mati")
 	c.Get("/token-pln").AssertOK().AssertSee("Cek PLN", "Data PLN", "PLN</div>")
-	// Tanpa logo dan tanpa banner: kotak inisial dan banner bawaan, link berversi.
-	c.Get("/instagram-followers").AssertOK().AssertSee(">IF</div>", "/assets/banner-bawaan.jpg?v=", "/assets/app.css?v=")
+	// Tanpa logo: kotak inisial, latar polos tanpa banner promo, link berversi.
+	c.Get("/instagram-followers").AssertOK().AssertSee(">IF</div>", "/assets/app.css?v=").AssertDontSee("banner-bawaan")
 	c.Get("/mobile-legends/pascabayar").AssertOK().AssertSee("Bayar Tagihan", `/mobile-legends/pascabayar`)
 	c.Get("/tidak-ada").AssertStatus(404).AssertSee("Service tidak ditemukan", "noindex")
 	c.Get("/").AssertOK().AssertSee("Populer Sekarang", "Mobile Legends", "Games", "Cek Transaksi", "BCA VA")

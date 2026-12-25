@@ -56,7 +56,7 @@
 </section>
 {{end}}
 
-<section class="container mx-auto px-4 pb-6" id="layanan">
+<section class="container mx-auto scroll-mt-20 px-4 pb-6 md:scroll-mt-32" id="layanan">
   <nav class="tabs" aria-label="Kategori">
     {{range .Categories}}
     <a href="/?kategori={{.ID}}#layanan" class="tab {{if eq $.Selected .ID}}tab-on{{end}}">{{.Name}}</a>
