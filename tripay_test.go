@@ -166,7 +166,7 @@ func (e *tokoEnv) tpCallback(t *testing.T, raw []byte, sig string) *arvestest.Re
 func TestTripayClosedPaymentShownOnOwnPage(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 
 	va, url := e.mtOrder(t, c, s.diamond.ID, s.va.ID, "111")
 	if url != "" {
@@ -217,7 +217,7 @@ func TestTripayClosedPaymentShownOnOwnPage(t *testing.T) {
 func TestTripayCallbackSettlesOnceAfterDetailCheck(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	orderID, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "123")
 	ref := deref(e.tx(t, orderID).TripayReference)
 
@@ -250,7 +250,7 @@ func TestTripayCallbackSettlesOnceAfterDetailCheck(t *testing.T) {
 func TestTripayAttackForgedOrForeignCallback(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 
 	paid, _ := e.mtOrder(t, c, s.diamond2.ID, s.qris.ID, "1")
 	paidRef := deref(e.tx(t, paid).TripayReference)
@@ -316,7 +316,7 @@ func TestTripayAttackForgedOrForeignCallback(t *testing.T) {
 func TestTripayFeeCustomerAccepted(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	orderID, _ := e.mtOrder(t, c, s.diamond.ID, s.va.ID, "9")
 	ref := deref(e.tx(t, orderID).TripayReference)
 	tp.mu.Lock()
@@ -329,7 +329,7 @@ func TestTripayFeeCustomerAccepted(t *testing.T) {
 func TestTripayExpireReopenAndReconcile(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	ctx := context.Background()
 
 	// Kedaluwarsa lalu ternyata dibayar: dibuka lagi dan dikirim.
@@ -395,7 +395,7 @@ func TestOldIpaymuOrderSettlesAfterSwitchToTripay(t *testing.T) {
 	if tr := e.tx(t, orderID); tr.PaymentStatus != "settlement" || toko.IsTripay(tr) {
 		t.Fatalf("pesanan iPaymu lama: %s", tr.PaymentStatus)
 	}
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	newID, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "778")
 	if !toko.IsTripay(e.tx(t, newID)) {
 		t.Fatal("pesanan baru harus lewat Tripay")
@@ -408,7 +408,7 @@ func TestTripayCreateRejectedAndNotConfigured(t *testing.T) {
 	tp.mu.Lock()
 	tp.failMsg = "Payment channel is not enabled"
 	tp.mu.Unlock()
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "1",
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertStatus(500).AssertSee("Payment channel is not enabled")
 	if n, _ := e.svc.Transactions().Count(context.Background()); n != 0 {
@@ -428,7 +428,7 @@ func TestTripayCreateRejectedAndNotConfigured(t *testing.T) {
 func TestDefaultGatewayPrefersTripay(t *testing.T) {
 	e, _ := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	t.Setenv("PAYMENT_GATEWAY", "")
 	mt := newFakeMidtrans(t)
 	t.Setenv("MIDTRANS_SERVER_KEY", mtKey)
@@ -457,7 +457,7 @@ func TestDefaultGatewayPrefersTripay(t *testing.T) {
 func TestCardIntlForForeignBuyers(t *testing.T) {
 	e, tp := setupTripayToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	ctx := context.Background()
 	card, err := database.For[models.PaymentMethod](e.app.DB).Where("code", "card_intl").First(ctx)
 	if err != nil || card.Type != toko.TypeCardIntl || !card.IsActive {
