@@ -91,6 +91,36 @@
     </form>
     {{end}}
   </div>
+  {{if or $root.Manual.Status $root.Manual.Recheck $root.Riwayat}}
+  <div class="adm-card lg:col-span-3">
+    <h2>Ubah status</h2>
+    {{if $root.Manual.Recheck}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/cek-bayar" class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+      {{csrf_field $root}}
+      {{if $root.Manual.IPaymu}}<label class="flex-1 text-xs text-gray-600">Nomor transaksi iPaymu (kalau callback tidak masuk)<input name="ipaymu_trx" value="{{$root.Manual.TrxID}}" class="adm-input" maxlength="100"></label>{{end}}
+      <button class="adm-btn adm-btn-primary">Cek ulang pembayaran</button>
+    </form>
+    {{end}}
+    {{if $root.Manual.Status}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/status" class="rounded-xl border border-amber-200 bg-amber-50 p-4" data-confirm="Ubah status {{.OrderID}}? Ini tidak bisa dibatalkan.">
+      {{csrf_field $root}}
+      <p class="mt-0 mb-2 text-xs text-gray-600">Pakai hanya setelah memeriksa riwayat di VIP-Reseller. Gagal tidak mengembalikan uang pembeli.</p>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label class="text-xs text-gray-600">Status pesanan<select name="status" class="adm-input" required><option value="">Pilih</option><option value="success">Berhasil</option><option value="failed">Gagal</option></select></label>
+        <label class="text-xs text-gray-600">Serial number (opsional, untuk Berhasil)<input name="serial_number" class="adm-input" maxlength="255"></label>
+        <label class="text-xs text-gray-600">Alasan<input name="alasan" class="adm-input" required minlength="5" maxlength="500"></label>
+        <label class="text-xs text-gray-600">Password akun kamu<input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+      </div>
+      <button class="adm-btn adm-btn-warn mt-3">Simpan status</button>
+    </form>
+    {{end}}
+    {{with $root.Riwayat}}
+    <ul class="mt-4 mb-0 list-none p-0 text-xs text-gray-600">
+      {{range .}}<li>{{tgl .At}} · {{.By}} · {{.Text}}</li>{{end}}
+    </ul>
+    {{end}}
+  </div>
+  {{end}}
   {{range $root.JSON}}
   <div class="adm-card lg:col-span-3">
     <h2>{{.Label}}</h2>
