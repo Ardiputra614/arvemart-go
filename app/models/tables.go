@@ -296,6 +296,8 @@ type BlogArticle struct {
 	MetaDesc      *string    `db:"meta_desc" json:"meta_desc"`
 	ViewCount     int64      `db:"view_count" json:"view_count"`
 	PublishedAt   *time.Time `db:"published_at" json:"published_at"`
+	// WriterID adalah akun penulis yang membuatnya lewat token, bila ada.
+	WriterID *int64 `db:"writer_id" json:"-"`
 }
 
 // TableName memakai nama tabel lama.

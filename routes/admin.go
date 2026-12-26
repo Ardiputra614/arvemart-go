@@ -36,6 +36,7 @@ func Admin(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		adminPages(g, a)
 	})
 	aplikasi(app, r, a)
+	penulis(app, r, a)
 }
 
 func adminAPI(g *router.Router, a *admin.Admin) {
@@ -269,6 +270,9 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/whatsapp/send", act("waSend", "/admin/whatsapp"))
 
 	g.Get("/blog", a.BlogPage).Name("admin.blog")
+	g.Get("/blog/penulis", a.WritersPage).Name("admin.penulis")
+	g.Post("/blog/penulis", a.CreateWriter)
+	g.Post("/blog/penulis/{id}/cabut", a.RevokeWriter)
 	crud("/blog/articles", "blog/articles", "article", "createArticle", "updateArticle", "deleteArticle", a.ArticleForm, a.ArticleForm)
 	g.Post("/blog/articles/{id}/toggle", act("toggleArticle", "/admin/blog/articles"))
 	g.Get("/blog/comments", a.CommentsPage)

@@ -17,7 +17,7 @@ import (
 // (json:"-" di model). Setiap tambah, ubah dan hapus dicatat di audit_logs
 // seperti Next.
 
-var roles = []string{"user", "reseller", "admin", "superadmin"}
+var roles = []string{"user", "reseller", "admin", "superadmin", models.RoleWriter}
 
 func (a *Admin) users() *database.Query[models.User] { return database.For[models.User](a.App.DB) }
 
@@ -77,7 +77,7 @@ func (a *Admin) createUser(c *web.Context, in *Input) (Out, error) {
 		errs["password"] = msg
 	}
 	if !slices.Contains(roles, role) {
-		errs["role"] = "Role harus salah satu dari: user, reseller, admin, superadmin"
+		errs["role"] = "Role harus salah satu dari: user, reseller, admin, superadmin, penulis"
 	}
 	if len(errs) > 0 {
 		return Out{}, invalid(errs)
@@ -131,7 +131,7 @@ func (a *Admin) updateUser(c *web.Context, in *Input) (Out, error) {
 	if in.Has("role") {
 		r := in.Str("role")
 		if !slices.Contains(roles, r) {
-			return Out{}, invalid1("role", "Role harus salah satu dari: user, reseller, admin, superadmin")
+			return Out{}, invalid1("role", "Role harus salah satu dari: user, reseller, admin, superadmin, penulis")
 		}
 		if self && r != models.RoleSuperadmin {
 			return Out{}, invalid1("role", "Tidak bisa menurunkan role akun sendiri")

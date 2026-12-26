@@ -1,0 +1,40 @@
+{{/* layout: admin */}}
+<div class="mb-5"><h1>Akun penulis</h1>
+  <p class="m-0 text-sm text-gray-500">Untuk orang atau AI yang membantu menulis blog. Penulis masuk dengan token, hanya bisa membuat draf artikel, dan tidak bisa membuka transaksi, saldo atau pengguna. Kamu yang menerbitkan.</p></div>
+{{with .Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
+{{if .NewToken}}
+<div class="adm-card mb-5">
+  <h2>Salin token ini sekarang</h2>
+  <p class="text-sm text-gray-600">Token tidak akan ditampilkan lagi. Berikan ke penulis bersama petunjuk di bawah. Jangan kirim lewat tempat yang dibaca orang lain.</p>
+  <pre class="m-0 overflow-auto rounded-lg bg-gray-900 p-4 text-sm text-gray-100">{{.NewToken}}</pre>
+  <h3 class="mt-4 mb-1 text-sm font-semibold">Petunjuk untuk penulis</h3>
+  <pre class="m-0 overflow-auto rounded-lg bg-gray-100 p-4 text-xs">Kirim header: Authorization: Bearer (token)
+Kategori:      GET  {{.BaseURL}}/api/penulis/kategori
+Draf baru:     POST {{.BaseURL}}/api/penulis/artikel
+               JSON: title, content (HTML), category_id, excerpt, meta_title, meta_desc, cover_image (https)
+Daftar drafku: GET  {{.BaseURL}}/api/penulis/artikel
+Ubah draf:     PUT  {{.BaseURL}}/api/penulis/artikel/(id)</pre>
+</div>
+{{end}}
+<div class="adm-card mb-5">
+  <h2>Buat akun penulis</h2>
+  <form method="post" action="/admin/blog/penulis" class="grid max-w-md grid-cols-1 gap-4">
+    {{csrf_field .}}
+    <label class="text-sm">Nama penulis (tampil di artikel) <input name="name" class="adm-input" required minlength="3" maxlength="100" placeholder="Misal: Tim ARVEMART"></label>
+    <label class="text-sm">Password akun kamu <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+    <div><button class="adm-btn adm-btn-primary">Buat token</button></div>
+  </form>
+</div>
+<div class="adm-card">
+  <h2>Penulis aktif</h2>
+  <ul class="m-0 list-none p-0">
+    {{range .Writers}}
+    <li class="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-sm">
+      <span><strong>{{.Name}}</strong><br><span class="text-gray-500">{{.AllArticles}} artikel, {{.Drafts}} draf · terakhir dipakai {{.Used}} · berlaku sampai {{.Expires}}</span></span>
+      <form method="post" action="/admin/blog/penulis/{{.ID}}/cabut" data-confirm="Cabut akses {{.Name}}?">{{csrf_field $}}<button class="adm-btn adm-btn-warn">Cabut</button></form>
+    </li>
+    {{else}}
+    <li class="text-sm text-gray-600">Belum ada penulis.</li>
+    {{end}}
+  </ul>
+</div>
