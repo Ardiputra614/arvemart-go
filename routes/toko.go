@@ -11,7 +11,6 @@ import (
 	"github.com/Ardiputra614/arves-go/middleware"
 	"github.com/Ardiputra614/arves-go/realtime"
 	"github.com/Ardiputra614/arves-go/router"
-	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/controllers"
 	"arvemart-go/app/services/push"
@@ -41,8 +40,9 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Post("/api/webhook/vipreseller", api.WebhookVIP).Name("webhook.vipreseller")
 	})
 
-	// API publik. POST dari klien lain (tanpa cookie sesi) tidak butuh
-	// token CSRF; dari halaman toko sendiri token dikirim lewat header.
+	// API yang dipakai halaman toko. Semua POST wajib membawa cookie sesi dan
+	// token CSRF (header X-CSRF-Token), jadi tidak bisa dipanggil langsung dari
+	// aplikasi atau script lain.
 	r.Group("/api", func(g *router.Router) {
 		g.Use(normal)
 		g.Get("/categories", api.Categories).Name("api.categories")
@@ -68,13 +68,6 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 			s.Post("/create-transaction", api.CreateTransaction).Name("api.create-transaction")
 			s.Post("/vouchers/validate", api.ValidateVoucher).Name("api.vouchers.validate")
 		})
-	})
-	app.Stateless(foundation.StatelessOptions{Only: web.NoSession}, func(g *router.Router) {
-		g.Use(middleware.BodyLimit(1<<20), jsonSaja(app), strict)
-		g.Post("/api/inquiry", api.Inquiry)
-		g.Post("/api/inquiry-pln", api.InquiryPLNAPI)
-		g.Post("/api/create-transaction", api.CreateTransaction)
-		g.Post("/api/vouchers/validate", api.ValidateVoucher)
 	})
 
 	// Status realtime lewat Server-Sent Events: channel "order.{order_id}"

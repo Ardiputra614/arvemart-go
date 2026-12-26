@@ -249,7 +249,7 @@ func TestBuyFromServicePage(t *testing.T) {
 func TestCreateTransactionAPI(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
-	ext := arvestest.New(t, routesHandler(e.app)) // klien lain tanpa cookie
+	ext := pembeli(t, e)
 	var out map[string]any
 	ext.JSON("POST", "/api/create-transaction", map[string]any{
 		"product_id": s.diamond.ID, "product_name": "86 Diamonds", "customer_no": "111", "payment_method_name": "DANA",
@@ -293,7 +293,7 @@ func TestCreateTransactionAPI(t *testing.T) {
 func TestWebhookIpaymuToVIP(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	var out map[string]any
 	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": "555",
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID, "wa_pembeli": "0812"}).AssertOK().AssertJSON(&out)
@@ -373,7 +373,7 @@ func TestWebhookVIP(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
 	tr := e.paidTx(t, s, "777")
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	hook := func(sig string, data string) *arvestest.Response {
 		req := httptest.NewRequest("POST", "/api/webhook/vipreseller", strings.NewReader(`{"data":`+data+`}`))
 		req.Header.Set("Content-Type", "application/json")
@@ -423,7 +423,7 @@ func TestWebhookVIPErrorRetriesThenRefunds(t *testing.T) {
 	s := e.seed(t)
 	tr := e.paidTx(t, s, "888")
 	start := e.saldo(t) + 19000 // saldo sebelum dipotong
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	hookErr := func(trx string) {
 		req := httptest.NewRequest("POST", "/api/webhook/vipreseller", strings.NewReader(`{"data":{"trxid":"`+trx+`","status":"error","note":"Gangguan"}}`))
 		req.Header.Set("X-Client-Signature", vipSign())
@@ -465,7 +465,7 @@ func TestWebhookVIPErrorRetriesThenRefunds(t *testing.T) {
 func TestVIPWebhookProductionIPAndInsufficientSaldo(t *testing.T) {
 	e := setupToko(t, "APP_ENV", "production", "APP_DEBUG", "false", "VIP_RESELLER_WEBHOOK_IPS", "203.0.113.9")
 	s := e.seed(t)
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	req := httptest.NewRequest("POST", "/api/webhook/vipreseller", strings.NewReader(`{"data":{"trxid":"X","status":"success"}}`))
 	ext.Do(req).AssertStatus(403)
 	req = httptest.NewRequest("POST", "/api/webhook/vipreseller", strings.NewReader(`{"data":{"trxid":"X","status":"success"}}`))
@@ -551,7 +551,7 @@ func TestVoucherValidateAndUse(t *testing.T) {
 	mk(models.Voucher{Code: "LAMA", DiscountType: "flat", DiscountValue: 1, ValidFrom: now.Add(-2 * time.Hour), ValidUntil: now.Add(-time.Hour), IsActive: true})
 	mk(models.Voucher{Code: "NANTI", DiscountType: "flat", DiscountValue: 1, ValidFrom: now.Add(time.Hour), ValidUntil: now.Add(2 * time.Hour), IsActive: true})
 
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	val := func(code string, total float64) map[string]any {
 		var out map[string]any
 		c.JSON("POST", "/api/vouchers/validate", map[string]any{"code": code, "total_amount": total}).AssertJSON(&out)
@@ -809,7 +809,7 @@ func TestPaymentStatusUpdateAdminOnlyAndMe(t *testing.T) {
 func TestInquiryAPIs(t *testing.T) {
 	e := setupToko(t)
 	e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{}).AssertStatus(400)
 	var pln map[string]any
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512"}).AssertOK().AssertJSON(&pln)
@@ -901,7 +901,7 @@ func TestRealtimeEventsCarryNoPrivateData(t *testing.T) {
 	ev, stop := e.app.Hub.Subscribe("transactions")
 	defer stop()
 	var out map[string]any
-	arvestest.New(t, routesHandler(e.app)).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
+	pembeli(t, e).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
 		"customer_no": "08123456789", "payment_method_name": "QRIS", "payment_method_id": s.qris.ID, "wa_pembeli": "0812777"}).AssertOK().AssertJSON(&out)
 	select {
 	case m := <-ev:

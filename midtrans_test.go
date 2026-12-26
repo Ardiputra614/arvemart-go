@@ -161,7 +161,7 @@ func (e *tokoEnv) notify(t *testing.T, n any) *arvestest.Response {
 func TestMidtransCoreChargeShownOnOwnPage(t *testing.T) {
 	e, mt := setupMidtransToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 
 	qris, url := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "111")
 	if url != "" {
@@ -206,7 +206,7 @@ func TestMidtransCoreChargeShownOnOwnPage(t *testing.T) {
 func TestMidtransSnapForOtherMethods(t *testing.T) {
 	e, mt := setupMidtransToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	orderID, url := e.mtOrder(t, c, s.diamond.ID, s.wallet.ID, "444")
 	if !strings.Contains(url, "snap-tok") {
 		t.Fatalf("metode e-wallet harus lewat Snap: %q", url)
@@ -242,7 +242,7 @@ func TestMidtransSnapFallsBackWhenChannelInactive(t *testing.T) {
 func TestMidtransNotificationSettlesOnceAfterStatusCheck(t *testing.T) {
 	e, mt := setupMidtransToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	orderID, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "123")
 
 	// Notifikasi bertanda tangan benar yang mengaku lunas, tetapi GET Status masih pending.
@@ -277,7 +277,7 @@ func TestMidtransNotificationSettlesOnceAfterStatusCheck(t *testing.T) {
 func TestMidtransAttackForgedOrMismatchedNotification(t *testing.T) {
 	e, mt := setupMidtransToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	orderID, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "123")
 
 	n := mt.pay(orderID, "settlement", "accept")
@@ -323,7 +323,7 @@ func TestMidtransAttackForgedOrMismatchedNotification(t *testing.T) {
 func TestMidtransExpireAndReconcile(t *testing.T) {
 	e, mt := setupMidtransToko(t)
 	s := e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	ctx := context.Background()
 
 	expired, _ := e.mtOrder(t, c, s.diamond.ID, s.va.ID, "1")
@@ -389,7 +389,7 @@ func TestOldIpaymuOrderSettlesAfterSwitch(t *testing.T) {
 		t.Fatalf("pesanan iPaymu lama: %s", tr.PaymentStatus)
 	}
 	// Pesanan baru memakai Midtrans.
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	newID, _ := e.mtOrder(t, c, s.diamond.ID, s.qris.ID, "778")
 	if !toko.IsMidtrans(e.tx(t, newID)) {
 		t.Fatal("pesanan baru harus lewat Midtrans")
@@ -401,6 +401,6 @@ func TestMidtransNotConfiguredRefusesCheckout(t *testing.T) {
 	s := e.seed(t)
 	t.Setenv("PAYMENT_GATEWAY", "midtrans")
 	t.Setenv("MIDTRANS_SERVER_KEY", "")
-	arvestest.New(t, routesHandler(e.app)).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
+	pembeli(t, e).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
 		"customer_no": "1", "payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertStatus(500).AssertSee("Midtrans credentials not configured")
 }

@@ -74,7 +74,7 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `public/js/admin.js` | JavaScript admin: konfirmasi hapus, filter otomatis, editor artikel |
 | `routes/aplikasi.go` | API aplikasi Android admin `/api/app` |
 | `app/services/push` | notifikasi HP lewat Firebase |
-| `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; webhook dan API publik tanpa sesi/CSRF lewat `app.Stateless`; gzip, garis miring akhir dan subdomain blog di `Bungkus` |
+| `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; webhook tanpa sesi/CSRF lewat `app.Stateless`; POST API publik (cek tagihan, cek PLN, buat pesanan, cek voucher) wajib token CSRF dari halaman toko; gzip, garis miring akhir dan subdomain blog di `Bungkus` |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
 | `app/services/toko/gateway.go` | penghubung ke paket `payment` ARVES GO (Tripay, Midtrans, iPaymu) |
