@@ -22,6 +22,7 @@ Status: **tahap 1–5 selesai (akun, toko, admin, blog dan konten, laporan ARVE 
 - Layanan tanpa logo tampil sebagai kotak berwarna berisi inisial (unggah logo di Admin → Services). Kartu "Populer" hanya muncul bila ada layanan yang ditandai populer.
 - Link CSS/JS berisi versi isi file (`?v=…`, dari ARVES GO), jadi tampilan baru langsung terpakai setelah deploy. Di HP, bilah "Pesan Sekarang" muncul setelah nominal dipilih.
 - Nama produk yang panjang dipotong tiga baris di daftar, dan tampil utuh begitu dipilih.
+- Bila satu layanan berisi beberapa jenis produk dari provider (misalnya pulsa dan paket data), nominalnya dikelompokkan dengan judul per jenis.
 
 ## Menjalankan
 

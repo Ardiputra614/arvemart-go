@@ -131,9 +131,12 @@
             </div>
             {{end}}
             {{else if .Groups}}
+            {{/* Satu kategori "Umum" tidak perlu tab. */}}
+            {{if .ShowTabs}}
             <div class="mb-6 flex gap-2 overflow-x-auto" role="tablist">
               {{range $i, $g := .Groups}}<button type="button" role="tab" class="chip {{if eq $i 0}}chip-on{{else}}chip-off{{end}}" data-tab="{{$g.Key}}">{{$g.Name}}</button>{{end}}
             </div>
+            {{end}}
             {{range $i, $g := .Groups}}
             <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4" data-tab-panel="{{$g.Key}}">
               {{range $s := $g.Sections}}

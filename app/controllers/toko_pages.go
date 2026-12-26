@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/foundation"
@@ -42,7 +44,8 @@ type ProductView struct {
 	ID        int64
 	Name      string
 	Price     int64
-	Type      string
+	Type      string // tipe katalog: prepaid, gamefeature, socialmedia
+	Kind      string // jenis dari provider: pulsa-reguler, paket-internet, Umum
 	Min, Max  int
 	Available bool
 }
@@ -57,9 +60,73 @@ type ProductSection struct {
 // dari nama produknya. Hanya mengatur judul, tidak mengubah pesanan.
 var specialRe = regexp.MustCompile(`(?i)\b(pass|membership|member|starlight)\b`)
 
-// Sections memisahkan item spesial dari top up biasa. Bila hanya ada satu
+// typeTitles adalah judul untuk jenis produk dari provider yang namanya perlu
+// diperjelas; jenis lain memakai namanya sendiri.
+var typeTitles = map[string]string{"pulsa-reguler": "Pulsa", "paket-internet": "Paket Data", "token-pln": "Token PLN"}
+
+// typeTitle adalah judul bagian dari jenis produk provider, kosong bila
+// jenisnya tidak menyebut apa-apa ("Umum").
+func typeTitle(t string) string {
+	key := strings.ToLower(strings.TrimSpace(t))
+	if key == "" || key == "-" || key == "umum" {
+		return ""
+	}
+	if v, ok := typeTitles[key]; ok {
+		return v
+	}
+	words := strings.Fields(strings.NewReplacer("-", " ", "_", " ").Replace(key))
+	for i, w := range words {
+		r, n := utf8.DecodeRuneInString(w)
+		words[i] = string(unicode.ToUpper(r)) + w[n:]
+	}
+	return strings.Join(words, " ")
+}
+
+// byType membagi produk per jenis (pulsa, paket data, dan seterusnya), bila
+// ada lebih dari satu jenis. Pulsa dulu, lalu paket data, lalu menurut abjad.
+func (g ProductGroup) byType() []ProductSection {
+	var out []ProductSection
+	idx := map[string]int{}
+	for _, p := range g.Products {
+		title := typeTitle(p.Kind)
+		if title == "" {
+			title = "Lainnya"
+		}
+		i, ok := idx[title]
+		if !ok {
+			i = len(out)
+			idx[title] = i
+			out = append(out, ProductSection{Title: title})
+		}
+		out[i].Products = append(out[i].Products, p)
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	rank := func(t string) int {
+		switch t {
+		case "Pulsa":
+			return 0
+		case "Paket Data":
+			return 1
+		case "Lainnya":
+			return 3
+		}
+		return 2
+	}
+	slices.SortStableFunc(out, func(a, b ProductSection) int {
+		return cmp.Or(cmp.Compare(rank(a.Title), rank(b.Title)), cmp.Compare(a.Title, b.Title))
+	})
+	return out
+}
+
+// Sections membagi satu kelompok menjadi bagian berjudul: per jenis produk
+// dari provider, atau item spesial dan top up biasa. Bila hanya ada satu
 // jenis, hasilnya satu bagian tanpa judul.
 func (g ProductGroup) Sections() []ProductSection {
+	if s := g.byType(); s != nil {
+		return s
+	}
 	var special, plain []ProductView
 	for _, p := range g.Products {
 		if specialRe.MatchString(p.Name) {
@@ -150,7 +217,7 @@ func groupProducts(ps []models.Product) []ProductGroup {
 			out = append(out, ProductGroup{Name: name, Key: "tab-" + strconv.Itoa(i)})
 		}
 		out[i].Products = append(out[i].Products, ProductView{
-			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType,
+			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
 		})
 	}
@@ -274,7 +341,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	}
 	return page(c, "toko/service", meta, web.Map{
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
-		"Reviews": reviews, "Groups": groups, "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
+		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Icon": deref(svc.Icon), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
