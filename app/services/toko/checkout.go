@@ -402,7 +402,7 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 	profit := q.Selling - q.Purchase - q.Fee
 	t := models.Transaction{
 		ProductID: &p.ID, ProductName: strPtr(p.ProductName), ProductType: strPtr(p.ProductType),
-		Quantity: q.Quantity, CustomerNo: b.Str("customer_no"), BuyerSKUCode: p.BuyerSKUCode, OrderID: orderID,
+		Quantity: q.Quantity, CustomerNo: NomorHP(p, b.Str("customer_no")), BuyerSKUCode: p.BuyerSKUCode, OrderID: orderID,
 		GrossAmount: q.Gross, SellingPrice: q.Selling, PurchasePrice: q.Purchase,
 		DigiflazzStatus: "pending", WaPembeli: b.Str("wa_pembeli"), Email: strPtr(b.Str("email")),
 		CustomerName: strPtr(b.Str("customer_name")), Fee: q.Fee, MerchantFee: q.Fee, ApplicationFee: q.AppFee,

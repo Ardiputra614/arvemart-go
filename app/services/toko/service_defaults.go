@@ -201,6 +201,10 @@ func defaultsFor(name string, products []models.Product) serviceDefaults {
 	d := serviceDefaults{format: "satu_input", field1: "Nomor Tujuan", hint1: "Masukkan nomor tujuan"}
 	kind := productKind(products)
 	item := "pesanan"
+	k, isKhusus := cariKhusus(name, kind)
+	if isKhusus {
+		kind = "lain"
+	}
 	switch kind {
 	case "sosmed":
 		d.field1, d.hint1 = "Link atau Username", "Masukkan link atau username"
@@ -234,6 +238,9 @@ func defaultsFor(name string, products []models.Product) serviceDefaults {
 			f2, h2 := "Server ID", "Masukkan Server ID"
 			d.format, d.field2, d.hint2 = "dua_input", &f2, &h2
 		}
+	}
+	if isKhusus {
+		d.field1, d.hint1, item = k.field1, k.hint1, k.item
 	}
 	account := d.field1
 	if d.field2 != nil {
@@ -338,7 +345,11 @@ func (s *Service) TidyServices(ctx context.Context) (TidyResult, error) {
 		}
 		texts := false
 		for col, cur := range map[string]*string{"description": svc.Description, "how_to_topup": svc.HowToTopup, "notes": svc.Notes} {
-			if strings.TrimSpace(deref(cur)) == "" {
+			// Layanan khusus yang labelnya baru diganti: teks otomatis lama
+			// (misalnya "Masukkan User ID") ikut ditulis ulang.
+			_, ganti := cariKhusus(svc.Name, productKind(ps))
+			_, berubah := vals["field1_label"]
+			if t := strings.TrimSpace(deref(cur)); t == "" || ganti && berubah && teksOtomatis(col, t) {
 				vals[col] = map[string]string{"description": d.description, "how_to_topup": d.howTo, "notes": d.notes}[col]
 				texts = true
 			}
