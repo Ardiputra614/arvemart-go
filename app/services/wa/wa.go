@@ -60,6 +60,9 @@ type Tx struct {
 	CustomerName string
 	WaPembeli    string
 	GrossAmount  float64
+	// Store dan Link hanya dipakai pesan sukses: nama toko di atas judul dan
+	// alamat riwayat pembelian.
+	Store, Link string
 }
 
 func name(t Tx) string {
@@ -100,26 +103,35 @@ func Rupiah(n float64) string {
 	return string(out)
 }
 
-// SuccessText adalah pesan "TOPUP BERHASIL" untuk pembeli.
+// SuccessText adalah pesan "TOPUP BERHASIL" untuk pembeli, dengan nama toko
+// di atasnya dan tautan riwayat pembelian bila ada.
 func SuccessText(t Tx, sn string) string {
 	if sn == "" {
 		sn = "N/A"
 	}
-	return strings.Join([]string{
+	var lines []string
+	if t.Store != "" {
+		lines = append(lines, "*"+strings.ToUpper(t.Store)+"*")
+	}
+	lines = append(lines,
 		"✅ *TOPUP BERHASIL*",
 		"",
-		"Halo *" + name(t) + "*!",
+		"Halo *"+name(t)+"*!",
 		"",
 		"📋 *Detail Transaksi:*",
-		"Order ID: " + t.OrderID,
-		"Produk: " + dash(t.ProductName),
-		"Target: " + t.CustomerNo,
-		"Total: Rp " + Rupiah(t.GrossAmount),
+		"Order ID: "+t.OrderID,
+		"Produk: "+dash(t.ProductName),
+		"Target: "+t.CustomerNo,
+		"Total: Rp "+Rupiah(t.GrossAmount),
 		"",
-		"🔑 *SN / Voucher:* " + sn,
+		"🔑 *SN / Voucher:* "+sn,
 		"",
-		"Terima kasih telah menggunakan layanan kami.",
-	}, "\n")
+	)
+	if t.Link != "" {
+		lines = append(lines, "🧾 *Riwayat pembelian:*", t.Link, "")
+	}
+	lines = append(lines, "Terima kasih telah menggunakan layanan kami.")
+	return strings.Join(lines, "\n")
 }
 
 // FailedAdminText adalah pesan internal untuk admin saat topup gagal.

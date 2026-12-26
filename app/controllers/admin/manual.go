@@ -24,6 +24,7 @@ import (
 const (
 	AuditTxStatus  = "transaction.set_status"
 	AuditTxRecheck = "transaction.recheck_payment"
+	AuditTxRefund  = "transaction.mark_refunded"
 )
 
 // ManualForm adalah pilihan ubah status untuk satu transaksi.
@@ -33,11 +34,13 @@ type ManualForm struct {
 	Recheck bool   `json:"recheck"` // pembayaran bisa dicek ulang
 	IPaymu  bool   `json:"ipaymu"`  // cek ulang perlu nomor transaksi iPaymu
 	TrxID   string `json:"trx_id"`
+	Refund  bool   `json:"refund"` // boleh ditandai sudah direfund
 }
 
 func manualForm(t models.Transaction) ManualForm {
 	f := ManualForm{Reason: toko.ManualBlock(t)}
 	f.Status = f.Reason == ""
+	f.Refund = toko.RefundBlock(t) == ""
 	f.Recheck = t.PaymentStatus != "settlement" && !strings.EqualFold(deref(t.PaymentType), "cash")
 	if f.Recheck && !toko.IsTripay(t) && !toko.IsMidtrans(t) {
 		f.IPaymu, f.TrxID = true, deref(t.IpaymuReference)
@@ -97,6 +100,28 @@ func (a *Admin) setOrderStatus(c *web.Context, in *Input) (Out, error) {
 	return Out{Message: msg, Data: txFull(after)}, nil
 }
 
+// markRefunded: alasan dan password. Hanya menandai, tidak mengirim uang.
+func (a *Admin) markRefunded(c *web.Context, in *Input) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	reason := in.Str("alasan")
+	if len([]rune(reason)) < 5 || len(reason) > 500 {
+		return Out{}, failOn(http.StatusBadRequest, "alasan", "Tulis alasannya (5 sampai 500 karakter)")
+	}
+	if err := a.cekPassword(c, in.Raw("password")); err != nil {
+		return Out{}, err
+	}
+	after, err := a.Svc.MarkRefunded(context.WithoutCancel(c.Context()), t.ID)
+	if err != nil {
+		return Out{}, asAdminErr(err)
+	}
+	a.audit(c, AuditTxRefund, "transaction", t.OrderID,
+		web.Map{"refunded_at": nil}, web.Map{"refunded_at": after.RefundedAt}, web.Map{"alasan": reason})
+	return Out{Message: "Pesanan ditandai sudah direfund", Data: txFull(after)}, nil
+}
+
 // recheckPayment mengecek pembayaran ke gateway.
 func (a *Admin) recheckPayment(c *web.Context, in *Input) (Out, error) {
 	t, err := a.findTx(c.Context(), c.Param("id"))
@@ -136,7 +161,7 @@ func jsonInto(s *string, v any) {
 // detail: siapa, kapan, alasannya.
 func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 	rows, err := database.For[models.AuditLog](a.App.DB).Where("target_type", "transaction").Where("target_id", orderID).
-		WhereIn("action", AuditTxStatus, AuditTxRecheck).OrderBy("id", "desc").Limit(20).Get(ctx)
+		WhereIn("action", AuditTxStatus, AuditTxRecheck, AuditTxRefund).OrderBy("id", "desc").Limit(20).Get(ctx)
 	if err != nil {
 		a.log().Warn("[ADMIN] riwayat ubah status gagal dibaca", "order", orderID, "error", err)
 		return nil
@@ -159,6 +184,13 @@ func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 			jsonInto(r.NewData, &newData)
 			jsonInto(r.Metadata, &meta)
 			l.Text = "Ditandai " + map[string]string{"success": "berhasil", "failed": "gagal"}[newData.Status] + ": " + meta.Alasan
+		}
+		if r.Action == AuditTxRefund {
+			var meta struct {
+				Alasan string `json:"alasan"`
+			}
+			jsonInto(r.Metadata, &meta)
+			l.Text = "Ditandai sudah direfund: " + meta.Alasan
 		}
 		out = append(out, l)
 	}

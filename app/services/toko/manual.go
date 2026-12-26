@@ -72,6 +72,49 @@ func (s *Service) SetOrderStatus(ctx context.Context, id int64, success bool, se
 	return before, after, nil
 }
 
+// RefundBlock menjelaskan kenapa pesanan tidak boleh ditandai sudah
+// direfund. Teks kosong berarti boleh.
+func RefundBlock(t models.Transaction) string {
+	switch {
+	case t.PaymentStatus != "settlement" && t.PaymentStatus != "success":
+		return "Pesanan belum dibayar"
+	case t.RefundedAt != nil:
+		return "Pesanan sudah ditandai direfund"
+	case t.DigiflazzStatus != "failed" && t.DigiflazzStatus != "Gagal":
+		return "Tandai pesanan sebagai Gagal dulu"
+	}
+	return ""
+}
+
+// MarkRefunded mencatat bahwa admin sudah mengembalikan uang pembeli pesanan
+// gagal. Hanya menandai: tidak ada uang yang dikirim. Pesanannya keluar dari
+// Perlu aksi dan tidak bisa diproses ulang.
+func (s *Service) MarkRefunded(ctx context.Context, id int64) (models.Transaction, error) {
+	var t models.Transaction
+	if !s.claim(ctx, id) {
+		return t, ErrBusy
+	}
+	defer s.release(id)
+	t, err := s.Load(ctx, id)
+	if err != nil {
+		return t, err
+	}
+	if why := RefundBlock(t); why != "" {
+		return t, conflict(why)
+	}
+	if err := s.set(ctx, id, map[string]any{
+		"refunded_at": s.Now().UTC(), "next_retry_at": nil,
+		"status_message": "Pesanan gagal. Dana sudah dikembalikan.",
+	}); err != nil {
+		return t, err
+	}
+	if t, err = s.Load(ctx, id); err != nil {
+		return t, err
+	}
+	s.Publish(t)
+	return t, nil
+}
+
 // RecheckPayment menanyakan status pembayaran ke gateway yang membuat tagihan
 // lalu menerapkannya; pesanan yang ternyata lunas langsung diproses.
 // ipaymuTrx hanya untuk iPaymu yang callback-nya tidak pernah datang: nomor
