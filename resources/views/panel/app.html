@@ -1,0 +1,25 @@
+{{- /* Layout halaman ARVES Panel (Category, FAQ, Provider, Voucher, Ulasan,
+     Kategori blog) supaya sama dengan halaman admin lain. Isi halaman dari panel. */ -}}
+<!doctype html>
+<html lang="id" data-accent="{{.Panel.Accent}}" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{.CSRF}}">
+  <title>{{.Title}} - Admin {{.App.AppName}}</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="{{.App.PanelCSS}}">
+  <link rel="stylesheet" href="{{.App.CSS}}">
+  <script src="{{path}}/assets/panel.js" defer></script>
+</head>
+<body class="adm">
+  {{template "components/admin-side" .App}}
+  <div class="lg:pl-64">
+    {{template "components/admin-head" .App}}
+    <main class="adm-main"><div class="content">{{template "content" .}}</div></main>
+    <footer class="border-t border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-500">© {{.App.AppName}} AdminPanel. All rights reserved.</footer>
+  </div>
+  <div class="toasts" id="toasts" data-toast="{{.Toast}}"></div>
+</body>
+</html>

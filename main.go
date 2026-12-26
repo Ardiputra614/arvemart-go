@@ -17,6 +17,7 @@ import (
 
 	"arvemart-go/app/console"
 	"arvemart-go/app/controllers"
+	"arvemart-go/app/controllers/admin"
 	"arvemart-go/app/providers"
 	"arvemart-go/app/services/gambar"
 	"arvemart-go/app/services/toko"
@@ -65,6 +66,7 @@ func newApp() (*foundation.App, error) {
 	if kurang := gambar.Kurang(); kurang != nil {
 		app.Logger.Warn("R2 belum dipakai karena variabelnya belum lengkap", "kurang", strings.Join(kurang, ", "))
 	}
+	admin.ViewFS = viewFS
 	routes.Web(app)
 	routes.Bungkus(app)
 	providers.Register(app)
