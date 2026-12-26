@@ -220,9 +220,15 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 	if err != nil {
 		return nil, err
 	}
+	batas := models.Profil(ctx).BatasHargaModal
 	seen := map[string]bool{}
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
+		// Disaring sebelum nama kembar dibuang, supaya kembaran yang masih
+		// di bawah batas tetap dijual.
+		if !toko.DalamBatasModal(p, batas) {
+			continue
+		}
 		key := ""
 		if p.NormalizedName != nil {
 			key = *p.NormalizedName

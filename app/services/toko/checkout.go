@@ -114,6 +114,13 @@ func Sellable(p models.Product) bool {
 	return p.BuyerProductStatus && p.SellerProductStatus && p.IsActive && !p.Gangguan
 }
 
+// DalamBatasModal memberi tahu apakah harga modal produk masih di bawah batas
+// yang diatur admin di Profil Aplikasi (0 berarti tanpa batas). Tagihan
+// pascabayar tidak dibatasi karena nilainya baru diketahui saat dicek.
+func DalamBatasModal(p models.Product, batas int64) bool {
+	return batas <= 0 || p.ProductType == SyncPostpaid || p.Price <= batas
+}
+
 // findProduct mencari produk dari product_id/id, atau buyer_sku_code.
 func (s *Service) findProduct(ctx context.Context, b Body) (models.Product, error) {
 	q := database.For[models.Product](s.DB)
@@ -137,7 +144,7 @@ func (s *Service) findProduct(ctx context.Context, b Body) (models.Product, erro
 	if err != nil {
 		return p, err
 	}
-	if !Sellable(p) {
+	if !Sellable(p) || !DalamBatasModal(p, models.Profil(ctx).BatasHargaModal) {
 		return p, bad("Produk sedang tidak tersedia")
 	}
 	return p, nil
