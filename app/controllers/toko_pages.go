@@ -48,6 +48,8 @@ type ProductView struct {
 	Kind      string // jenis dari provider: pulsa-reguler, paket-internet, Umum
 	Min, Max  int
 	Available bool
+	// CutStart dan CutEnd diisi bila produk punya jam cut off (HH:MM).
+	CutStart, CutEnd string
 }
 
 // ProductSection adalah bagian berjudul di dalam satu kelompok produk.
@@ -216,7 +218,11 @@ func groupProducts(ps []models.Product) []ProductGroup {
 			idx[name] = i
 			out = append(out, ProductGroup{Name: name, Key: "tab-" + strconv.Itoa(i)})
 		}
-		out[i].Products = append(out[i].Products, ProductView{
+		cs, ce := "", ""
+		if p.StartCutOff != p.EndCutOff {
+			cs, ce = p.StartCutOff, p.EndCutOff
+		}
+		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce,
 			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
 		})
@@ -342,7 +348,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	dual := svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat)
 	_, nickZone, nick := toko.NicknameGame(svc.Name)
 	return page(c, "toko/service", meta, web.Map{
-		"NickCheck": nick && !pasca && (!nickZone || dual), "NickZone": nickZone,
+		"NickCheck": nick && !pasca && (!nickZone || dual), "NickZone": nickZone, "TZ": h.Svc.Loc.String(),
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
 		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),

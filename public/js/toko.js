@@ -152,8 +152,28 @@
     var accountOk = function () { return !!(f1 && f1.value.trim()) && (!dual || !!(f2 && f2.value.trim())); };
     var nameInput = $("[data-name-input]", form), waInput = $("[data-wa-input]", form), agree = $("[data-agree]", form);
 
+    // Peringatan cut off sebelum bayar, memakai jam toko (bukan jam HP).
+    var cutoffNote = function (p) {
+      var start = p && p.dataset.cutStart, end = p && p.dataset.cutEnd;
+      if (!start || !end) return "";
+      var tz = page.dataset.tz || "Asia/Jakarta";
+      var menit = function (v) { var x = v.split(":"); return Number(x[0]) * 60 + Number(x[1]); };
+      var jam = function (n) { n = (n + 1440) % 1440; return ("0" + Math.floor(n / 60)).slice(-2) + ":" + ("0" + (n % 60)).slice(-2); };
+      var now;
+      try { now = menit(new Date().toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })); }
+      catch (e) { return ""; }
+      var a = menit(start), b = menit(end), zona = tz === "Asia/Jakarta" ? " WIB" : "";
+      var on = a === 0 && b === 1439 ? true : a > b ? now >= a || now <= b : now >= a && now <= b;
+      var kirim = "dikirim otomatis sekitar " + jam(b + 5) + zona + ".";
+      if (on) return "Produk ini sedang cut off (" + start + " sampai " + end + zona + "). Kalau dibayar sekarang, pesanan " + kirim;
+      if ((a - now + 1440) % 1440 <= 30) return "Cut off mulai " + start + zona + ". Pembayaran yang masuk setelah itu " + kirim;
+      return "";
+    };
+
     function update() {
       var p = product(), m = method(), q = qty();
+      var note = cutoffNote(p);
+      $$("[data-cutoff], [data-bar-cutoff]", form).forEach(function (el) { el.hidden = !note; el.textContent = note; });
       var price = p ? Number(p.dataset.price) * q : 0, fee = p ? feeOf(m, price) : 0;
       var total = price + fee + appFee - discount;
       $("[data-empty]", form).hidden = !!p;
@@ -270,6 +290,8 @@
       }, 800);
     }
 
+    var cutTimer = setInterval(update, 60000);
+    saatPergi(function () { clearInterval(cutTimer); });
     var scrolled = false;
     [f1, f2].forEach(function (inp) {
       if (!inp) return;

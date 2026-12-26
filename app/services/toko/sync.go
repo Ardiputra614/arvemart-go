@@ -455,6 +455,10 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 			continue
 		}
 		synced = append(synced, old.ID)
+		// Jam cut off yang diisi admin tidak ditimpa katalog.
+		if old.CutOffManual {
+			p.StartCutOff, p.EndCutOff = old.StartCutOff, old.EndCutOff
+		}
 		// Slug produk lama tetap dipakai, jadi kategori tokonya juga.
 		p.SellingPrice = rules.Price(float64(p.Price), p.Category, old.Slug)
 		if sameProduct(old, p) {

@@ -92,6 +92,7 @@ type Product struct {
 	MaxQuantity         int        `db:"max_quantity" json:"max_quantity"`
 	StartCutOff         string     `db:"start_cut_off" json:"start_cut_off"`
 	EndCutOff           string     `db:"end_cut_off" json:"end_cut_off"`
+	CutOffManual        bool       `db:"cut_off_manual" json:"cut_off_manual"`
 	Description         *string    `db:"description" json:"description"`
 	Provider            string     `db:"provider" json:"provider"`
 	LastSyncAt          *time.Time `db:"last_sync_at" json:"last_sync_at"`

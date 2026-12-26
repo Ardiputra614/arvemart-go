@@ -1,5 +1,5 @@
 {{.JSONLD}}
-<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
+<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-tz="{{.TZ}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
   {{/* Banner layanan dari admin tampil utuh dan tajam; tanpa banner hanya latar polos. */}}
   {{if .Banner}}
   <div class="md:mx-auto md:max-w-7xl md:overflow-hidden md:rounded-b-2xl">
@@ -286,6 +286,7 @@
                   <p class="m-0 text-center text-xs text-yellow-400">⚡ Cek nomor PLN terlebih dahulu</p>
                 </div>
                 {{end}}
+                <p class="mt-3 mb-0 rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 text-center text-xs text-yellow-400" data-cutoff role="status" hidden></p>
                 <label class="mt-4 mb-3 flex cursor-pointer items-start gap-2">
                   <input type="checkbox" name="agreed" value="1" required class="mt-1 h-4 w-4 shrink-0" {{if old . "agreed"}}checked{{end}} data-agree>
                   <span class="text-sm text-gray-400">Saya menyetujui <a href="/term-condition" class="text-brand hover:underline">syarat dan ketentuan</a> yang berlaku</span>
@@ -306,6 +307,7 @@
           </div>
           <p class="m-0 shrink-0 text-base font-extrabold text-accent" data-bar-total></p>
         </div>
+        <p class="m-0 mt-2 text-center text-[11px] text-yellow-400" data-bar-cutoff hidden></p>
         <button type="button" class="grad mt-2 w-full cursor-pointer rounded-xl border-0 py-3 font-bold" data-bar-go>Pesan Sekarang</button>
       </div>
     </form>
