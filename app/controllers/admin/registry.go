@@ -31,6 +31,7 @@ func (a *Admin) ops() map[string]Op {
 		"forceRetry": a.forceRetry, "retryWithNumber": a.retryWithNumber, "confirmProvider": a.confirmProvider,
 		"createProfil": a.createProfil, "updateProfil": a.updateProfil,
 		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true),
+		"shrinkImages": a.shrinkImages, "restoreImages": a.restoreImages,
 		"appToggleProduct": a.appToggleProduct,
 		"appUpdateMargin":  a.appUpdateMargin,
 		"createArticle":    a.createArticle, "updateArticle": a.updateArticle, "deleteArticle": a.deleteArticle, "toggleArticle": a.toggleArticle,

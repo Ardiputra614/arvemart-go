@@ -1,14 +1,17 @@
 {{.JSONLD}}
 <div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
-  {{/* Latar tenang: logo layanan yang dikaburkan dan diredupkan, bukan banner promo. */}}
-  <div class="cover-empty relative h-28 overflow-hidden md:mx-auto md:h-56 md:max-w-7xl md:rounded-b-2xl" aria-hidden="true">
-    {{if .Logo}}<img src="{{gambar .Logo 240}}" alt="" class="h-full w-full scale-125 object-cover opacity-60 blur-md md:opacity-40 md:blur-2xl">{{end}}
-    <div class="absolute inset-0 bg-linear-to-t from-page to-transparent"></div>
+  {{/* Banner layanan dari admin tampil utuh dan tajam; tanpa banner hanya latar polos. */}}
+  {{if .Banner}}
+  <div class="md:mx-auto md:max-w-7xl md:overflow-hidden md:rounded-b-2xl">
+    <img src="{{gambar .Banner 1600}}" alt="" class="block h-auto w-full" fetchpriority="high">
   </div>
+  {{else}}
+  <div class="cover-empty h-16 md:mx-auto md:h-28 md:max-w-7xl md:rounded-b-2xl" aria-hidden="true"></div>
+  {{end}}
   <div class="container mx-auto max-w-7xl px-4">
     {{/* Gambar kartu layanan (3:4, tampil utuh) menumpang tepi bawah latar. */}}
     <div class="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 md:grid-rows-[auto_1fr] md:gap-x-6">
-      <div class="-mt-12 w-24 md:row-span-2 md:-mt-24 md:w-40">
+      <div class="-mt-8 w-24 md:row-span-2 md:-mt-16 md:w-40">
         {{if .Logo}}<img src="{{gambar .Logo 400}}" alt="{{.Service.Name}} Logo" width="160" height="213" class="aspect-[3/4] w-full rounded-xl border-2 border-line bg-panel2 object-cover shadow-xl">
         {{else}}<div class="ubin ubin-{{.Tone}} aspect-[3/4] w-full rounded-xl border-2 border-line text-2xl shadow-xl md:text-4xl" aria-hidden="true">{{.TileInitials}}</div>{{end}}
       </div>

@@ -3,9 +3,11 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
+	"testing/fstest"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/auth"
@@ -38,7 +40,7 @@ func (a *Admin) Panel() *panel.Panel {
 	auth.Define("reviews.create", func(*web.Context, int64, any) bool { return false })
 	auth.Define("reviews.delete", func(*web.Context, int64, any) bool { return false })
 
-	p := panel.New(a.App, panel.Config{Title: "AdminPanel", Home: "/admin/dashboard"})
+	p := panel.New(a.App, panel.Config{Title: "AdminPanel", Home: "/admin/dashboard", Views: panelViews(), Data: a.panelData})
 	add := map[string]func(*panel.Panel, NavItem){
 		"/admin/categories": a.panelKategori, "/admin/faq": a.panelFAQ, "/admin/providers": a.panelProvider,
 		"/admin/vouchers": a.panelVoucher, "/admin/blog/categories": a.panelKategoriBlog,
@@ -54,6 +56,35 @@ func (a *Admin) Panel() *panel.Panel {
 		}
 	}
 	return p
+}
+
+// ViewFS adalah folder resources/views, diisi saat app dirakit.
+var ViewFS fs.FS
+
+// panelViews: layout panel dan potongan admin yang dipakainya, supaya halaman
+// panel tampil sama dengan halaman admin lain.
+func panelViews() fs.FS {
+	out := fstest.MapFS{}
+	for to, from := range map[string]string{
+		"layouts/app.html":           "panel/app.html",
+		"components/admin-side.html": "components/admin-side.html",
+		"components/admin-head.html": "components/admin-head.html",
+		"components/admin-icon.html": "components/admin-icon.html",
+	} {
+		data, err := fs.ReadFile(ViewFS, from)
+		if err != nil {
+			panic("panel: " + err.Error())
+		}
+		out[to] = &fstest.MapFile{Data: data}
+	}
+	return out
+}
+
+func (a *Admin) panelData(c *web.Context) (any, error) {
+	u := me(c)
+	return web.Map{"Nav": navFor(c.Request.URL.Path), "Me": u, "Initial": initial(u.Name), "Token": c.Session().Token,
+		"AppName": models.Profil(c.Context()).ApplicationName,
+		"CSS":     a.App.Views.Asset("app.css"), "PanelCSS": a.App.Views.Asset("panel-admin.css")}, nil
 }
 
 // MountPanel memasang panel di r, grup yang sudah dijaga Guard.

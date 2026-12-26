@@ -1,0 +1,20 @@
+/* ARVES Panel di dalam tampilan admin ARVEMART. Urutan layer: isi halaman
+   memakai gaya panel, menu dan kepala halaman tetap memakai gaya admin.
+   File ini harus dimuat sebelum app.css. */
+@layer theme, base, components, panel, utilities;
+@import url("/admin/assets/panel.css") layer(panel);
+
+@layer panel {
+  /* Gaya toko yang nama kelasnya sama dengan milik panel. */
+  :where(.content .card) { margin: 0; padding: 0; }
+  :where(.content .btn) { margin-top: 0; }
+  :where(.content .chip) { padding: 0; }
+  :where(.toasts .toast) { color: var(--ink); }
+}
+
+.adm { background: #f9fafb; }
+.adm .adm-nav { color: #374151; }
+.adm .adm-nav-on { color: #4338ca; }
+.adm .adm-main .content { max-width: none; padding: 0; animation: none; }
+/* Judul halaman selebar layar di HP supaya jumlah data tidak terpotong. */
+@media (max-width: 40rem) { .adm .content .head > div:first-child { flex-basis: 100%; } }

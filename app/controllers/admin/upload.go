@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Ardiputra614/arves-go/picture"
 	"github.com/Ardiputra614/arves-go/validate"
 	"github.com/Ardiputra614/arves-go/web"
 
@@ -48,6 +49,8 @@ func (a *Admin) upload(c *web.Context, field, folder string) (image, error) {
 		}
 		return image{}, err
 	}
+	// Diperkecil jadi WebP sebelum disimpan; kalau gagal, file asli dipakai.
+	name = a.ringankan(tmp, name, gambar.Kotak(folder, field))
 	saved := filepath.Join(tmp, name)
 	now := time.Now()
 	rel := path.Join(folder, now.Format("2006"), now.Format("01"), name)
@@ -95,6 +98,27 @@ func (a *Admin) upload(c *web.Context, field, folder string) (image, error) {
 		}
 	}
 	return image{URL: "/uploads/" + rel}, nil
+}
+
+// ringankan mengganti file di dir dengan versi WebP yang lebih kecil dan
+// mengembalikan nama file yang harus dipakai.
+func (a *Admin) ringankan(dir, name string, box picture.Options) string {
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		return name
+	}
+	out, ok, err := picture.Shrink(data, box)
+	if err != nil {
+		a.log().Warn("[UPLOAD] gambar tidak bisa diperkecil, file asli dipakai", "error", err)
+	}
+	if !ok {
+		return name
+	}
+	next := strings.TrimSuffix(name, filepath.Ext(name)) + ".webp"
+	if err := os.WriteFile(filepath.Join(dir, next), out, 0o600); err != nil {
+		return name
+	}
+	return next
 }
 
 func uploadMessage(m string) string {
