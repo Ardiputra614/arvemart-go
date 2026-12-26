@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -352,7 +353,12 @@ func (s *Service) notifySuccess(t models.Transaction, sn string) {
 		return
 	}
 	s.Go(func(ctx context.Context) {
-		_ = s.WA.Send(ctx, t.WaPembeli, wa.SuccessText(txInfo(t), sn), "arvemart:"+t.OrderID+":sukses")
+		info := txInfo(t)
+		info.Store = models.Profil(ctx).ApplicationName
+		if s.BaseURL != "" {
+			info.Link = s.BaseURL + "/history/" + url.PathEscape(t.OrderID)
+		}
+		_ = s.WA.Send(ctx, t.WaPembeli, wa.SuccessText(info, sn), "arvemart:"+t.OrderID+":sukses")
 	})
 }
 

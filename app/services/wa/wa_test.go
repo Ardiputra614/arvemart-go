@@ -62,6 +62,11 @@ func TestFormatting(t *testing.T) {
 		}
 	}
 	tx := Tx{OrderID: "ORD-1", ProductName: "86 Diamonds", CustomerNo: "123", GrossAmount: 21140}
+	tx.Store, tx.Link = "Arvemart", "https://arvemart.com/history/ORD-1"
+	if s := SuccessText(tx, "SN1"); !strings.HasPrefix(s, "*ARVEMART*\n✅ *TOPUP BERHASIL*") || !strings.Contains(s, "\nhttps://arvemart.com/history/ORD-1\n") {
+		t.Fatalf("SuccessText dengan toko dan tautan:\n%s", s)
+	}
+	tx.Store, tx.Link = "", ""
 	if s := SuccessText(tx, ""); !strings.Contains(s, "*SN / Voucher:* N/A") || !strings.Contains(s, "Halo *Pelanggan*!") || !strings.Contains(s, "Total: Rp 21.140") {
 		t.Fatalf("SuccessText:\n%s", s)
 	}

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,8 +36,10 @@ type Service struct {
 	// Loc adalah zona waktu toko (WIB), dipakai untuk cut off, kedaluwarsa
 	// iPaymu dan tampilan waktu.
 	Loc *time.Location
-	Hub *realtime.Hub
-	WA  *wa.Client
+	// BaseURL adalah APP_URL tanpa garis miring akhir, untuk tautan di pesan.
+	BaseURL string
+	Hub     *realtime.Hub
+	WA      *wa.Client
 	// VIP, IPaymu dan Midtrans membuat klien dari env; tes bisa menggantinya.
 	VIP      func() *vip.Client
 	IPaymu   func() *payment.IPaymu
@@ -73,7 +76,7 @@ func New(app *foundation.App) *Service {
 	s := &Service{
 		DB: app.DB, Log: app.Logger, Loc: Jakarta, Hub: app.Hub,
 		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymuFromEnv, Midtrans: payment.MidtransFromEnv, Tripay: payment.TripayFromEnv,
-		Now: time.Now,
+		Now: time.Now, BaseURL: strings.TrimRight(app.Config.URL, "/"),
 	}
 	if s.Loc == nil {
 		s.Loc = time.UTC
