@@ -10,6 +10,8 @@ import (
 const (
 	RoleUser       = "user"
 	RoleSuperadmin = "superadmin"
+	// RoleWriter hanya boleh menulis draf blog lewat token (bukan admin).
+	RoleWriter = "penulis"
 )
 
 // User adalah pembeli atau admin. Tabel dan kolomnya sama dengan
