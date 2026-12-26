@@ -308,17 +308,67 @@ func (h TokoAPI) InquiryPLNAPI(c *web.Context) error {
 // nama akun game sebelum pembeli memesan; gagal cek tidak menghalangi pesanan.
 func (h TokoAPI) NicknameAPI(c *web.Context) error {
 	b := readBody(c)
-	target, zone := strings.TrimSpace(b.Str("target")), strings.TrimSpace(b.Str("zone"))
-	fail := func(status int, msg string) error {
-		return c.JSON(status, web.Map{"success": false, "message": msg})
-	}
 	svc, _, err := FindService(c.Context(), b.Str("service"))
 	if database.IsNotFound(err) {
-		return fail(404, "Layanan tidak ditemukan")
+		return c.JSON(404, web.Map{"success": false, "message": "Layanan tidak ditemukan"})
 	} else if err != nil {
 		return err
 	}
-	code, needZone, ok := toko.NicknameGame(svc.Name)
+	r := h.cekNickname(c.Context(), svc.Name, b.Str("target"), b.Str("zone"))
+	if !r.Success {
+		return c.JSON(r.Status, web.Map{"success": false, "message": r.Message})
+	}
+	return c.JSON(200, web.Map{"success": true, "nickname": r.Name, "region": r.Region})
+}
+
+// HasilCek adalah hasil cek nama akun sebelum pesan.
+type HasilCek struct {
+	Success               bool
+	Name, Region, Message string
+	Status                int // status HTTP jawaban
+}
+
+// JenisCek memberi tahu cek nama yang tersedia untuk layanan: "pln",
+// "nickname" atau "" (tidak ada). zona berarti cek butuh Zone ID atau Server.
+func JenisCek(svc models.Service, cat *models.Category) (jenis string, zona bool) {
+	if isPLN(cat) {
+		return "pln", false
+	}
+	_, zona, ok := toko.NicknameGame(svc.Name)
+	if !ok || zona && svc.CustomerNoFormat != "dua_input" {
+		return "", false
+	}
+	return "nickname", zona
+}
+
+// CekAkun mengecek nama pemilik nomor tujuan sebuah layanan, dipakai aplikasi
+// admin sebelum top up tunai.
+func (h TokoAPI) CekAkun(ctx context.Context, svc models.Service, cat *models.Category, field1, field2 string) HasilCek {
+	switch jenis, _ := JenisCek(svc, cat); jenis {
+	case "pln":
+		no := toko.Compact(field1)
+		if len(no) > 50 {
+			no = ""
+		}
+		r := h.InquiryPLN(ctx, no, "", false)
+		if !r.Success {
+			return HasilCek{Message: r.Message, Status: r.status}
+		}
+		name, _ := r.Name.(string)
+		if power, ok := r.SegmentPower.(string); ok && power != "" {
+			name += " (" + power + ")"
+		}
+		return HasilCek{Success: true, Name: name, Status: 200}
+	case "nickname":
+		return h.cekNickname(ctx, svc.Name, toko.Compact(field1), toko.Compact(field2))
+	}
+	return HasilCek{Message: "Cek nama tidak tersedia untuk layanan ini", Status: 200}
+}
+
+func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) HasilCek {
+	target, zone = strings.TrimSpace(target), strings.TrimSpace(zone)
+	fail := func(status int, msg string) HasilCek { return HasilCek{Message: msg, Status: status} }
+	code, needZone, ok := toko.NicknameGame(service)
 	if !ok {
 		return fail(200, "Cek nickname tidak tersedia untuk game ini")
 	}
@@ -339,8 +389,9 @@ func (h TokoAPI) NicknameAPI(c *web.Context) error {
 		codes = []string{"mobile-legends-region", code}
 	}
 	var res vip.Response
+	var err error
 	for _, code := range codes {
-		res, err = client.Nickname(c.Context(), code, target, zone)
+		res, err = client.Nickname(ctx, code, target, zone)
 		if res.Result {
 			break
 		}
@@ -360,7 +411,7 @@ func (h TokoAPI) NicknameAPI(c *web.Context) error {
 		} `json:"country"`
 	}
 	_ = json.Unmarshal(res.Raw, &extra)
-	return c.JSON(200, web.Map{"success": true, "nickname": name, "region": extra.Country.Name})
+	return HasilCek{Success: true, Name: name, Region: extra.Country.Name, Status: 200}
 }
 
 func firstNonEmpty(vals ...any) any {
