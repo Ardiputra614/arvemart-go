@@ -42,6 +42,9 @@ var warnOnce sync.Once
 // transport dipakai bersama supaya koneksi tidak dibuka ulang tiap klien.
 var transport = ipv4Transport()
 
+// Transport hanya lewat IPv4, untuk penyedia lain yang juga memakai whitelist.
+func Transport() *http.Transport { return transport }
+
 func ipv4Transport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
@@ -289,6 +292,16 @@ func (c *Client) Status(ctx context.Context, productType, trxID string) (Respons
 		endpoint = "/postpaid"
 	}
 	return c.Post(ctx, endpoint, map[string]string{"type": "status", "trxid": trxID})
+}
+
+// Nickname mengecek nama akun game (type=get-nickname). zone hanya diisi untuk
+// game yang memintanya.
+func (c *Client) Nickname(ctx context.Context, code, target, zone string) (Response, error) {
+	f := map[string]string{"type": "get-nickname", "code": code, "target": target}
+	if zone != "" {
+		f["additional_target"] = zone
+	}
+	return c.Post(ctx, "/game-feature", f)
 }
 
 // InquiryPostpaid mengecek tagihan pascabayar (inq-pasca).
