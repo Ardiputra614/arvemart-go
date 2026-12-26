@@ -40,6 +40,9 @@
   .search-results { @apply absolute top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-gray-700 bg-[#222] shadow-lg; }
   .search-item { @apply flex cursor-pointer items-center gap-3 px-4 py-3 text-sm text-white no-underline hover:bg-gray-700; }
   .chat-cs { @apply fixed right-6 bottom-6 z-50; }
+  /* Popup muncul di atas tombol, dan tombolnya jadi X untuk menutup. */
+  .chat-cs .chat-tutup, .chat-cs[open] .chat-buka { display: none; }
+  .chat-cs[open] .chat-tutup { display: inline; }
   .toast-box { @apply pointer-events-none fixed top-4 right-4 z-[1000] flex flex-col gap-2; }
   .toast { @apply pointer-events-auto rounded-lg px-4 py-3 text-sm text-white shadow-lg; }
   .toast-ok { @apply bg-green-600; }
