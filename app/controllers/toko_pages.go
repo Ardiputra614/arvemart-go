@@ -425,8 +425,8 @@ func (h TokoPages) Order(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	field1 := strings.Join(strings.Fields(f.Field1), "")
-	field2 := strings.Join(strings.Fields(f.Field2), "")
+	field1 := toko.Compact(f.Field1)
+	field2 := toko.Compact(f.Field2)
 	e := validate.Errors{}
 	dual := svc.CustomerNoFormat == "dua_input" && !isPLN(cat) && deref(svc.Field2Label) != ""
 	if !dual {

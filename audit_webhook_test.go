@@ -18,7 +18,7 @@ import (
 func (e *tokoEnv) newOrder(t *testing.T, s seeded, customerNo string) (string, string) {
 	t.Helper()
 	var out map[string]any
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86", "customer_no": customerNo,
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID}).AssertOK().AssertJSON(&out)
 	orderID := out["order_id"].(string)
@@ -27,7 +27,7 @@ func (e *tokoEnv) newOrder(t *testing.T, s seeded, customerNo string) (string, s
 
 func (e *tokoEnv) callback(t *testing.T, orderID, trx, status string) *arvestest.Response {
 	t.Helper()
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	return ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"reference_id": orderID, "trx_id": trx, "status": status, "sid": "s"})
 }
 
@@ -191,7 +191,7 @@ func TestConcurrentReopenDoesNotResendFinishedOrder(t *testing.T) {
 		t.Fatalf("order VIP = %d", e.vip.orderCount())
 	}
 	// VIP menyatakan sukses sebelum callback pertama selesai.
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	ext.JSON("POST", "/api/webhook/vipreseller", map[string]any{"data": map[string]any{"trxid": deref(tr.ProviderTrxID), "status": "success", "note": "SN123"}}).AssertOK()
 	if got := e.tx(t, orderID); !toko.Done(got.DigiflazzStatus) {
 		t.Fatalf("setelah sukses: %s", got.DigiflazzStatus)

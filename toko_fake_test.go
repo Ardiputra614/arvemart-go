@@ -396,7 +396,7 @@ func (e *tokoEnv) saldo(t *testing.T) float64 {
 func (e *tokoEnv) paidTx(t *testing.T, s seeded, customerNo string) models.Transaction {
 	t.Helper()
 	var out map[string]any
-	ext := arvestest.New(t, routesHandler(e.app))
+	ext := pembeli(t, e)
 	ext.JSON("POST", "/api/create-transaction", map[string]any{
 		"product_id": s.diamond.ID, "product_name": s.diamond.ProductName, "customer_no": customerNo,
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID, "payment_type": "qris", "wa_pembeli": "081234",
@@ -409,4 +409,23 @@ func (e *tokoEnv) paidTx(t *testing.T, s seeded, customerNo string) models.Trans
 	e.ip.mu.Unlock()
 	ext.JSON("POST", "/api/webhook/ipaymu", map[string]any{"reference_id": orderID, "trx_id": trx, "status": "berhasil", "sid": "s"}).AssertOK()
 	return e.tx(t, orderID)
+}
+
+// pembeli adalah pengunjung toko: sudah membuka halaman, jadi punya cookie
+// sesi dan token CSRF untuk POST API publik.
+func pembeli(t *testing.T, e *tokoEnv) *arvestest.Client {
+	t.Helper()
+	c := arvestest.New(t, routesHandler(e.app))
+	// Di mode production cookie sesi ber-Secure, sedangkan arvestest memakai
+	// http, jadi cookie itu dikirim lewat header.
+	var kuki []string
+	for _, ck := range (&http.Response{Header: c.Get("/").AssertOK().Header}).Cookies() {
+		if ck.Secure {
+			kuki = append(kuki, ck.Name+"="+ck.Value)
+		}
+	}
+	if len(kuki) > 0 {
+		c.Headers["Cookie"] = strings.Join(kuki, "; ")
+	}
+	return c
 }

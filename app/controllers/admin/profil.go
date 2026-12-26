@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -51,6 +52,13 @@ func profilValues(in *Input) (map[string]any, *Err) {
 	}
 	if in.Has("application_fee") {
 		v["application_fee"] = strconv.FormatInt(int64(in.Num("application_fee")), 10)
+	}
+	if in.Has("batas_harga_modal") {
+		n := in.Num("batas_harga_modal")
+		if n < 0 || n > 1e12 || math.IsNaN(n) {
+			return nil, invalid1("batas_harga_modal", "Isi angka 0 atau lebih (0 = tanpa batas)")
+		}
+		v["batas_harga_modal"] = int64(n)
 	}
 	if in.Has("saldo") {
 		v["saldo"] = in.Num("saldo")
@@ -138,6 +146,9 @@ func applyProfil(p *models.ProfilAplikasi, v map[string]any) {
 	s("business_email", &p.BusinessEmail)
 	s("business_phone", &p.BusinessPhone)
 	s("business_address", &p.BusinessAddress)
+	if x, ok := v["batas_harga_modal"].(int64); ok {
+		p.BatasHargaModal = x
+	}
 	if x, ok := v["saldo"].(float64); ok {
 		p.Saldo = x
 	}
@@ -296,6 +307,8 @@ func (a *Admin) profilForm(c *web.Context) (Form, error) {
 	f := Form{Title: "Profil Aplikasi", Action: "/admin/profil-aplikasi", Multipart: true, Submit: "Simpan Profil", Fields: []Field{
 		{Name: "application_name", Label: "Nama aplikasi", Type: "text", Required: true, Value: p.ApplicationName},
 		{Name: "application_fee", Label: "Biaya aplikasi (Rp)", Type: "number", Min: "0", Required: true, Value: orZero(p.ApplicationFee)},
+		{Name: "batas_harga_modal", Label: "Harga modal maksimal produk (Rp)", Type: "number", Min: "0", Value: strconv.FormatInt(p.BatasHargaModal, 10),
+			Help: "Produk dengan harga modal di atas angka ini tidak tampil dan tidak bisa dipesan. 0 = tanpa batas. Pascabayar tidak kena."},
 		{Name: "logo_file", Label: "Upload logo baru (maks. 5MB)", Type: "file", Img: p.Logo},
 		{Name: "logo", Label: "URL logo", Type: "text", Value: p.Logo, Help: "Terisi otomatis setelah upload"},
 		{Name: "no_wa", Label: "Nomor WhatsApp", Type: "text", Required: true, Value: p.NoWa},
