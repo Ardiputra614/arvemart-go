@@ -31,6 +31,7 @@ var kolom = []struct {
 }{
 	{table: "services", col: "logo", pid: "logo_public_id"},
 	{table: "services", col: "icon", pid: "icon_public_id"},
+	{table: "services", col: "banner", pid: "banner_public_id"},
 	{table: "payment_methods", col: "logo", pid: "logo_public_id"},
 	{table: "banners", col: "image", pid: "image_public_id"},
 	{table: "profil_aplikasis", col: "logo"},
