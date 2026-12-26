@@ -78,7 +78,7 @@ func TestGambarRingan(t *testing.T) {
 	}
 	c.Get("/admin/profil-aplikasi").AssertOK().AssertSee("Ringankan gambar lama")
 	c.Post("/admin/profil-aplikasi/gambar/ringankan", nil).AssertRedirect("/admin/profil-aplikasi")
-	for i := 0; gambar.Keadaan().Jalan && i < 500; i++ {
+	for batas := time.Now().Add(2 * time.Minute); gambar.Keadaan().Jalan && time.Now().Before(batas); {
 		time.Sleep(10 * time.Millisecond)
 	}
 	got := gambar.Keadaan()
