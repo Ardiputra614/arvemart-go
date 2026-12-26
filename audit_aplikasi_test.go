@@ -301,3 +301,21 @@ func newJSONRequest(t *testing.T, method, path string, body any) *http.Request {
 	req.Header.Set("Accept", "application/json")
 	return req
 }
+
+// Cek nickname sebelum top up tunai dari aplikasi.
+func TestAppCekAkun(t *testing.T) {
+	e := setupToko(t)
+	e.seed(t)
+	makeAdmin(t, e, "admin@toko.id")
+	c := appClient(t, e, appToken(t, e, "admin@toko.id"))
+
+	c.Get("/api/app/topup/mobile-legends").AssertOK().AssertSee(`"check":"nickname"`, `"check_zone":true`)
+	c.Get("/api/app/topup/instagram-followers").AssertOK().AssertSee(`"check":""`)
+	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "123 45", "field2": "2000"}).
+		AssertOK().AssertSee(`"success":true`, "Itacimo mobile-legends 2000")
+	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "000", "field2": "2000"}).
+		AssertOK().AssertSee(`"success":false`, "Nickname tidak ditemukan")
+	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "12345"}).AssertStatus(400)
+	// Tanpa token ditolak.
+	arvestest.New(t, routesHandler(e.app)).JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "1"}).AssertStatus(419)
+}
