@@ -114,6 +114,7 @@ func (a *Admin) showTransaction(c *web.Context) (Out, error) {
 	}
 	data := txFull(t)
 	data["edit"] = a.editForm(c.Context(), t)
+	data["manual"] = manualForm(t)
 	return Out{Message: "Berhasil", Data: data}, nil
 }
 
@@ -332,5 +333,7 @@ func (a *Admin) TransactionPage(c *web.Context) error {
 		"Accepted":   rc == toko.CodeVIPPending,
 		"NeedsCheck": !done && rc == toko.CodeVIPCheck,
 		"Meta":       meta,
+		"Manual":     manualForm(t),
+		"Riwayat":    a.riwayatManual(c.Context(), t.OrderID),
 	})
 }

@@ -453,43 +453,6 @@ func (h TokoAPI) PaymentStatus(c *web.Context) error {
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": resp})
 }
 
-var (
-	allowedPayment = []string{"pending", "settlement", "failed", "expired", "deny"}
-	allowedTopup   = []string{"pending", "success", "processing", "failed", "Gagal"}
-)
-
-// UpdatePaymentStatus: POST /api/payment-status/update. Hanya superadmin;
-// di arvemart-nextjs pembeli bisa menandai transaksinya sendiri lunas.
-func (h TokoAPI) UpdatePaymentStatus(c *web.Context) error {
-	u := currentUser(c)
-	if u == nil {
-		return fail(c, 401, "Unauthorized")
-	}
-	if !u.IsAdmin() {
-		return fail(c, 403, "Forbidden")
-	}
-	b := readBody(c)
-	orderID, ps, ds := b.Str("order_id"), b.Str("payment_status"), b.Str("digiflazz_status")
-	if orderID == "" {
-		return fail(c, 400, "order_id is required")
-	}
-	if !slices.Contains(allowedPayment, ps) {
-		return fail(c, 400, "payment_status tidak valid: "+ps)
-	}
-	if !slices.Contains(allowedTopup, ds) {
-		return fail(c, 400, "digiflazz_status tidak valid: "+ds)
-	}
-	t, err := h.Svc.LoadOrder(c.Context(), orderID)
-	if err != nil {
-		return fail(c, 404, "Transaction not found")
-	}
-	if _, err := h.Svc.Transactions().Where("id", t.ID).Update(c.Context(), map[string]any{"payment_status": ps, "digiflazz_status": ds}); err != nil {
-		return err
-	}
-	h.Svc.PublishID(c.Context(), t.ID)
-	return c.JSON(200, web.Map{"message": "Status updated and broadcasted"})
-}
-
 // History: GET /api/history. Hanya transaksi milik pengguna yang login.
 func (h TokoAPI) History(c *web.Context) error {
 	u := currentUser(c)

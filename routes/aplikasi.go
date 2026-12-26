@@ -56,6 +56,8 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Get("/transaksi/{id}", a.API("showTransaction"))
 	g.Post("/transaksi/{id}/ganti-nomor", j(a.Op("retryWithNumber")))
 	g.Post("/transaksi/{id}/konfirmasi", j(a.Op("confirmProvider")))
+	g.Post("/transaksi/{id}/status", j(a.Op("setOrderStatus")))
+	g.Post("/transaksi/{id}/cek-bayar", j(a.Op("recheckPayment")))
 	g.Get("/monitor/antrean", a.API("listPendingJobs"))
 	g.Get("/monitor/retry", a.API("listRetryJobs"))
 	g.Post("/monitor/{orderId}/proses-ulang", j(a.Op("forceRetry")))

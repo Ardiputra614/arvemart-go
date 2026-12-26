@@ -788,15 +788,10 @@ func TestPaymentStatusUpdateAdminOnlyAndMe(t *testing.T) {
 	c.Get("/")
 	c.JSON("PUT", "/api/me", map[string]any{"name": "Baru", "new_password": "x"}).AssertStatus(400).AssertSee("Password saat ini wajib diisi")
 	c.JSON("PUT", "/api/me", map[string]any{"name": "Baru", "no_hp": "0899"}).AssertOK().AssertSee(`"name":"Baru"`, "Profil berhasil diperbarui")
-	c.JSON("POST", "/api/payment-status/update", map[string]any{"order_id": tr.OrderID, "payment_status": "settlement", "digiflazz_status": "success"}).AssertStatus(403)
+	// Endpoint lama yang bisa mengetik status sesukanya sudah ditutup.
+	c.JSON("POST", "/api/payment-status/update", map[string]any{"order_id": tr.OrderID, "payment_status": "settlement", "digiflazz_status": "success"}).AssertStatus(405)
 	if _, err := models.Users().Where("id", u.ID).Update(context.Background(), map[string]any{"role": "superadmin"}); err != nil {
 		t.Fatal(err)
-	}
-	c.JSON("POST", "/api/payment-status/update", map[string]any{"order_id": tr.OrderID, "payment_status": "bohong", "digiflazz_status": "success"}).AssertStatus(400)
-	c.JSON("POST", "/api/payment-status/update", map[string]any{"order_id": tr.OrderID, "payment_status": "settlement", "digiflazz_status": "success"}).AssertOK().
-		AssertSee("Status updated and broadcasted")
-	if e.tx(t, tr.OrderID).DigiflazzStatus != "success" {
-		t.Fatal("status tidak diubah admin")
 	}
 	// Admin boleh transaksi cash: langsung lunas dan diproses.
 	var out map[string]any
