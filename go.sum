@@ -6,8 +6,8 @@ github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc/go.mod h1:0afY4D+mQjbKLOJQJe0a0NxOHtNiaCdQtXUiFwkA6n4=
 github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc h1:X9C7Hi4osbgaNnDkKCUMmYKtpOx+3BXcc2XMZ3KLJfs=
 github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc/go.mod h1:yaAjeSC7XcpZa51qE1QCuUbumEbcD3o6BfjVGX3zdxw=
-github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224065614-6d2e55924adc h1:VlF8KXLyYfLBDFvW5JMBQnAtmlGW34sE5NsIS0MsVpw=
-github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224065614-6d2e55924adc/go.mod h1:7JM1PoPXnrhF2VLG1VCxKaXwKeB0/2TyJ9a9hAJ01Vw=
+github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261226104916-c0257e8dcdd8 h1:1AMO3VIxHnCt0xXOM828CLzuRZEjJ4afoXdEkKw621w=
+github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261226104916-c0257e8dcdd8/go.mod h1:7JM1PoPXnrhF2VLG1VCxKaXwKeB0/2TyJ9a9hAJ01Vw=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

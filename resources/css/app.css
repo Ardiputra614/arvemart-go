@@ -82,6 +82,10 @@
   /* Keterangan produk dipotong 2 baris; "Selengkapnya" membuka sisanya. */
   .product-desc { @apply line-clamp-2 text-[11px] leading-snug break-words whitespace-pre-line text-gray-400; }
   .product-desc.desc-open { display: block; overflow: visible; }
+  /* Pemilih kode negara WhatsApp. */
+  .wa-kode { @apply flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-line bg-bar px-3 text-sm text-gray-100; }
+  .wa-daftar { @apply absolute top-full right-0 left-0 z-50 mt-1 rounded-xl border border-solid border-line bg-panel2 p-2 shadow-xl; }
+  .wa-negara { @apply flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm text-gray-100 hover:bg-bar focus:bg-bar; }
   .desc-toggle { @apply cursor-pointer border-0 bg-transparent p-0 pt-1 text-[11px] font-semibold text-brand; }
   .product .tick { @apply absolute -top-2 -right-2 hidden rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-gray-950 shadow-md; }
   .product:has(input:checked) .tick { @apply block; }

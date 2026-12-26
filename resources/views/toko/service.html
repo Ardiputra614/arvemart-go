@@ -204,10 +204,15 @@
               {{end}}
               <div>
                 <label for="wa_pembeli" class="mb-2 block text-sm font-medium text-gray-200">Nomor WhatsApp <span class="text-red-400">*</span></label>
-                <div class="relative">
-                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">+62</span>
-                  <input type="tel" id="wa_pembeli" name="wa_pembeli" value="{{with old . "wa_pembeli"}}{{.}}{{else}}{{.DefWA}}{{end}}" maxlength="20" required autocomplete="tel"
-                    placeholder="81234567890" class="field pl-16 focus:border-green-500 focus:ring-green-500/30" data-wa-input>
+                <div class="relative flex gap-2" data-wa>
+                  <input type="hidden" name="wa_code" value="{{with old . "wa_code"}}{{.}}{{else}}62{{end}}" data-wa-code>
+                  <button type="button" class="wa-kode" aria-haspopup="listbox" aria-expanded="false" aria-label="Kode negara" data-wa-open><span data-wa-flag>🇮🇩</span><span data-wa-dial>+62</span><span aria-hidden="true" class="text-gray-500">▾</span></button>
+                  <input type="tel" id="wa_pembeli" name="wa_pembeli" value="{{with old . "wa_pembeli"}}{{.}}{{else}}{{.DefWA}}{{end}}" maxlength="25" required autocomplete="tel" inputmode="tel"
+                    placeholder="81234567890" class="field min-w-0 flex-1 focus:border-green-500 focus:ring-green-500/30" data-wa-input>
+                  <div class="wa-daftar" data-wa-list hidden>
+                    <input type="search" class="field" placeholder="Cari negara..." aria-label="Cari negara" autocomplete="off" data-wa-search>
+                    <ul role="listbox" class="m-0 mt-2 max-h-64 list-none overflow-y-auto p-0"></ul>
+                  </div>
                 </div>
                 <p class="mt-1 text-xs text-gray-400">Untuk notifikasi status transaksi</p>
                 <small class="err">{{error . "wa_pembeli"}}</small>

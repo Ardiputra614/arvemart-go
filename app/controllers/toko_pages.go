@@ -406,7 +406,8 @@ type orderForm struct {
 	Field2      string `form:"field2" validate:"max=100"`
 	Quantity    int64  `form:"quantity"`
 	Name        string `form:"customer_name" validate:"max=255"`
-	WA          string `form:"wa_pembeli" validate:"max=20"`
+	WA          string `form:"wa_pembeli" validate:"max=25"`
+	WACode      string `form:"wa_code" validate:"max=5"`
 	Email       string `form:"email" validate:"omitempty,email,max=255"`
 	Voucher     string `form:"voucher_code" validate:"max=50"`
 	Agreed      string `form:"agreed"`
@@ -451,8 +452,11 @@ func (h TokoPages) Order(c *web.Context) error {
 	if f.MethodID <= 0 {
 		e.Add("payment_method_id", "Pilih metode pembayaran")
 	}
+	wa, waOK := toko.NormalisasiWA(f.WACode, f.WA)
 	if strings.TrimSpace(f.WA) == "" {
 		e.Add("wa_pembeli", "Nomor WhatsApp wajib diisi")
+	} else if !waOK {
+		e.Add("wa_pembeli", "Nomor WhatsApp tidak valid")
 	}
 	if f.Agreed == "" {
 		e.Add("agreed", "Setujui syarat dan ketentuan")
@@ -486,7 +490,7 @@ func (h TokoPages) Order(c *web.Context) error {
 		"product_id": float64(p.ID), "product_name": p.ProductName, "buyer_sku_code": p.BuyerSKUCode,
 		"customer_no": customerNo, "payment_method_id": float64(m.ID), "payment_method_name": m.Name,
 		"payment_type": m.Type, "payment_method_code": m.Code, "quantity": float64(f.Quantity),
-		"customer_name": name, "wa_pembeli": strings.TrimSpace(f.WA), "email": strings.TrimSpace(f.Email),
+		"customer_name": name, "wa_pembeli": wa, "email": strings.TrimSpace(f.Email),
 	}
 	if cat != nil {
 		b["category_id"], b["category_name"] = float64(cat.ID), cat.Name
