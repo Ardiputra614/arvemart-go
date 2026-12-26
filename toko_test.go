@@ -127,6 +127,28 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 	c.Get("/sitemap.xml").AssertOK().AssertSee("http://localhost:8080/mobile-legends</loc>", "/token-pln</loc>", "/cek-transaksi</loc>").AssertDontSee("layanan-mati")
 }
 
+// Pulsa dan kuota dalam satu layanan dikelompokkan menurut jenis produk.
+func TestProductTypeHeadings(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	for i, v := range []struct{ name, jenis string }{{"Kuota 3 GB", "paket-internet"}, {"Pulsa 5.000", "pulsa-reguler"}} {
+		p := s.diamond
+		p.ID, p.ProductName, p.Type, p.Category, p.Slug, p.BuyerSKUCode = 0, v.name, v.jenis, "Umum", "token-pln", fmt.Sprintf("J%d", i)
+		if err := database.For[models.Product](e.app.DB).Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := database.For[models.Product](e.app.DB).Where("id", s.token.ID).Update(ctx, map[string]any{"type": "pulsa-reguler", "category": "Umum"}); err != nil {
+		t.Fatal(err)
+	}
+	body := e.c.Get("/token-pln").AssertOK().Body
+	pulsa, kuota := strings.Index(body, ">Pulsa</h4>"), strings.Index(body, ">Paket Data</h4>")
+	if pulsa < 0 || kuota < pulsa || strings.Contains(body, `role="tab"`) {
+		t.Fatalf("judul jenis: pulsa=%d kuota=%d", pulsa, kuota)
+	}
+}
+
 func TestBuyFromServicePage(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
