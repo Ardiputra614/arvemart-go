@@ -46,6 +46,8 @@ type Service struct {
 	LogoPublicID      *string `db:"logo_public_id" json:"logo_public_id"`
 	Icon              *string `db:"icon" json:"icon"`
 	IconPublicID      *string `db:"icon_public_id" json:"icon_public_id"`
+	Banner            *string `db:"banner" json:"banner"`
+	BannerPublicID    *string `db:"banner_public_id" json:"banner_public_id"`
 	CategoryID        int64   `db:"category_id" json:"category_id"`
 	Description       *string `db:"description" json:"description"`
 	HowToTopup        *string `db:"how_to_topup" json:"how_to_topup"`

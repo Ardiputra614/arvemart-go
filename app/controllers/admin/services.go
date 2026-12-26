@@ -22,6 +22,8 @@ var (
 		"field1_label", "field1_placeholder", "field2_label", "field2_placeholder"}
 	serviceLogo = imgCols{field: "logo", remove: "remove_logo", folder: "services", url: "logo", pid: "logo_public_id"}
 	serviceIcon = imgCols{field: "icon", remove: "remove_icon", folder: "services", url: "icon", pid: "icon_public_id"}
+	// Gambar lebar di atas halaman pesan.
+	serviceBanner = imgCols{field: "banner", remove: "remove_banner", folder: "services", url: "banner", pid: "banner_public_id"}
 	// reservedSlugs adalah awal URL milik halaman lain; layanan /{slug}
 	// tidak boleh menutupinya.
 	reservedSlugs = []string{"admin", "api", "login", "register", "logout", "profile", "history", "cek-transaksi", "verify",
@@ -253,6 +255,12 @@ func (a *Admin) createService(c *web.Context, in *Input) (Out, error) {
 		a.drop(c, logo)
 		return Out{}, err
 	}
+	banner, _, err := a.changeImage(c, in, serviceBanner, "", "", vals)
+	if err != nil {
+		a.drop(c, logo)
+		a.drop(c, icon)
+		return Out{}, err
+	}
 	s := models.Service{Name: in.Str("name"), Slug: a.uniqueServiceSlug(c, in.Str("name")), CategoryID: in.Int("category_id"),
 		CustomerNoFormat: "satu_input", Field1Label: in.Str("field1_label"), Field1Placeholder: in.Str("field1_placeholder"),
 		IsActive: !in.IsFalse("is_active"), IsPopular: in.Has("is_popular") && in.Truthy("is_popular", false)}
@@ -271,9 +279,11 @@ func (a *Admin) createService(c *web.Context, in *Input) (Out, error) {
 	s.Description, s.HowToTopup, s.Notes, s.ExampleFormat = str("description"), str("how_to_topup"), str("notes"), str("example_format")
 	s.Field2Label, s.Field2Placeholder = str("field2_label"), str("field2_placeholder")
 	s.Logo, s.LogoPublicID, s.Icon, s.IconPublicID = str("logo"), str("logo_public_id"), str("icon"), str("icon_public_id")
+	s.Banner, s.BannerPublicID = str("banner"), str("banner_public_id")
 	if err := a.services().Create(c.Context(), &s); err != nil {
 		a.drop(c, logo)
 		a.drop(c, icon)
+		a.drop(c, banner)
 		return Out{}, err
 	}
 	return Out{Status: http.StatusCreated, Message: "Service berhasil ditambahkan", Data: s}, nil
@@ -314,16 +324,24 @@ func (a *Admin) updateService(c *web.Context, in *Input) (Out, error) {
 		a.drop(c, logo)
 		return Out{}, err
 	}
+	banner, staleBanner, err := a.changeImage(c, in, serviceBanner, deref(s.Banner), deref(s.BannerPublicID), vals)
+	if err != nil {
+		a.drop(c, logo)
+		a.drop(c, icon)
+		return Out{}, err
+	}
 	if len(vals) == 0 {
 		return Out{}, fail(http.StatusBadRequest, "Tidak ada data untuk diperbarui")
 	}
 	if _, err := a.services().Where("id", s.ID).Update(c.Context(), vals); err != nil {
 		a.drop(c, logo)
 		a.drop(c, icon)
+		a.drop(c, banner)
 		return Out{}, err
 	}
 	a.drop(c, staleLogo)
 	a.drop(c, staleIcon)
+	a.drop(c, staleBanner)
 	if id, ok := vals["category_id"].(int64); ok && id != s.CategoryID {
 		if err := a.reprice(c, "slug", s.Slug); err != nil {
 			return Out{}, err
@@ -457,6 +475,7 @@ func (a *Admin) serviceForm(c *web.Context) (Form, error) {
 		{Name: "notes", Label: "Catatan", Type: "textarea", Rows: 3},
 		{Name: "logo", Label: "Logo (maks. 5MB)", Type: "file", Remove: "remove_logo"},
 		{Name: "icon", Label: "Ikon item di kartu nominal, misalnya diamond atau UC (maks. 5MB)", Type: "file", Remove: "remove_icon"},
+		{Name: "banner", Label: "Banner halaman pesan (disarankan 1600 x 500, maks. 5MB)", Type: "file", Remove: "remove_banner"},
 		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
 		{Name: "is_popular", Label: "Populer", Type: "checkbox"},
 		{Name: "display_priority", Label: "Prioritas tampil", Type: "number", Min: "0", Value: "0",
@@ -474,9 +493,9 @@ func (a *Admin) serviceForm(c *web.Context) (Form, error) {
 		for i, v := range vals {
 			f.Fields[i].Value = v
 		}
-		f.Fields[11].Img, f.Fields[12].Img = deref(s.Logo), deref(s.Icon)
-		f.Fields[13].Checked, f.Fields[14].Checked = s.IsActive, s.IsPopular
-		f.Fields[15].Value = itoa(s.DisplayPriority)
+		f.Fields[11].Img, f.Fields[12].Img, f.Fields[13].Img = deref(s.Logo), deref(s.Icon), deref(s.Banner)
+		f.Fields[14].Checked, f.Fields[15].Checked = s.IsActive, s.IsPopular
+		f.Fields[16].Value = itoa(s.DisplayPriority)
 	}
 	return f, nil
 }

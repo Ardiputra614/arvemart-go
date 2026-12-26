@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc h1:dGb3eSXX8ARrqYCDdRmfhTTx0Ki62tn+SplTSI0sqt4=
-github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc/go.mod h1:IceuKXcSAQlqn4ehC4ilAkAI92UEIGFzQMOk5Ai+2YE=
+github.com/Ardiputra614/arves-go v0.0.0-20261226015536-55e70ed767b5 h1:GVvaF1YEU9mEEnQzE/sE+2vqz8pQWFBBPIqd80I4AOo=
+github.com/Ardiputra614/arves-go v0.0.0-20261226015536-55e70ed767b5/go.mod h1:MQhU2og+jdEFPaQX9TeVCjpy4AHeLAzU+LESSXuC+KM=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc h1:K7rpW8fG+NNlsm+4IpCKoL+sQirY4cEUIdYM4etqE5E=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc/go.mod h1:0afY4D+mQjbKLOJQJe0a0NxOHtNiaCdQtXUiFwkA6n4=
 github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc h1:X9C7Hi4osbgaNnDkKCUMmYKtpOx+3BXcc2XMZ3KLJfs=
@@ -11,6 +11,8 @@ github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224065614-6d2e55
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/deepteams/webp v1.2.9 h1:aAPpVeSmkE6hHtH0wOOTzTS0qtJqytL0l8l/MvjTbns=
+github.com/deepteams/webp v1.2.9/go.mod h1:J8Ap+HAixxpKKRN9IpEeSKlfvhsef1v43jKTO7m3f4c=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/go-chi/chi/v5 v5.5.0 h1:xdKQ1dJmVJsmgahrXSKhUx8NyVPzpwdlyrrQFpMPJgg=
@@ -60,6 +62,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
+golang.org/x/image v0.49.0 h1:Qtqdy1fMtVp/Lg1555q6Xv/m6KmImY62ehi5b+qsbxI=
+golang.org/x/image v0.49.0/go.mod h1:Z/n6QWDp5NMaE+pq/cGnoSYXTDNMrrvXbw32qa2azgM=
 golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=
 golang.org/x/mod v0.43.0/go.mod h1:4ec1JnuyBz5+FIVhg86UsA39YG8BpnrZdJYSNHmGzHY=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=
