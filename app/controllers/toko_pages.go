@@ -50,6 +50,8 @@ type ProductView struct {
 	Available bool
 	// CutStart dan CutEnd diisi bila produk punya jam cut off (HH:MM).
 	CutStart, CutEnd string
+	// Note adalah keterangan produk dari katalog, kosong bila tidak ada.
+	Note string
 }
 
 // ProductSection adalah bagian berjudul di dalam satu kelompok produk.
@@ -222,7 +224,7 @@ func groupProducts(ps []models.Product) []ProductGroup {
 		if p.StartCutOff != p.EndCutOff {
 			cs, ce = p.StartCutOff, p.EndCutOff
 		}
-		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce,
+		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce, Note: toko.ProductNote(p.Description, p.ProductName),
 			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
 		})

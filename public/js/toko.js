@@ -118,6 +118,20 @@
       $$("[data-tab-panel]", form).forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
     };
     tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
+    // Keterangan produk: tombol "Selengkapnya" hanya bila teksnya terpotong.
+    // Tombol di dalam label tidak ikut memilih nominal.
+    $$("[data-desc]", form).forEach(function (d) {
+      var more = d.nextElementSibling;
+      more.addEventListener("click", function () {
+        var open = d.classList.toggle("desc-open");
+        more.textContent = open ? "Tutup" : "Selengkapnya";
+        more.setAttribute("aria-expanded", open);
+      });
+      var cek = function () { if (!d.classList.contains("desc-open")) more.hidden = d.scrollHeight <= d.clientHeight + 1; };
+      if (window.ResizeObserver) new ResizeObserver(cek).observe(d);
+      else d.classList.add("desc-open");
+    });
+
     var checkedP = $('input[name="product_id"]:checked', form);
     if (tabs.length) showTab(checkedP ? checkedP.closest("[data-tab-panel]").dataset.tabPanel : tabs[0].dataset.tab);
 

@@ -16,7 +16,7 @@ import (
 
 const vipCatalog = `{"result":true,"data":[
  {"code":"ML86","name":"MOBILE LEGENDS 86 Diamonds","brand":"MOBILE LEGENDS","category":"Diamond","price":{"basic":19500},"status":"available","prepost":"prepaid","type":"Umum"},
- {"code":"TSEL5","name":"Telkomsel 5.000","brand":"TELKOMSEL","category":"Pulsa","price":{"basic":5100},"status":"available","prepost":"prepaid"}]}`
+ {"code":"TSEL5","name":"Telkomsel 5.000","brand":"TELKOMSEL","category":"Pulsa","price":{"basic":5100},"status":"available","prepost":"prepaid","note":"Pulsa reguler<br>Masa aktif 30 hari"}]}`
 
 func TestAdminProductsAndSync(t *testing.T) {
 	e := setupToko(t)
@@ -73,6 +73,26 @@ func TestAdminProductsAndSync(t *testing.T) {
 	}
 	if n, _ := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "TSEL5").Count(ctx); n != 1 {
 		t.Fatal("produk sync tidak tersimpan")
+	}
+	// Keterangan kosong diisi dari katalog; yang sudah diisi admin tidak ditimpa.
+	note := func() string {
+		p, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "TSEL5").First(ctx)
+		if err != nil || p.Description == nil {
+			return ""
+		}
+		return *p.Description
+	}
+	if note() != "Pulsa reguler\nMasa aktif 30 hari" {
+		t.Fatalf("keterangan sync = %q", note())
+	}
+	for _, set := range []struct{ old, want string }{{"", "Pulsa reguler\nMasa aktif 30 hari"}, {"Tulisan admin", "Tulisan admin"}} {
+		if _, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "TSEL5").Update(ctx, map[string]any{"description": set.old}); err != nil {
+			t.Fatal(err)
+		}
+		c.JSON("POST", "/api/admin/products/sync?type=pulsa&provider=vipreseller", nil).AssertOK()
+		if note() != set.want {
+			t.Fatalf("keterangan setelah sync (%q) = %q", set.old, note())
+		}
 	}
 	if n, _ := database.For[models.AuditLog](e.app.DB).Where("action", "product.sync").Count(ctx); n < 2 {
 		t.Fatal("sync tidak dicatat di audit log")

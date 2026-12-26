@@ -79,6 +79,10 @@
   .product-name { @apply mb-2 line-clamp-3 text-xs font-bold break-words text-gray-100 md:text-sm; }
   /* Nama yang panjang tampil utuh di nominal yang dipilih. */
   .product:has(input:checked) .product-name { display: block; overflow: visible; }
+  /* Keterangan produk dipotong 2 baris; "Selengkapnya" membuka sisanya. */
+  .product-desc { @apply line-clamp-2 text-[11px] leading-snug break-words whitespace-pre-line text-gray-400; }
+  .product-desc.desc-open { display: block; overflow: visible; }
+  .desc-toggle { @apply cursor-pointer border-0 bg-transparent p-0 pt-1 text-[11px] font-semibold text-brand; }
   .product .tick { @apply absolute -top-2 -right-2 hidden rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-gray-950 shadow-md; }
   .product:has(input:checked) .tick { @apply block; }
   .product-off { @apply relative flex flex-col cursor-not-allowed rounded-xl border border-red-500/25 bg-panel2/50 p-3 opacity-60; }
