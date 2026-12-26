@@ -61,6 +61,12 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Post("/transaction/{order_id}/retry-with-number", api.RetryWithNumber).Name("api.transaction.retry")
 		g.Get("/me", api.Me).Name("api.me")
 		g.Put("/me", api.UpdateMe).Name("api.me.update")
+		// Cek nickname punya batas sendiri supaya tidak menghabiskan jatah
+		// cek tagihan dan checkout.
+		g.Group("", func(s *router.Router) {
+			s.Use(middleware.RateLimit(30, time.Minute, nil))
+			s.Post("/cek-nickname", api.NicknameAPI).Name("api.cek-nickname")
+		})
 		g.Group("", func(s *router.Router) {
 			s.Use(strict)
 			s.Post("/inquiry", api.Inquiry).Name("api.inquiry")

@@ -173,6 +173,13 @@ func newFakeVIP(t *testing.T) *fakeVIP {
 			_, _ = w.Write([]byte(f.status))
 		case "services", "service":
 			_, _ = w.Write([]byte(f.catalog[r.URL.Path]))
+		case "get-nickname":
+			switch {
+			case r.PostForm.Get("code") == "mobile-legends-region" || r.PostForm.Get("target") == "000":
+				_, _ = w.Write([]byte(`{"result":false,"message":"Data tidak ditemukan"}`))
+			default:
+				_, _ = w.Write([]byte(`{"result":true,"data":"Itacimo ` + r.PostForm.Get("code") + ` ` + r.PostForm.Get("additional_target") + `","message":"Success."}`))
+			}
 		case "inq-pasca":
 			if r.PostForm.Get("data_no") == "999" {
 				_, _ = w.Write([]byte(`{"result":false,"message":"Nomor tidak ditemukan","data":{"rc":"14"}}`))

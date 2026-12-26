@@ -339,13 +339,16 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	if user != nil {
 		defName, defWA, defEmail = user.Name, user.NoHp, user.Email
 	}
+	dual := svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat)
+	_, nickZone, nick := toko.NicknameGame(svc.Name)
 	return page(c, "toko/service", meta, web.Map{
+		"NickCheck": nick && !pasca && (!nickZone || dual), "NickZone": nickZone,
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
 		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Icon": deref(svc.Icon), "Banner": deref(svc.Banner), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
-		"DualInput": svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat),
+		"DualInput": dual,
 		"DefName":   defName, "DefWA": defWA, "DefEmail": defEmail, "JSONLD": knJSONLD(productJSONLD(h.App.Config.URL, path, svc, products)),
 	})
 }
@@ -449,7 +452,7 @@ func (h TokoPages) Order(c *web.Context) error {
 	name := strings.TrimSpace(f.Name)
 	if isPLN(cat) && field1 != "" && len(e) == 0 {
 		// Nama pelanggan PLN selalu dari cek nomor ke provider.
-		r := h.API.InquiryPLN(ctx, field1, "")
+		r := h.API.InquiryPLN(ctx, field1, "", strings.HasSuffix(c.Request.URL.Path, "/pascabayar"))
 		if !r.Success {
 			e.Add("field1", r.Message)
 		} else if s, ok := r.Name.(string); ok {

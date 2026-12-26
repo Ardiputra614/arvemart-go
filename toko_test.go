@@ -822,6 +822,47 @@ func TestInquiryAPIs(t *testing.T) {
 	c.JSON("POST", "/api/inquiry", map[string]any{}).AssertStatus(400)
 }
 
+func TestCekNama(t *testing.T) {
+	dg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if r.URL.Path != "/inquiry-pln" || in["sign"] != md5hex("usrdg"+"keydg"+in["customer_no"]) {
+			_, _ = w.Write([]byte(`{"data":{"status":"Gagal","rc":"41","message":"Signature salah"}}`))
+			return
+		}
+		if in["customer_no"] == "999" {
+			_, _ = w.Write([]byte(`{"data":{"status":"Gagal","rc":"14","message":"IP 10.1.2.3 belum terdaftar"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"status":"Sukses","rc":"00","name":"SITI TOKEN","customer_no":"` + in["customer_no"] + `","meter_no":"140001","segment_power":"R1/900"}}`))
+	}))
+	t.Cleanup(dg.Close)
+	e := setupToko(t, "DIGIFLAZZ_BASE_URL", dg.URL, "DIGIFLAZZ_USERNAME", "usrdg", "DIGIFLAZZ_API_KEY", "keydg")
+	e.seed(t)
+	c := arvestest.New(t, routesHandler(e.app))
+	// Token: nama dari Digiflazz. Tagihan pascabayar: tetap dari VIP.
+	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512"}).AssertOK().AssertSee(`"SITI TOKEN"`, `"140001"`)
+	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512", "pasca": "1"}).AssertOK().AssertSee(`"BUDI PLN"`)
+	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "999"}).AssertOK().
+		AssertSee("Nomor PLN tidak ditemukan", "belum terdaftar", "(alamat server)").AssertDontSee("10.1.2.3")
+	c.Get("/mobile-legends").AssertOK().AssertSee(`data-nick="mobile-legends"`, `data-nick-zone="1"`, "data-nick-result")
+	c.Get("/token-pln").AssertOK().AssertDontSee("data-nick-result")
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "tidak-ada", "target": "1"}).AssertStatus(404)
+	// Cek region gagal (saldo kurang) lalu jatuh ke cek nickname biasa.
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345", "zone": "2000"}).
+		AssertOK().AssertSee(`"success":true`, "Itacimo mobile-legends 2000")
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "000", "zone": "2000"}).
+		AssertOK().AssertSee(`"success":false`, "Nickname tidak ditemukan", "Data tidak ditemukan")
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345"}).AssertStatus(400)
+
+	for name, want := range map[string]string{"Mobile Legends": "mobile-legends", "Free Fire MAX": "free-fire", "PUBG Mobile (Global)": "pubgm",
+		"Mobile Legends Adventure": "", "Higgs Domino": "", "Telkomsel": ""} {
+		if code, _, _ := toko.NicknameGame(name); code != want {
+			t.Errorf("NicknameGame(%q) = %q, mau %q", name, code, want)
+		}
+	}
+}
+
 func TestProductSyncAndSaldo(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)

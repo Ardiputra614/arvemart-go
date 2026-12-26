@@ -3,8 +3,11 @@ package controllers
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"math"
 	"net/mail"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -14,7 +17,9 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/digiflazz"
 	"arvemart-go/app/services/toko"
+	"arvemart-go/app/services/vip"
 )
 
 // ---- kepemilikan transaksi ----
@@ -204,10 +209,54 @@ func plnSKU(ctx context.Context) string {
 	return ""
 }
 
-// InquiryPLN memeriksa nomor pelanggan PLN ke VIP Reseller.
-func (h TokoAPI) InquiryPLN(ctx context.Context, customerNo, sku string) PLNInquiry {
+var alamatIP = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|\b[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{0,4}){2,7}`)
+
+// jawabanPenyedia menambahkan alasan asli dari penyedia ke pesan untuk
+// pembeli, tanpa alamat IP server.
+func jawabanPenyedia(msg string) string {
+	msg = strings.TrimSpace(alamatIP.ReplaceAllString(msg, "(alamat server)"))
+	if msg == "" {
+		return ""
+	}
+	if r := []rune(msg); len(r) > 150 {
+		msg = string(r[:150])
+	}
+	return " (Jawaban penyedia: " + msg + ")"
+}
+
+const plnTidakDitemukan = "Nomor PLN tidak ditemukan. Periksa kembali nomor meter/ID pelanggan."
+
+// plnPrabayar mengecek nama pelanggan token listrik ke Digiflazz.
+func plnPrabayar(ctx context.Context, dg *digiflazz.Client, customerNo string) PLNInquiry {
+	p, err := dg.CekPLN(ctx, customerNo)
+	if err != nil {
+		slog.Warn("[PLN] cek nama Digiflazz gagal", "error", err)
+		var no *digiflazz.Rejected
+		if errors.As(err, &no) {
+			return PLNInquiry{Message: plnTidakDitemukan + jawabanPenyedia(no.Message), status: 200}
+		}
+		return PLNInquiry{Message: "Gagal menghubungi server provider", status: 502}
+	}
+	no := p.CustomerNo
+	if no == "" {
+		no = customerNo
+	}
+	meter := p.MeterNo
+	if meter == "" {
+		meter = no
+	}
+	return PLNInquiry{Success: true, Message: "Data pelanggan ditemukan", Name: p.Name, CustomerNo: no, MeterNo: meter,
+		SubscriberID: p.SubscriberID, SegmentPower: p.SegmentPower, Bill: 0, Admin: 0, Total: 0, Desc: "", status: 200}
+}
+
+// InquiryPLN memeriksa nomor pelanggan PLN. Token (prabayar) dicek ke
+// Digiflazz bila sudah diisi; tagihan pascabayar ke VIP Reseller.
+func (h TokoAPI) InquiryPLN(ctx context.Context, customerNo, sku string, pasca bool) PLNInquiry {
 	if customerNo == "" {
 		return PLNInquiry{Message: "customer_no wajib diisi", status: 400}
+	}
+	if dg := digiflazz.FromEnv(); !pasca && sku == "" && dg.Configured() {
+		return plnPrabayar(ctx, dg, customerNo)
 	}
 	client := h.Svc.VIP()
 	if !client.Configured() {
@@ -221,10 +270,12 @@ func (h TokoAPI) InquiryPLN(ctx context.Context, customerNo, sku string) PLNInqu
 	}
 	res, err := client.InquiryPostpaid(ctx, sku, customerNo)
 	if err != nil && len(res.Raw) == 0 {
+		slog.Warn("[PLN] cek nomor VIP gagal", "error", err)
 		return PLNInquiry{Message: "Gagal menghubungi server provider", status: 502}
 	}
 	if !res.Result {
-		return PLNInquiry{Message: "Nomor PLN tidak ditemukan. Periksa kembali nomor meter/ID pelanggan.", status: 200}
+		slog.Warn("[PLN] cek nomor ditolak VIP", "message", res.Message)
+		return PLNInquiry{Message: plnTidakDitemukan + jawabanPenyedia(res.Message), status: 200}
 	}
 	data := toMapRaw(res.Data)
 	account, _ := data["account"].(map[string]any)
@@ -246,11 +297,70 @@ func (h TokoAPI) InquiryPLNAPI(c *web.Context) error {
 	if len(no) > 50 {
 		no = ""
 	}
-	r := h.InquiryPLN(c.Context(), no, b.Str("buyer_sku_code"))
+	r := h.InquiryPLN(c.Context(), no, b.Str("buyer_sku_code"), b.Str("pasca") == "1")
 	if !r.Success {
 		return c.JSON(r.status, web.Map{"success": false, "message": r.Message})
 	}
 	return c.JSON(200, r)
+}
+
+// NicknameAPI: POST /api/cek-nickname {service, target, zone}. Menampilkan
+// nama akun game sebelum pembeli memesan; gagal cek tidak menghalangi pesanan.
+func (h TokoAPI) NicknameAPI(c *web.Context) error {
+	b := readBody(c)
+	target, zone := strings.TrimSpace(b.Str("target")), strings.TrimSpace(b.Str("zone"))
+	fail := func(status int, msg string) error {
+		return c.JSON(status, web.Map{"success": false, "message": msg})
+	}
+	svc, _, err := FindService(c.Context(), b.Str("service"))
+	if database.IsNotFound(err) {
+		return fail(404, "Layanan tidak ditemukan")
+	} else if err != nil {
+		return err
+	}
+	code, needZone, ok := toko.NicknameGame(svc.Name)
+	if !ok {
+		return fail(200, "Cek nickname tidak tersedia untuk game ini")
+	}
+	if !needZone {
+		zone = ""
+	}
+	if target == "" || needZone && zone == "" || len(target) > 100 || len(zone) > 50 {
+		return fail(400, "Data akun belum lengkap")
+	}
+	client := h.Svc.VIP()
+	if !client.Configured() {
+		return fail(500, "Konfigurasi server tidak lengkap")
+	}
+	codes := []string{code}
+	if code == "mobile-legends" {
+		// Cek region ikut menampilkan negara akun, tetapi hanya jalan bila
+		// saldo VIP minimal Rp100.000; selain itu pakai cek biasa.
+		codes = []string{"mobile-legends-region", code}
+	}
+	var res vip.Response
+	for _, code := range codes {
+		res, err = client.Nickname(c.Context(), code, target, zone)
+		if res.Result {
+			break
+		}
+	}
+	if err != nil && len(res.Raw) == 0 {
+		slog.Warn("[Nickname] cek VIP gagal", "error", err)
+		return fail(502, "Gagal menghubungi server provider")
+	}
+	name, _ := jsonValue(res.Data).(string)
+	if !res.Result || name == "" {
+		slog.Warn("[Nickname] ditolak VIP", "code", code, "message", res.Message)
+		return fail(200, "Nickname tidak ditemukan. Periksa lagi data akunnya."+jawabanPenyedia(res.Message))
+	}
+	var extra struct {
+		Country struct {
+			Name string `json:"name"`
+		} `json:"country"`
+	}
+	_ = json.Unmarshal(res.Raw, &extra)
+	return c.JSON(200, web.Map{"success": true, "nickname": name, "region": extra.Country.Name})
 }
 
 func firstNonEmpty(vals ...any) any {
