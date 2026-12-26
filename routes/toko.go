@@ -54,7 +54,6 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Get("/pasca/{slug}", api.Pasca).Name("api.pasca")
 		g.Get("/payment-method", api.PaymentMethods).Name("api.payment-method")
 		g.Get("/payment-status/{order_id}", api.PaymentStatus).Name("api.payment-status")
-		g.Post("/payment-status/update", api.UpdatePaymentStatus).Name("api.payment-status.update")
 		g.Get("/transactions/recent", api.RecentTransactions).Name("api.transactions.recent")
 		g.Get("/history", api.History).Name("api.history")
 		g.Get("/history/{order_id}", api.HistoryDetail).Name("api.history.show")

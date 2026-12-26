@@ -521,6 +521,15 @@ func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction,
 	if t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses" {
 		return nil
 	}
+	// Ditetapkan gagal atau batal (misalnya oleh admin): jangan dihidupkan
+	// dan dikirim ulang oleh kabar gagal atau pending. Kabar sukses tetap
+	// dicatat karena itu kenyataannya.
+	if Done(t.DigiflazzStatus) && d.Status != "success" {
+		return nil
+	}
+	if Done(t.DigiflazzStatus) {
+		s.Log.Warn("[JOB] VIP melaporkan sukses untuk pesanan yang sudah ditandai gagal, periksa pengembalian dana", "order", t.OrderID)
+	}
 	switch d.Status {
 	case "success":
 		return s.markSuccess(ctx, t.ID, d.Data, "")

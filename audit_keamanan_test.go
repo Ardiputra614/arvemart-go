@@ -54,7 +54,7 @@ func TestAttackCSRFBypassWithSessionCookie(t *testing.T) {
 	ext.JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "x", "customer_no": "1",
 		"payment_method_name": "QRIS", "payment_type": "cash", "is_admin": true}).AssertStatus(403)
 	// Rute pengubah lain juga tidak bisa tanpa token.
-	for _, path := range []string{"/api/payment-status/update", "/api/admin/users", "/transaction/ORD-1/expire", "/api/transaction/ORD-1/retry-with-number"} {
+	for _, path := range []string{"/api/admin/users", "/transaction/ORD-1/expire", "/api/transaction/ORD-1/retry-with-number"} {
 		req := httptest.NewRequest("POST", path, strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		if r := ext.Do(req); r.Code == 200 {

@@ -195,7 +195,7 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 | `PUT /api/me` | app/api/me/route.ts | sama | PUT /api/me |  |
 | `GET /api/pasca/{slug}` | app/api/pasca/[slug]/route.ts | sama | GET /api/pasca/{slug} |  |
 | `GET /api/payment-method` | app/api/payment-method/route.ts | sama | GET /api/payment-method |  |
-| `POST /api/payment-status/update` | app/api/payment-status/update/route.ts | sengaja berbeda | POST /api/payment-status/update | Hanya superadmin (di Next pembeli bisa menandai transaksinya sendiri lunas). |
+| `POST /api/payment-status/update` | app/api/payment-status/update/route.ts | sengaja berbeda | - | Ditutup: status tidak bisa diketik. Admin memakai Cek ulang pembayaran dan Ubah status di detail transaksi. |
 | `GET /api/payment-status/{order_id}` | app/api/payment-status/[order_id]/route.ts | sama | GET /api/payment-status/{order_id} |  |
 | `GET /api/products/{slug}` | app/api/products/[slug]/route.ts | sama | GET /api/products/{slug} |  |
 | `GET /api/profil-aplikasi` | app/api/profil-aplikasi/route.ts | sengaja berbeda | GET /api/profil-aplikasi | Tidak mengirim saldo dan saldo_vip (data internal). |
