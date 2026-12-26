@@ -472,14 +472,39 @@
   document.addEventListener("arvesnav:before-swap", function () { pembersih.splice(0).forEach(function (fn) { fn(); }); });
   document.addEventListener("arvesnav:load", pasang);
 
-  // "Tampilkan lainnya": halaman berikutnya memuat semua kartu sampai halaman
-  // itu, jadi cukup tetap di posisi gulir supaya kartu baru muncul di bawah.
-  var tahan = null;
+  // "Tampilkan lainnya": ambil halaman berikutnya (berisi semua kartu sampai
+  // halaman itu) lalu tambahkan kartu barunya di tempat. Halaman tidak pindah,
+  // jadi layar tidak bergerak. Tanpa JavaScript tautannya tetap jalan.
+  var diperpanjang = ""; // alamat halaman yang kartunya sudah ditambah
   document.addEventListener("click", function (e) {
-    tahan = e.target.closest && e.target.closest("a[data-lanjut]") ? window.scrollY : null;
-  }, true);
-  document.addEventListener("arvesnav:load", function () {
-    if (tahan !== null) window.scrollTo({ top: tahan, behavior: "instant" });
-    tahan = null;
+    var a = e.target.closest && e.target.closest("a[data-lanjut]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.getAttribute("aria-busy")) return;
+    a.setAttribute("aria-busy", "true");
+    fetch(a.href, { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (html) {
+        if (!a.isConnected) return; // sudah pindah halaman
+        var baru = new DOMParser().parseFromString(html, "text/html");
+        var kartu = $("#layanan .poster-grid", baru), grid = $(".poster-grid", a.closest("#layanan"));
+        if (!kartu || !grid) return Promise.reject();
+        $$(":scope > *", kartu).slice(grid.children.length).forEach(function (k) { grid.appendChild(k); });
+        // Alamat ikut diganti supaya tombol kembali membawa daftar yang sama panjang.
+        var alamat = new URL(a.href);
+        alamat.hash = "";
+        history.replaceState(history.state || { arves: true, x: window.scrollX, y: window.scrollY }, "", alamat.href);
+        diperpanjang = location.href;
+        var tombol = $("#layanan a[data-lanjut]", baru);
+        if (tombol) { a.href = tombol.getAttribute("href"); a.removeAttribute("aria-busy"); }
+        else a.parentNode.remove();
+      })
+      .catch(function () { location.assign(a.href); });
+  });
+  // {{arves_navigate}} hanya menyimpan posisi gulir untuk alamat yang ia buka
+  // sendiri, jadi posisi di daftar yang sudah diperpanjang disimpan di sini.
+  document.addEventListener("arvesnav:before-swap", function () {
+    if (location.href === diperpanjang) history.replaceState({ arves: true, x: window.scrollX, y: window.scrollY }, "");
+    diperpanjang = "";
   });
 })();

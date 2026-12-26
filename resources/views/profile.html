@@ -1,6 +1,11 @@
 <div class="auth">
   <h1>Profil</h1>
   {{template "components/flash" .}}
+  {{/* Di HP menu akun di kanan atas disembunyikan, jadi History dan Logout ada di sini. */}}
+  <div class="card flex items-center justify-between md:hidden">
+    <a href="{{route "history"}}" class="text-white no-underline">History</a>
+    <form method="post" action="{{route "logout"}}">{{csrf_field .}}<button class="cursor-pointer border-0 bg-transparent p-0 text-red-400">Logout</button></form>
+  </div>
   <form method="post" action="/profile" class="card form">
     {{csrf_field .}}
     <label>Email <input value="{{.User.Email}}" disabled></label>

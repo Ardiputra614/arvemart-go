@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"arvemart-go/app/models"
@@ -39,5 +41,24 @@ func TestGroupProducts(t *testing.T) {
 	// Tanpa satu pun wilayah tetap tab biasa.
 	if regionGroups(groupProducts([]models.Product{p("Mobile Legends A", 1), p("Mobile Legends B", 2)})) != nil {
 		t.Fatal("tanpa wilayah dianggap punya wilayah")
+	}
+}
+
+// Pulsa dan kuota yang kategorinya sama dipisah menurut jenis dari provider.
+func TestSectionsByType(t *testing.T) {
+	g := ProductGroup{Products: []ProductView{
+		{Name: "By.U Data 3 GB", Kind: "paket-internet"}, {Name: "By.U 2.000", Kind: "pulsa-reguler"},
+		{Name: "By.U SMS", Kind: "paket-sms"}, {Name: "By.U 5.000", Kind: "pulsa-reguler"},
+	}}
+	var got []string
+	for _, s := range g.Sections() {
+		got = append(got, s.Title+":"+strconv.Itoa(len(s.Products)))
+	}
+	if strings.Join(got, ",") != "Pulsa:2,Paket Data:1,Paket Sms:1" {
+		t.Fatalf("bagian = %v", got)
+	}
+	// Game memakai jenis "Umum": tidak dipecah per jenis.
+	if s := (ProductGroup{Products: []ProductView{{Name: "5 Diamonds", Kind: "Umum"}, {Name: "10 Diamonds", Kind: "Umum"}}}).Sections(); len(s) != 1 || s[0].Title != "" {
+		t.Fatalf("game = %+v", s)
 	}
 }

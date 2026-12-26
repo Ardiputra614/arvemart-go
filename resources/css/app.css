@@ -130,6 +130,8 @@
   @media (width < 48rem) {
     body:has([data-orderbar]:not([hidden])) .chat-cs { bottom: 9rem; }
     body:not(:has([data-service])) .chat-cs { bottom: 5rem; }
+    /* Satu tempat per menu di HP: kalau menu bawah tampil, ikon Cari dan menu atas disembunyikan. */
+    body:not(:has([data-service])) :is(.top-cari, .top-menu) { display: none; }
   }
 }
 

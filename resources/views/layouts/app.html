@@ -27,11 +27,11 @@
         </form>
 
         <div class="flex items-center gap-4">
-          <button type="button" class="cursor-pointer border-0 bg-transparent text-white md:hidden" data-open="mobile-search" aria-label="Cari">
+          <button type="button" class="top-cari cursor-pointer border-0 bg-transparent text-white md:hidden" data-open="mobile-search" aria-label="Cari">
             {{template "components/icon" dict "N" "search" "C" "h-5 w-5"}}
           </button>
           {{with .User}}
-          <details class="dropdown relative">
+          <details class="dropdown relative hidden md:block">
             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-lg bg-gray-700 px-3 py-2 text-white">
               <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-bold">{{$.Initials}}</span>
               <span class="hidden md:block">{{.Name}}</span>
@@ -46,7 +46,7 @@
           {{else}}
           <a href="{{route "login"}}" class="grad hidden rounded-lg px-4 py-2 text-sm font-bold no-underline md:block">Masuk</a>
           {{end}}
-          <details class="md:hidden">
+          <details class="top-menu md:hidden">
             <summary class="list-none text-white" aria-label="Menu">{{template "components/icon" dict "N" "menu" "C" "h-6 w-6"}}</summary>
             <div class="absolute inset-x-0 top-16 z-40 space-y-4 border-t border-gray-800 bg-bar px-4 py-4">
               <a href="{{route "home"}}" class="block text-gray-300 no-underline">Topup</a>
