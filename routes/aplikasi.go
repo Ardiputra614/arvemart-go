@@ -68,4 +68,5 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Get("/topup", a.AppTopupServices)
 	g.Get("/topup/{slug}", a.AppTopupService)
 	g.Post("/topup/{slug}", a.AppTopup)
+	g.Post("/topup/{slug}/cek", a.AppCekAkun)
 }

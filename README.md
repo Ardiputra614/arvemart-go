@@ -217,6 +217,7 @@ APK-nya ada di repo terpisah [arvemart-admin-app](https://github.com/Ardiputra61
 - `GET /api/app/laporan?dari=YYYY-MM-DD&sampai=YYYY-MM-DD` (maksimal 1 tahun) berisi total dan rincian per hari; `/api/app/laporan/csv` dengan parameter sama mengunduh CSV yang sama dengan dasbor web.
 - `GET /api/app/margin` dan `POST /api/app/margin/{id}` `{margin_type, nominal_margin, percentage_margin}`: hanya nilai margin yang bisa diubah, harga jual langsung dihitung ulang.
 - Token dicabut saat logout, ganti atau reset password, 2FA dinyalakan atau dimatikan, peran/status akun diubah, atau lewat `/admin/keamanan` → **Cabut**.
+- `GET /api/app/topup/{slug}` menyertakan `check` (`nickname`, `pln` atau kosong) dan `check_zone`. `POST /api/app/topup/{slug}/cek` `{field1, field2}` menjawab `{success, name, region}` (nickname game lewat VIP, nama PLN lewat Digiflazz bila diatur; untuk PLN `region` berisi golongan daya).
 - `POST /api/app/topup/{slug}` memakai `request_id`, jadi kirim ulang tidak membuat order kedua.
 
 ### Notifikasi HP (Firebase)

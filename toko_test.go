@@ -849,6 +849,11 @@ func TestCekNama(t *testing.T) {
 		AssertSee("Nomor PLN tidak ditemukan", "belum terdaftar", "(alamat server)").AssertDontSee("10.1.2.3")
 	c.Get("/mobile-legends").AssertOK().AssertSee(`data-nick="mobile-legends"`, `data-nick-zone="1"`, "data-nick-result")
 	c.Get("/token-pln").AssertOK().AssertDontSee("data-nick-result")
+	// Aplikasi admin: cek nama PLN lewat token.
+	makeAdmin(t, e, "admin@toko.id")
+	app := appClient(t, e, appToken(t, e, "admin@toko.id"))
+	app.Get("/api/app/topup/token-pln").AssertOK().AssertSee(`"check":"pln"`)
+	app.JSON("POST", "/api/app/topup/token-pln/cek", map[string]any{"field1": "5512"}).AssertOK().AssertSee("SITI TOKEN", "R1/900")
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "tidak-ada", "target": "1"}).AssertStatus(404)
 	// Cek region gagal (saldo kurang) lalu jatuh ke cek nickname biasa.
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345", "zone": "2000"}).

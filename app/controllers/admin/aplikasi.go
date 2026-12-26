@@ -396,12 +396,32 @@ func (a *Admin) AppTopupService(c *web.Context) error {
 			"type": p.ProductType, "min_quantity": p.MinQuantity, "max_quantity": p.MaxQuantity})
 	}
 	s := v.Service
+	check, zona := controllers.JenisCek(s, &v.Category)
 	return c.JSON(http.StatusOK, web.Map{"data": web.Map{
+		"check": check, "check_zone": zona,
 		"name": s.Name, "slug": s.Slug, "two_fields": s.CustomerNoFormat == "dua_input",
 		"field1_label": s.Field1Label, "field1_placeholder": s.Field1Placeholder,
 		"field2_label": deref(s.Field2Label), "field2_placeholder": deref(s.Field2Placeholder),
 		"fee": v.Fee, "products": products,
 	}})
+}
+
+// AppCekAkun: POST /api/app/topup/{slug}/cek: nama pemilik nomor tujuan
+// (nickname game atau nama pelanggan PLN) sebelum top up tunai.
+func (a *Admin) AppCekAkun(c *web.Context) error {
+	v, err := a.topupData(c.Context(), c.Param("slug"))
+	if database.IsNotFound(err) {
+		return a.appError(c, http.StatusNotFound, "Layanan tidak ditemukan")
+	} else if err != nil {
+		return a.jsonErr(c, err)
+	}
+	in := read(c)
+	h := controllers.TokoAPI{App: a.App, Svc: toko.Of(a.App)}
+	r := h.CekAkun(c.Context(), v.Service, &v.Category, in.Str("field1"), in.Str("field2"))
+	if !r.Success {
+		return a.appError(c, r.Status, r.Message)
+	}
+	return c.JSON(http.StatusOK, web.Map{"success": true, "name": r.Name, "region": r.Region})
 }
 
 // AppTopup: POST /api/app/topup/{slug}. request_id (acak, dibuat aplikasi)
