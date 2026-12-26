@@ -839,7 +839,7 @@ func TestCekNama(t *testing.T) {
 	t.Cleanup(dg.Close)
 	e := setupToko(t, "DIGIFLAZZ_BASE_URL", dg.URL, "DIGIFLAZZ_USERNAME", "usrdg", "DIGIFLAZZ_API_KEY", "keydg")
 	e.seed(t)
-	c := arvestest.New(t, routesHandler(e.app))
+	c := pembeli(t, e)
 	// Token: nama dari Digiflazz. Tagihan pascabayar: tetap dari VIP.
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512"}).AssertOK().AssertSee(`"SITI TOKEN"`, `"140001"`)
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512", "pasca": "1"}).AssertOK().AssertSee(`"BUDI PLN"`)
