@@ -12,7 +12,7 @@
     <form method="post" action="/admin/profil-aplikasi/saldo/sync">{{csrf_field .}}<button class="adm-btn adm-btn-plain">Sinkron Saldo</button></form>
   </div>
   <div class="adm-stat flex items-center justify-between gap-3">
-    <div><p class="text-sm text-gray-500">Saldo VIP-Reseller</p><p class="text-2xl font-bold">{{rp .P.SaldoVip}}</p></div>
+    <div><p class="text-sm text-gray-500">Saldo VIP-Reseller</p><p class="text-2xl font-bold">{{rp .P.SaldoVip}}</p>{{if .Ditahan}}<p class="m-0 text-xs text-gray-500">Ditahan pesanan berjalan: {{rp .Ditahan}}</p>{{end}}</div>
     <form method="post" action="/admin/profil-aplikasi/saldo/sync-vip">{{csrf_field .}}<button class="adm-btn adm-btn-ok">Sinkron Saldo VIP</button></form>
   </div>
 </div>

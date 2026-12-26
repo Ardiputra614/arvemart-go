@@ -472,11 +472,13 @@ func TestVIPWebhookProductionIPAndInsufficientSaldo(t *testing.T) {
 	req.RemoteAddr = "203.0.113.9:4000"
 	ext.Do(req).AssertOK()
 
-	// Saldo kurang: tidak dipotong, dijadwalkan ulang dengan kode INSUFF.
+	// Saldo berkurang setelah pesanan dibuat (misalnya habis sinkron): tidak
+	// dipotong, dijadwalkan ulang dengan kode INSUFF.
+	tr := e.pendingTx(t, s, "1")
 	if _, err := database.For[models.ProfilAplikasi](e.app.DB).Where("id", ">", 0).Update(context.Background(), map[string]any{"saldo_vip": 100}); err != nil {
 		t.Fatal(err)
 	}
-	tr := e.paidTx(t, s, "1")
+	tr = e.payTx(t, tr)
 	if deref(tr.LastErrorCode) != "INSUFF" || tr.RetryCount != 1 || tr.SaldoDebitedAt != nil || tr.NextRetryAt == nil || e.vip.orderCount() != 0 || e.saldo(t) != 100 || len(e.later) != 1 {
 		t.Fatalf("saldo kurang: %+v", tr)
 	}

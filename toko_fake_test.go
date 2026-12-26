@@ -395,6 +395,12 @@ func (e *tokoEnv) saldo(t *testing.T) float64 {
 // webhook iPaymu (tanpa tanda tangan, seperti callback iPaymu biasa).
 func (e *tokoEnv) paidTx(t *testing.T, s seeded, customerNo string) models.Transaction {
 	t.Helper()
+	return e.payTx(t, e.pendingTx(t, s, customerNo))
+}
+
+// pendingTx membuat transaksi QRIS lewat API yang belum dibayar.
+func (e *tokoEnv) pendingTx(t *testing.T, s seeded, customerNo string) models.Transaction {
+	t.Helper()
 	var out map[string]any
 	ext := pembeli(t, e)
 	ext.JSON("POST", "/api/create-transaction", map[string]any{
@@ -402,8 +408,15 @@ func (e *tokoEnv) paidTx(t *testing.T, s seeded, customerNo string) models.Trans
 		"payment_method_name": "QRIS", "payment_method_id": s.qris.ID, "payment_type": "qris", "wa_pembeli": "081234",
 		"customer_name": "Budi",
 	}).AssertOK().AssertJSON(&out)
-	orderID := out["order_id"].(string)
-	trx := deref(e.tx(t, orderID).IpaymuSessionID)
+	return e.tx(t, out["order_id"].(string))
+}
+
+// payTx menandai transaksi lunas lewat webhook iPaymu.
+func (e *tokoEnv) payTx(t *testing.T, tr models.Transaction) models.Transaction {
+	t.Helper()
+	orderID := tr.OrderID
+	ext := pembeli(t, e)
+	trx := deref(tr.IpaymuSessionID)
 	e.ip.mu.Lock()
 	e.ip.status[trx] = 1
 	e.ip.mu.Unlock()
