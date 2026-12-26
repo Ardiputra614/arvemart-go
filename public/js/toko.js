@@ -136,8 +136,17 @@
       }
       return 0;
     };
+    // Spasi dibuang, kecuali di Riot ID yang namanya boleh berspasi.
+    var riot = function (inp) {
+      var label = document.querySelector('label[for="' + inp.id + '"]');
+      return /#|riot/i.test(inp.value + " " + inp.placeholder + " " + (label ? label.textContent : ""));
+    };
+    var clean = function (inp) {
+      if (!inp) return "";
+      return riot(inp) ? inp.value.trim().replace(/\s+/g, " ").replace(/ ?# ?/g, "#") : inp.value.replace(/\s+/g, "");
+    };
     var customerNo = function () {
-      var a = f1 ? f1.value.replace(/\s+/g, "") : "", b = f2 ? f2.value.replace(/\s+/g, "") : "";
+      var a = clean(f1), b = clean(f2);
       return dual ? (a && b ? a + " (" + b.replace(/^\(|\)$/g, "") + ")" : a || b) : a;
     };
     var accountOk = function () { return !!(f1 && f1.value.trim()) && (!dual || !!(f2 && f2.value.trim())); };
@@ -265,7 +274,7 @@
     [f1, f2].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("input", function () {
-        inp.value = inp.value.replace(/\s+/g, "");
+        if (!riot(inp)) inp.value = inp.value.replace(/\s+/g, "");
         if (isPLN) { plnName = ""; renderPLN(null, null); }
         checkNick();
         update();

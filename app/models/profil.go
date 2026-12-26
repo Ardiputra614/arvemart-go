@@ -24,6 +24,8 @@ type ProfilAplikasi struct {
 	BusinessEmail   string  `db:"business_email" json:"business_email"`
 	BusinessPhone   string  `db:"business_phone" json:"business_phone"`
 	BusinessAddress string  `db:"business_address" json:"business_address"`
+	// BatasHargaModal: harga modal tertinggi produk yang dijual; 0 tanpa batas.
+	BatasHargaModal int64 `db:"batas_harga_modal" json:"batas_harga_modal"`
 }
 
 // TableName memakai nama tabel lama.

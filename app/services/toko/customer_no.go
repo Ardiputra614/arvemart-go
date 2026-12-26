@@ -2,7 +2,8 @@ package toko
 
 import "strings"
 
-// JoinCustomerNo menyusun nomor tujuan dari isian pembeli. Spasi dibuang.
+// JoinCustomerNo menyusun nomor tujuan dari isian pembeli. Spasi dibuang,
+// kecuali di Riot ID (lihat Compact).
 // Game Feature VIP menerima zone/server sendiri (data_zone), jadi disimpan
 // "ID (Zone)" dan dipecah lagi oleh SplitZone saat dikirim. Jenis lain
 // (prepaid) tetap digabung tanpa pemisah seperti sebelumnya.
@@ -35,4 +36,17 @@ func SplitZone(productType, customerNo string) (no, zone string) {
 	return no, ""
 }
 
-func compact(s string) string { return strings.Join(strings.Fields(s), "") }
+func compact(s string) string { return Compact(s) }
+
+// Compact membuang semua spasi dari isian. Isian berisi '#' adalah Riot ID,
+// yang namanya boleh berspasi: spasi di dalam nama dipertahankan satu.
+func Compact(s string) string {
+	if !strings.Contains(s, "#") {
+		return strings.Join(strings.Fields(s), "")
+	}
+	parts := strings.Split(s, "#")
+	for i, v := range parts {
+		parts[i] = strings.Join(strings.Fields(v), " ")
+	}
+	return strings.Join(parts, "#")
+}
