@@ -2,7 +2,7 @@
 {{if .Available}}
 <label class="product" title="{{.Name}}">
   <input type="radio" name="product_id" value="{{.ID}}" class="sr-only" required {{if eq $.Old (print .ID)}}checked{{end}}
-    data-price="{{.Price}}" data-name="{{.Name}}" data-type="{{.Type}}" data-min="{{.Min}}" data-max="{{.Max}}">
+    data-price="{{.Price}}" data-name="{{.Name}}" data-type="{{.Type}}" data-min="{{.Min}}" data-max="{{.Max}}"{{if .CutStart}} data-cut-start="{{.CutStart}}" data-cut-end="{{.CutEnd}}"{{end}}>
   <span class="tick">✓</span>
   <span class="product-name">{{.Name}}</span>
   <span class="mt-auto flex items-center gap-2">

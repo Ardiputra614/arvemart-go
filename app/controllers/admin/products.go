@@ -27,7 +27,7 @@ var (
 	productNotNull = map[string]string{"product_name": "", "category": "", "brand": "", "type": "", "product_type": "prepaid",
 		"seller_name": "", "provider": "vipreseller", "start_cut_off": "00:00", "end_cut_off": "00:00", "priority_provider": ""}
 	productNums  = []string{"price", "selling_price", "admin", "commission", "stock", "retry_count", "max_retry", "retry_interval", "alt_price", "alt_selling_price"}
-	productBools = []string{"buyer_product_status", "seller_product_status", "unlimited_stock", "multi", "is_active", "gangguan"}
+	productBools = []string{"buyer_product_status", "seller_product_status", "unlimited_stock", "multi", "is_active", "gangguan", "cut_off_manual"}
 	hhmm         = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 	syncAliases  = map[string]string{"prepaid": toko.SyncPrepaid, "pulsa": toko.SyncPrepaid, "postpaid": toko.SyncPostpaid, "pasca": toko.SyncPostpaid,
 		"pascabayar": toko.SyncPostpaid, "socialmedia": toko.SyncSocialMedia, "social-media": toko.SyncSocialMedia, "sosmed": toko.SyncSocialMedia,
@@ -237,6 +237,7 @@ func setProduct(p *models.Product, v map[string]any) {
 	p.BuyerProductStatus, p.SellerProductStatus = b("buyer_product_status", p.BuyerProductStatus), b("seller_product_status", p.SellerProductStatus)
 	p.UnlimitedStock, p.Multi = b("unlimited_stock", p.UnlimitedStock), b("multi", p.Multi)
 	p.IsActive, p.Gangguan = b("is_active", p.IsActive), b("gangguan", p.Gangguan)
+	p.CutOffManual = b("cut_off_manual", p.CutOffManual) || p.StartCutOff != p.EndCutOff
 }
 
 func (a *Admin) updateProduct(c *web.Context, in *Input) (Out, error) {
@@ -257,6 +258,13 @@ func (a *Admin) updateProduct(c *web.Context, in *Input) (Out, error) {
 		}
 		if n, _ := a.products().Where("buyer_sku_code", sku).Where("id", "!=", p.ID).Count(c.Context()); n > 0 {
 			return Out{}, invalid1("buyer_sku_code", "Buyer SKU Code sudah dipakai produk lain")
+		}
+	}
+	// Jam yang diganti admin otomatis menjadi manual, supaya tidak tertimpa
+	// sinkron walau kotaknya lupa dicentang.
+	for k, lama := range map[string]string{"start_cut_off": p.StartCutOff, "end_cut_off": p.EndCutOff} {
+		if s, ok := vals[k].(string); ok && s != lama {
+			vals["cut_off_manual"] = true
 		}
 	}
 	if slug, ok := vals["slug"].(string); ok && slug == "" {
@@ -471,7 +479,7 @@ func (a *Admin) productForm(c *web.Context) (Form, error) {
 		{Name: "selling_price", Label: "Selling Price", Type: "number", Min: "0", Value: "0", Help: "Sync dan hitung ulang margin menimpa harga ini"},
 		{Name: "stock", Label: "Stock", Type: "number", Value: "0"},
 		{Name: "start_cut_off", Label: "Start Cut Off", Type: "time", Value: "00:00"},
-		{Name: "end_cut_off", Label: "End Cut Off", Type: "time", Value: "00:00", Help: "00:00 - 00:00 berarti tanpa cut off"},
+		{Name: "end_cut_off", Label: "End Cut Off", Type: "time", Value: "00:00", Help: "00:00 - 00:00 berarti tanpa cut off. Jam yang kamu ganti tidak ditimpa sinkron VIP."},
 		{Name: "retry_count", Label: "Retry Count", Type: "number", Value: "0"},
 		{Name: "max_retry", Label: "Max Retry", Type: "number", Value: "3"},
 		{Name: "retry_interval", Label: "Retry Interval", Type: "number", Value: "5"},
@@ -486,6 +494,7 @@ func (a *Admin) productForm(c *web.Context) (Form, error) {
 		{Name: "multi", Label: "Multi", Type: "checkbox"},
 		{Name: "is_active", Label: "Is Active", Type: "checkbox", Checked: true},
 		{Name: "gangguan", Label: "Gangguan", Type: "checkbox"},
+		{Name: "cut_off_manual", Label: "Jam cut off manual (hapus centang untuk ikut VIP lagi)", Type: "checkbox"},
 		{Name: "back", Type: "hidden", Value: backParam(c, "/admin/products")},
 	}}
 	if id := idParam(c, "id"); id > 0 {
@@ -500,7 +509,7 @@ func (a *Admin) productForm(c *web.Context) (Form, error) {
 		for i, v := range vals {
 			f.Fields[i].Value = v
 		}
-		checks := []bool{p.BuyerProductStatus, p.SellerProductStatus, p.UnlimitedStock, p.Multi, p.IsActive, p.Gangguan}
+		checks := []bool{p.BuyerProductStatus, p.SellerProductStatus, p.UnlimitedStock, p.Multi, p.IsActive, p.Gangguan, p.CutOffManual}
 		for i, b := range checks {
 			f.Fields[22+i].Checked = b
 		}
