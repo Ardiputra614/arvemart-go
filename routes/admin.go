@@ -227,6 +227,9 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/transaction/{id}/status", a.Act(a.Op("setOrderStatus"), func(c *web.Context, _ admin.Out) string {
 		return "/admin/transaction/" + c.Param("id")
 	}))
+	g.Post("/transaction/{id}/refund", a.Act(a.Op("markRefunded"), func(c *web.Context, _ admin.Out) string {
+		return "/admin/transaction/" + c.Param("id")
+	}))
 	g.Post("/transaction/{id}/cek-bayar", a.Act(a.Op("recheckPayment"), func(c *web.Context, _ admin.Out) string {
 		return "/admin/transaction/" + c.Param("id")
 	}))

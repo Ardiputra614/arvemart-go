@@ -91,7 +91,7 @@
     </form>
     {{end}}
   </div>
-  {{if or $root.Manual.Status $root.Manual.Recheck $root.Riwayat}}
+  {{if or $root.Manual.Status $root.Manual.Recheck $root.Manual.Refund $root.Riwayat}}
   <div class="adm-card lg:col-span-3">
     <h2>Ubah status</h2>
     {{if $root.Manual.Recheck}}
@@ -114,6 +114,19 @@
       <button class="adm-btn adm-btn-warn mt-3">Simpan status</button>
     </form>
     {{end}}
+    {{if $root.Manual.Refund}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/refund" class="rounded-xl border border-amber-200 bg-amber-50 p-4" data-confirm="Tandai {{.OrderID}} sudah direfund? Ini tidak bisa dibatalkan.">
+      {{csrf_field $root}}
+      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">Sudah direfund</h3>
+      <p class="mt-0 mb-2 text-xs text-gray-600">Kirim dulu uangnya ke pembeli. Tombol ini hanya menandai, tidak mengirim uang, lalu mengeluarkan pesanan dari Perlu aksi.</p>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label class="text-xs text-gray-600">Keterangan refund<input name="alasan" class="adm-input" required minlength="5" maxlength="500" placeholder="Misal: transfer DANA 26 Des"></label>
+        <label class="text-xs text-gray-600">Password akun kamu<input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+      </div>
+      <button class="adm-btn adm-btn-warn mt-3">Sudah direfund</button>
+    </form>
+    {{end}}
+    {{with .RefundedAt}}<p class="mt-0 mb-0 text-sm text-gray-700">Dana dikembalikan: {{tgl .}}</p>{{end}}
     {{with $root.Riwayat}}
     <ul class="mt-4 mb-0 list-none p-0 text-xs text-gray-600">
       {{range .}}<li>{{tgl .At}} · {{.By}} · {{.Text}}</li>{{end}}

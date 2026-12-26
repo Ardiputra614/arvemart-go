@@ -32,6 +32,8 @@ func EditBlock(t models.Transaction) string {
 		return "Transaksi belum dibayar"
 	case t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses":
 		return "Transaksi sudah berhasil"
+	case t.RefundedAt != nil:
+		return "Dana pesanan ini sudah dikembalikan"
 	case t.DigiflazzStatus == "cancelled":
 		return "Transaksi sudah dibatalkan"
 	case code == CodeVIPCheck:

@@ -164,10 +164,11 @@ func briefs(rows []models.Transaction) []web.Map {
 }
 
 // problems adalah pesanan sudah dibayar yang gagal atau menunggu tindakan
-// admin (VIP_CHECK).
+// admin (VIP_CHECK) dan belum ditandai direfund.
 func (a *Admin) problems() *database.Query[models.Transaction] {
 	return a.txs().WhereIn("payment_status", paidStatuses...).
-		WhereRaw("digiflazz_status IN (?, ?) OR last_error_code = ?", "failed", "Gagal", toko.CodeVIPCheck)
+		WhereRaw("digiflazz_status IN (?, ?) OR last_error_code = ?", "failed", "Gagal", toko.CodeVIPCheck).
+		WhereNull("refunded_at")
 }
 
 // AppSummary: GET /api/app/ringkasan untuk halaman depan aplikasi.
