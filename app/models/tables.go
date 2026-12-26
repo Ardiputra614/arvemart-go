@@ -433,6 +433,7 @@ type Transaction struct {
 	RetryCount            int        `db:"retry_count" json:"retry_count"`
 	LastErrorCode         *string    `db:"last_error_code" json:"last_error_code"`
 	SaldoDebitedAt        *time.Time `db:"saldo_debited_at" json:"saldo_debited_at"`
+	SaldoHoldUntil        *time.Time `db:"saldo_hold_until" json:"-"`
 	DigiflazzSentAt       *time.Time `db:"digiflazz_sent_at" json:"digiflazz_sent_at"`
 	NextRetryAt           *time.Time `db:"next_retry_at" json:"next_retry_at"`
 	IsAdmin               bool       `db:"is_admin" json:"is_admin"`
