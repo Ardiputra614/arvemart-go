@@ -127,6 +127,27 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 	c.Get("/sitemap.xml").AssertOK().AssertSee("http://localhost:8080/mobile-legends</loc>", "/token-pln</loc>", "/cek-transaksi</loc>").AssertDontSee("layanan-mati")
 }
 
+// Kartu nominal memakai ikon service; logo game tidak pernah dipakai di sana.
+func TestNominalIcon(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	cards := func(slug string) string {
+		body := e.c.Get("/" + slug).AssertOK().Body
+		return body[strings.Index(body, `id="nominal"`):strings.Index(body, `id="pembayaran"`)]
+	}
+	// Mobile Legends punya logo tetapi belum punya ikon: kartu tanpa gambar.
+	if got := cards("mobile-legends"); strings.Contains(got, "<img") {
+		t.Fatal("tanpa ikon masih ada gambar di kartu")
+	}
+	if _, err := database.For[models.Service](e.app.DB).Where("id", s.plnSvc.ID).
+		Update(context.Background(), map[string]any{"icon": "/uploads/services/petir.png", "logo": "/uploads/services/sampul.png"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := cards("token-pln"); !strings.Contains(got, "petir.png") || strings.Contains(got, "sampul.png") {
+		t.Fatal("ikon service tidak tampil di kartu nominal")
+	}
+}
+
 func TestBuyFromServicePage(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
