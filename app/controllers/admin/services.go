@@ -122,6 +122,43 @@ func (a *Admin) tidyServices(c *web.Context, _ *Input) (Out, error) {
 	return Out{Message: msg, Data: r}, nil
 }
 
+// mergeServices: tombol "Gabungkan layanan sejenis" (lihat toko.MergePlan).
+func (a *Admin) mergeServices(c *web.Context, _ *Input) (Out, error) {
+	plan, err := a.Svc.MergeServices(c.Context())
+	a.audit(c, AuditProductService, "service", "merge", nil, plan.Groups, nil) // juga bila berhenti di tengah
+	if err != nil {
+		return Out{}, err
+	}
+	msg := "Tidak ada layanan yang perlu digabung"
+	if len(plan.Groups) > 0 {
+		var names []string
+		for _, g := range plan.Groups {
+			names = append(names, g.Name)
+		}
+		msg = fmt.Sprintf("%d layanan digabung: %s", len(names), strings.Join(names, ", "))
+	}
+	if len(plan.Skipped) > 0 {
+		msg += ". Dilewati: " + strings.Join(plan.Skipped, "; ")
+	}
+	return Out{Message: msg}, nil
+}
+
+// unmergeService: tombol "Pisahkan lagi" di layanan hasil gabungan.
+func (a *Admin) unmergeService(c *web.Context, _ *Input) (Out, error) {
+	names, err := a.Svc.UnmergeService(c.Context(), idParam(c, "id"))
+	if database.IsNotFound(err) {
+		return Out{}, notFound("Service tidak ditemukan")
+	}
+	if err != nil {
+		return Out{}, err
+	}
+	a.audit(c, AuditProductService, "service", "unmerge", nil, names, nil)
+	if len(names) == 0 {
+		return Out{Message: "Service ini bukan hasil gabungan"}, nil
+	}
+	return Out{Message: "Dipisahkan lagi: " + strings.Join(names, ", ")}, nil
+}
+
 // servicePriority membaca isian prioritas tampil (0 sampai 9999).
 func servicePriority(in *Input, vals map[string]any) *Err {
 	if !in.Has("display_priority") {
@@ -337,6 +374,18 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 		return err
 	}
 	status := c.Query("status")
+	plan, err := a.Svc.MergePlan(c.Context())
+	if err != nil {
+		return err
+	}
+	merges, err := database.For[models.ServiceMerge](a.App.DB).Get(c.Context())
+	if err != nil {
+		return err
+	}
+	merged := map[int64]bool{}
+	for _, m := range merges {
+		merged[m.TargetID] = true
+	}
 	l := List{Title: "Service Management", Subtitle: "Layanan yang tampil di toko (halaman /{slug})",
 		Buttons: []Action{
 			{Label: "Buat otomatis dari produk", URL: "/admin/services/auto", Post: true, Tone: "warn",
@@ -364,14 +413,27 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 			format = "Dua input"
 		}
 		catName, _ := data[i]["category_name"].(string)
+		var unmerge []Action
+		if merged[s.ID] {
+			unmerge = []Action{{Label: "Pisahkan lagi", URL: "/admin/services/" + i64(s.ID) + "/unmerge", Post: true, Tone: "plain",
+				Confirm: "Pisahkan lagi layanan yang digabung ke " + s.Name + "?"}}
+		}
 		l.Rows = append(l.Rows, Row{
 			Cells: []Cell{cell, {Text: catName}, {Text: format, Sub: s.Field1Label}, {Badge: st.Text, Tone: st.Tone}, {Text: itoa(s.ViewCount)}},
-			Actions: []Action{
+			Actions: append([]Action{
 				{Label: fmt.Sprintf("Produk (%d)", counts[s.Slug]), URL: "/admin/services/" + i64(s.ID) + "/products", Tone: "dark"},
 				{Label: "Edit", URL: editURL("/admin/services", s.ID), Tone: "warn"},
 				{Label: "Delete", URL: "/admin/services/" + i64(s.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus service " + s.Name + "?"},
-			},
+			}, unmerge...),
 		})
+	}
+	if len(plan.Groups) > 0 {
+		var labels []string
+		for _, g := range plan.Groups {
+			labels = append(labels, g.Label())
+		}
+		l.Buttons = append([]Action{{Label: fmt.Sprintf("Gabungkan layanan sejenis (%d)", len(labels)), URL: "/admin/services/merge", Post: true, Tone: "warn",
+			Confirm: "Gabungkan layanan game yang sama menjadi satu? " + strings.Join(labels, "; ") + ". Bisa dibatalkan dengan tombol Pisahkan lagi."}}, l.Buttons...)
 	}
 	return a.render(c, "admin/list", "Service", web.Map{"List": l})
 }

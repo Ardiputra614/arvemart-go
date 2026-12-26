@@ -204,6 +204,8 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Get("/services", a.Page("services"))
 	g.Post("/services/auto", act("autoServices", "/admin/services"))
 	g.Post("/services/tidy", act("tidyServices", "/admin/services"))
+	g.Post("/services/merge", act("mergeServices", "/admin/services"))
+	g.Post("/services/{id}/unmerge", act("unmergeService", "/admin/services"))
 	g.Get("/services/new", a.ServiceForm)
 	g.Get("/services/{id}/edit", a.ServiceForm)
 	g.Post("/services", a.Save(a.Op("createService"), a.FormOf("service"), a.AfterCreateService))

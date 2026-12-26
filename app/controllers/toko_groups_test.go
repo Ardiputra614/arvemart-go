@@ -31,10 +31,13 @@ func TestGroupProducts(t *testing.T) {
 	if sec = (ProductGroup{Products: []ProductView{{Name: "5 Diamonds"}}}).Sections(); len(sec) != 1 || sec[0].Title != "" {
 		t.Fatalf("satu jenis = %+v", sec)
 	}
-	// Ada kelompok tanpa wilayah: tetap tab, tidak ditebak.
-	for _, other := range []string{"PUBG Mobile", "PUBG Mobile (Promo)"} {
-		if regionGroups(groupProducts([]models.Product{p("PUBG Mobile (Global)", 1), p(other, 2)})) != nil {
-			t.Fatalf("%q dianggap punya wilayah", other)
-		}
+	// Kelompok tanpa wilayah memakai namanya sendiri dan tampil dulu.
+	r = regionGroups(groupProducts([]models.Product{p("PUBG Mobile (Global)", 1), p("Mobile Legends A", 2), p("Mobile Legends B", 3)}))
+	if len(r) != 3 || r[0].Name != "MOBILE LEGENDS A" || r[1].Name != "MOBILE LEGENDS B" || r[2].Name != "Region Global" {
+		t.Fatalf("campuran = %+v", r)
+	}
+	// Tanpa satu pun wilayah tetap tab biasa.
+	if regionGroups(groupProducts([]models.Product{p("Mobile Legends A", 1), p("Mobile Legends B", 2)})) != nil {
+		t.Fatal("tanpa wilayah dianggap punya wilayah")
 	}
 }

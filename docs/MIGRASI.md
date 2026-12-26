@@ -84,6 +84,7 @@ Catatan untuk bagian lain:
 - Password salah dibatasi per akun, bukan hanya per alamat IP seperti di Next (5 per jaringan dan 50 dari semua jaringan per 15 menit).
 - Ganti atau reset password mengeluarkan semua perangkat lain, logout berlaku di server, dan akun yang dinonaktifkan atau dihapus langsung keluar (tabel baru `user_sessions`).
 - Ulasan bintang per layanan dari pembeli dengan pesanan berhasil, admin hanya bisa menyembunyikan (tabel baru `service_reviews`); Next tidak punya.
+- Gabungkan layanan game yang terpisah per wilayah menjadi satu, bisa dipisahkan lagi (tabel baru `service_merges`; layanan asal hanya dihapus sementara); Next tidak punya.
 - Jadwal cadangan: transaksi yang baru lunas diberi `next_retry_at` (+2 menit) supaya tetap diproses bila job antrean hilang saat restart.
 
 - Sync: produk tanpa jadwal maintenance di katalog VIP diberi cut off `00:00`-`00:00` (tidak ada cut off). Next memberi `00:00`-`23:59`, yang oleh aturan cut off-nya sendiri dianggap cut off seharian, sehingga pesanan produk itu selalu ditunda. Aturan `00:00`-`23:59` = cut off seharian tetap sama untuk produk yang diatur admin. Nama katalog yang lebih dari 255 karakter dipotong.
