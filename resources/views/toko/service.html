@@ -1,5 +1,5 @@
 {{.JSONLD}}
-<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
+<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
   {{/* Banner layanan dari admin tampil utuh dan tajam; tanpa banner hanya latar polos. */}}
   {{if .Banner}}
   <div class="md:mx-auto md:max-w-7xl md:overflow-hidden md:rounded-b-2xl">
@@ -97,6 +97,8 @@
                 <small class="err">{{error . "field2"}}</small>
               </div>
               {{end}}
+
+              {{if .NickCheck}}<div class="rounded-xl border px-4 py-3 text-sm" data-nick-result role="status" hidden></div>{{end}}
 
               {{if not .IsPLN}}
               <div class="rounded-xl border border-green-500/40 bg-green-500/10 p-4" data-preview hidden>

@@ -96,7 +96,7 @@
     var f1 = $('[data-field="1"]', form), f2 = $('[data-field="2"]', form);
     var qtyBox = $("[data-quantity]", form), qtyInput = $("[data-qty-input]", form);
     var vInput = $("[data-voucher-input]", form), vApply = $("[data-voucher-apply]", form), vRemove = $("[data-voucher-remove]", form);
-    var discount = 0, plnName = "", minQ = 1, maxQ = 1;
+    var discount = 0, plnName = "", nick = "", minQ = 1, maxQ = 1;
     var scrollTo = function (el) { if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" }); };
 
     // tombol Topup/Keterangan di HP
@@ -160,7 +160,7 @@
       if (m) $("[data-sum-method-text]", form).textContent = m.dataset.name;
       var acc = isPLN ? !!plnName : accountOk();
       $("[data-sum-account]", form).hidden = !acc;
-      $("[data-sum-account-text]", form).textContent = customerNo();
+      $("[data-sum-account-text]", form).textContent = customerNo() + (nick ? " (" + nick + ")" : "");
       var nm = isPLN ? plnName : (nameInput ? nameInput.value.trim() : "");
       $("[data-sum-name]", form).hidden = !nm;
       $("[data-sum-name-text]", form).textContent = nm;
@@ -231,14 +231,45 @@
     });
     qtyInput.addEventListener("change", function () { qtyInput.value = qty(); if (discount) removeVoucher(); update(); });
 
+    // Cek nickname game: tampil otomatis setelah data akun diisi.
+    var nickBox = $("[data-nick-result]", form), nickAsked = "", nickTimer;
+    saatPergi(function () { clearTimeout(nickTimer); });
+    function showNick(text, ok) {
+      nickBox.hidden = !text;
+      nickBox.textContent = text;
+      var tone = ok === true ? ["border-green-500/40", "bg-green-500/10", "text-green-300"] : ok === false ? ["border-yellow-500/40", "bg-yellow-500/10", "text-yellow-200"] : ["border-gray-700", "bg-gray-800", "text-gray-300"];
+      nickBox.classList.remove("border-green-500/40", "bg-green-500/10", "text-green-300", "border-yellow-500/40", "bg-yellow-500/10", "text-yellow-200", "border-gray-700", "bg-gray-800", "text-gray-300");
+      nickBox.classList.add.apply(nickBox.classList, tone);
+    }
+    function checkNick() {
+      if (!nickBox || !page.dataset.nick) return;
+      var zoneNeeded = page.dataset.nickZone === "1";
+      var t = f1.value.trim(), z = zoneNeeded && f2 ? f2.value.trim() : "", key = t + "|" + z;
+      if (key === nickAsked) return;
+      clearTimeout(nickTimer);
+      nick = ""; nickAsked = ""; showNick("");
+      if (t.length < 4 || (zoneNeeded && !z)) return;
+      nickTimer = setTimeout(function () {
+        nickAsked = key;
+        showNick("Mengecek nickname...");
+        post("/api/cek-nickname", { service: page.dataset.nick, target: t, zone: z }).then(function (j) {
+          if (nickAsked !== key) return;
+          if (j.success) { nick = j.nickname; showNick("Nickname: " + j.nickname + (j.region ? " (" + j.region + ")" : ""), true); }
+          else showNick(j.message || "Nickname belum bisa dicek", false);
+          update();
+        }).catch(function () { if (nickAsked === key) { nickAsked = ""; showNick("Nickname belum bisa dicek", false); } });
+      }, 800);
+    }
+
     var scrolled = false;
     [f1, f2].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("input", function () {
         inp.value = inp.value.replace(/\s+/g, "");
         if (isPLN) { plnName = ""; renderPLN(null, null); }
+        checkNick();
         update();
-        if (!isPLN && accountOk() && !scrolled) { scrolled = true; setTimeout(function () { scrollTo($("#nominal")); }, 200); }
+        if (!isPLN && !page.dataset.nick && accountOk() && !scrolled) { scrolled = true; setTimeout(function () { scrollTo($("#nominal")); }, 200); }
       });
     });
     [nameInput, waInput, agree].forEach(function (el) { if (el) el.addEventListener(el === agree ? "change" : "input", update); });
@@ -306,7 +337,7 @@
         var no = f1.value.trim();
         if (!no) return;
         plnBtn.disabled = true; plnBtn.textContent = "Cek...";
-        post("/api/inquiry-pln", { customer_no: no }).then(function (j) {
+        post("/api/inquiry-pln", { customer_no: no, pasca: isPasca ? "1" : "" }).then(function (j) {
           if (j.success) { plnName = j.name || ""; renderPLN(j, null); toast("Pelanggan ditemukan: " + plnName); setTimeout(function () { scrollTo($("#nominal")); }, 200); }
           else { plnName = ""; renderPLN(null, j.message || "Nomor tidak ditemukan"); if (j.__status >= 500) toast(j.message || "Gagal menghubungi server", "err"); }
           update();
@@ -322,6 +353,7 @@
     });
 
     if (qtyInput) setQtyRange();
+    checkNick();
     update();
   }
 
