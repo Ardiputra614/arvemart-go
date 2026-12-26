@@ -240,6 +240,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err != nil {
 		return Order{}, err
 	}
+	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
+	// lagi, terkunci, saat transaksi disimpan.
+	if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
+		return Order{}, err
+	}
 	cardIntl := q.Method.Type == TypeCardIntl
 	gateway := s.ActiveGateway()
 	if cardIntl {
@@ -325,7 +330,7 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		t.IpaymuResponse = strPtr(pay.json())
 	}
 	t.CreatedByRole = strPtr("user")
-	if err := s.Transactions().Create(ctx, &t); err != nil {
+	if err := s.simpanDenganTahanan(ctx, &t, s.batasTahan(t)); err != nil {
 		s.returnVoucher(ctx, q)
 		return Order{}, err
 	}
@@ -389,7 +394,7 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	t.PaidAt = &now
 	safety := now.Add(SafetyRetry)
 	t.NextRetryAt = &safety
-	if err := s.Transactions().Create(ctx, &t); err != nil {
+	if err := s.simpanDenganTahanan(ctx, &t, now.Add(holdPaid)); err != nil {
 		return t, err
 	}
 	s.Publish(t)

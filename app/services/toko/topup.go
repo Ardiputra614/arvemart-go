@@ -282,7 +282,7 @@ func (s *Service) debitSaldo(ctx context.Context, t models.Transaction) error {
 	insufficient := false
 	err = s.DB.Transaction(ctx, func(tx *database.DB) error {
 		n, err := database.For[models.Transaction](tx).Where("id", t.ID).WhereNull("saldo_debited_at").
-			Update(ctx, map[string]any{"saldo_debited_at": now, "digiflazz_status": "processing",
+			Update(ctx, map[string]any{"saldo_debited_at": now, "saldo_hold_until": nil, "digiflazz_status": "processing",
 				"status_message": "Saldo dipotong, memproses transaksi..."})
 		if err != nil || n == 0 {
 			return err // n == 0: sudah dipotong proses lain

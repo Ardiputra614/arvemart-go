@@ -279,7 +279,11 @@ func (a *Admin) showProfilPage(c *web.Context, f Form, in *Input, err error) err
 		return perr
 	}
 	f.Errors = map[string]string{}
-	data := web.Map{"Form": f, "Error": "", "P": p, "Gambar": gambar.Keadaan()}
+	ditahan, derr := toko.Of(a.App).SaldoDitahan(c.Context(), a.App.DB)
+	if derr != nil {
+		return derr
+	}
+	data := web.Map{"Form": f, "Error": "", "P": p, "Gambar": gambar.Keadaan(), "Ditahan": ditahan}
 	if err != nil {
 		e, ok := asErr(err)
 		if !ok {
