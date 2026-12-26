@@ -87,9 +87,10 @@
   {{with .Shell.Contacts}}
   <details class="chat-cs">
     <summary class="flex h-14 w-14 cursor-pointer list-none items-center justify-center rounded-full bg-green-500 text-white shadow-lg hover:bg-green-600" aria-label="Hubungi kami">
-      {{template "components/icon" dict "N" "message" "C" "h-5 w-5"}}
+      <span class="chat-buka">{{template "components/icon" dict "N" "message" "C" "h-5 w-5"}}</span>
+      <span class="chat-tutup">{{template "components/icon" dict "N" "x" "C" "h-6 w-6"}}</span>
     </summary>
-    <div class="fixed right-6 bottom-24 z-50 w-80 max-w-[90vw] overflow-hidden rounded-2xl bg-panel shadow-xl">
+    <div class="absolute right-0 bottom-full mb-3 max-h-[60vh] w-80 max-w-[85vw] overflow-y-auto rounded-2xl bg-panel shadow-xl">
       <div class="bg-panel2 p-4 text-white"><p class="m-0 font-bold">Hubungi Kami</p></div>
       <div class="space-y-3 p-3">
         {{range .}}

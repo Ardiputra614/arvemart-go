@@ -118,6 +118,93 @@
       $$("[data-tab-panel]", form).forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
     };
     tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
+    // Keterangan produk: tombol "Selengkapnya" hanya bila teksnya terpotong.
+    // Tombol di dalam label tidak ikut memilih nominal.
+    $$("[data-desc]", form).forEach(function (d) {
+      var more = d.nextElementSibling;
+      more.addEventListener("click", function () {
+        var open = d.classList.toggle("desc-open");
+        more.textContent = open ? "Tutup" : "Selengkapnya";
+        more.setAttribute("aria-expanded", open);
+      });
+      var cek = function () { if (!d.classList.contains("desc-open")) more.hidden = d.scrollHeight <= d.clientHeight + 1; };
+      if (window.ResizeObserver) new ResizeObserver(cek).observe(d);
+      else d.classList.add("desc-open");
+    });
+
+    // Kode negara WhatsApp: bendera dan nama negara disusun dari kode ISO.
+    var wa = $("[data-wa]", form);
+    if (wa) {
+      var KODE = "AF93 AX358 AL355 DZ213 AS1 AD376 AO244 AI1 AG1 AR54 AM374 AW297 AU61 AT43 AZ994 BS1 BH973 BD880 BB1 BY375 BE32 BZ501 BJ229 BM1 BT975 BO591 BA387 BW267 BR55 BN673 BG359 BF226 BI257 KH855 CM237 CA1 CV238 KY1 CF236 TD235 CL56 CN86 CO57 KM269 CG242 CD243 CK682 CR506 CI225 HR385 CU53 CW599 CY357 CZ420 DK45 DJ253 DM1 DO1 EC593 EG20 SV503 GQ240 ER291 EE372 SZ268 ET251 FK500 FO298 FJ679 FI358 FR33 GF594 PF689 GA241 GM220 GE995 DE49 GH233 GI350 GR30 GL299 GD1 GP590 GU1 GT502 GN224 GW245 GY592 HT509 HN504 HK852 HU36 IS354 IN91 ID62 IR98 IQ964 IE353 IL972 IT39 JM1 JP81 JO962 KZ7 KE254 KI686 KW965 KG996 LA856 LV371 LB961 LS266 LR231 LY218 LI423 LT370 LU352 MO853 MG261 MW265 MY60 MV960 ML223 MT356 MH692 MQ596 MR222 MU230 MX52 FM691 MD373 MC377 MN976 ME382 MS1 MA212 MZ258 MM95 NA264 NR674 NP977 NL31 NC687 NZ64 NI505 NE227 NG234 NU683 KP850 MK389 MP1 NO47 OM968 PK92 PW680 PS970 PA507 PG675 PY595 PE51 PH63 PL48 PT351 PR1 QA974 RE262 RO40 RU7 RW250 KN1 LC1 VC1 WS685 SM378 ST239 SA966 SN221 RS381 SC248 SL232 SG65 SK421 SI386 SB677 SO252 ZA27 KR82 SS211 ES34 LK94 SD249 SR597 SE46 CH41 SY963 TW886 TJ992 TZ255 TH66 TL670 TG228 TO676 TT1 TN216 TR90 TM993 TC1 TV688 UG256 UA380 AE971 GB44 US1 UY598 UZ998 VU678 VA39 VE58 VN84 VG1 VI1 WF681 YE967 ZM260 ZW263";
+      var waNo = $("[data-wa-input]", wa), waKode = $("[data-wa-code]", wa), waBuka = $("[data-wa-open]", wa);
+      var waDaftar = $("[data-wa-list]", wa), waCari = $("[data-wa-search]", wa), waUl = $("ul", waDaftar), negara;
+      var bendera = function (iso) { return String.fromCodePoint(127397 + iso.charCodeAt(0), 127397 + iso.charCodeAt(1)); };
+      var namaNegara = function (bahasa) {
+        try { var n = new Intl.DisplayNames([bahasa], { type: "region" }); return function (iso) { return n.of(iso) || iso; }; }
+        catch (e) { return function (iso) { return iso; }; }
+      };
+      var susun = function () {
+        var id = namaNegara("id"), en = namaNegara("en"), dulu = ["ID", "MY", "SG"];
+        negara = KODE.split(" ").map(function (x) {
+          var iso = x.slice(0, 2), dial = x.slice(2), nama = id(iso);
+          return { iso: iso, dial: dial, nama: nama, cari: (nama + " " + en(iso) + " " + iso + " +" + dial).toLowerCase(), urut: dulu.indexOf(iso) };
+        });
+        negara.sort(function (a, b) {
+          if (a.urut >= 0 || b.urut >= 0) return (a.urut < 0 ? 9 : a.urut) - (b.urut < 0 ? 9 : b.urut);
+          return a.nama.localeCompare(b.nama, "id");
+        });
+        negara.forEach(function (n) {
+          var li = document.createElement("li"), b = document.createElement("button");
+          b.type = "button"; b.className = "wa-negara"; b.setAttribute("role", "option");
+          [[bendera(n.iso), ""], [n.nama, "min-w-0 flex-1"], ["+" + n.dial, "text-gray-400"]].forEach(function (t) {
+            var s = document.createElement("span"); s.textContent = t[0]; s.className = t[1]; b.appendChild(s);
+          });
+          b.addEventListener("click", function () { pilih(n.iso, n.dial); tutup(); waNo.focus(); });
+          li.appendChild(b); waUl.appendChild(li); n.li = li;
+        });
+      };
+      var pilih = function (iso, dial) {
+        waKode.value = dial;
+        $("[data-wa-flag]", wa).textContent = bendera(iso);
+        $("[data-wa-dial]", wa).textContent = "+" + dial;
+        waNo.placeholder = dial === "62" ? "81234567890" : "Nomor WhatsApp";
+        rapikan();
+      };
+      // Buang angka 0 di depan dan kode negara yang diketik ulang (server memeriksa lagi).
+      var rapikan = function () {
+        var v = waNo.value.trim(), dial = waKode.value;
+        if (!v) return;
+        var plus = v.charAt(0) === "+" || v.slice(0, 2) === "00";
+        var d = v.replace(/\D/g, "");
+        if (v.slice(0, 2) === "00") d = d.slice(2);
+        if (plus && d.indexOf(dial) !== 0) return;
+        d = d.replace(/^0+/, "");
+        var rancu = ["7", "39", "55", "91"].indexOf(dial) >= 0;
+        if (d.indexOf(dial) === 0 && d.length - dial.length >= 7 && (plus || !rancu || d.length > 10)) d = d.slice(dial.length).replace(/^0+/, "");
+        waNo.value = d;
+      };
+      var tutup = function () { waDaftar.hidden = true; waBuka.setAttribute("aria-expanded", "false"); };
+      waBuka.addEventListener("click", function () {
+        if (!waDaftar.hidden) return tutup();
+        if (!negara) susun();
+        waCari.value = ""; negara.forEach(function (n) { n.li.hidden = false; });
+        waDaftar.hidden = false; waBuka.setAttribute("aria-expanded", "true"); waCari.focus();
+      });
+      waCari.addEventListener("input", function () {
+        var q = waCari.value.trim().toLowerCase();
+        negara.forEach(function (n) { n.li.hidden = n.cari.indexOf(q) < 0; });
+      });
+      waCari.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+      wa.addEventListener("keydown", function (e) { if (e.key === "Escape" && !waDaftar.hidden) { tutup(); waBuka.focus(); } });
+      document.addEventListener("click", function (e) { if (!wa.contains(e.target)) tutup(); });
+      waNo.addEventListener("change", rapikan);
+      // Halaman kembali dengan galat: tampilkan lagi negara yang tadi dipilih.
+      if (waKode.value !== "62") {
+        var awal = KODE.split(" ").filter(function (x) { return x.slice(2) === waKode.value; })[0];
+        if (awal) pilih(awal.slice(0, 2), waKode.value);
+      } else rapikan();
+    }
+
     var checkedP = $('input[name="product_id"]:checked', form);
     if (tabs.length) showTab(checkedP ? checkedP.closest("[data-tab-panel]").dataset.tabPanel : tabs[0].dataset.tab);
 

@@ -218,10 +218,10 @@ func TestBuyFromServicePage(t *testing.T) {
 	// Sosmed: jumlah di luar batas ditolak, di dalam batas dikali harga.
 	c.Get("/instagram-followers")
 	c.Post("/instagram-followers", arvestest.Form{"field1": "akun", "product_id": fmt.Sprint(s.follower.ID), "payment_method_id": fmt.Sprint(s.va.ID),
-		"quantity": "50", "customer_name": "B", "wa_pembeli": "0812", "agreed": "1"}).AssertRedirect("/instagram-followers#pesan")
+		"quantity": "50", "customer_name": "B", "wa_pembeli": "081234567890", "agreed": "1"}).AssertRedirect("/instagram-followers#pesan")
 	c.Get("/instagram-followers").AssertSee("Jumlah pesanan harus antara 100 dan 1000")
 	res = c.Post("/instagram-followers", arvestest.Form{"field1": "akun", "product_id": fmt.Sprint(s.follower.ID), "payment_method_id": fmt.Sprint(s.va.ID),
-		"quantity": "200", "customer_name": "B", "wa_pembeli": "0812", "agreed": "1"})
+		"quantity": "200", "customer_name": "B", "wa_pembeli": "081234567890", "agreed": "1"})
 	ig := e.tx(t, strings.TrimPrefix(res.Header.Get("Location"), "/history/"))
 	if ig.Quantity != 200 || ig.SellingPrice != 3000 || ig.PurchasePrice != 2000 || ig.Fee != 4000 || ig.GrossAmount != 8000 || deref(ig.IpaymuVa) != "8808123456789" {
 		t.Fatalf("sosmed = %+v", ig)
@@ -230,20 +230,20 @@ func TestBuyFromServicePage(t *testing.T) {
 	// PLN: nama pelanggan diambil dari cek nomor ke VIP Reseller.
 	c.Get("/token-pln")
 	res = c.Post("/token-pln", arvestest.Form{"field1": "5512", "product_id": fmt.Sprint(s.token.ID), "payment_method_id": fmt.Sprint(s.wallet.ID),
-		"wa_pembeli": "0812", "agreed": "1"})
+		"wa_pembeli": "081234567890", "agreed": "1"})
 	pln := e.tx(t, strings.TrimPrefix(res.Header.Get("Location"), "/history/"))
 	if deref(pln.CustomerName) != "BUDI PLN" || deref(pln.IpaymuPaymentURL) == "" {
 		t.Fatalf("pln = %+v", pln)
 	}
 	c.Get("/token-pln")
 	c.Post("/token-pln", arvestest.Form{"field1": "999", "product_id": fmt.Sprint(s.token.ID), "payment_method_id": fmt.Sprint(s.wallet.ID),
-		"wa_pembeli": "0812", "agreed": "1"}).AssertRedirect("/token-pln#pesan")
+		"wa_pembeli": "081234567890", "agreed": "1"}).AssertRedirect("/token-pln#pesan")
 	c.Get("/token-pln").AssertSee("Nomor PLN tidak ditemukan")
 
 	// Produk dari layanan lain tidak bisa dipesan lewat halaman ini.
 	c.Get("/mobile-legends")
 	c.Post("/mobile-legends", arvestest.Form{"field1": "1", "field2": "2", "product_id": fmt.Sprint(s.token.ID), "payment_method_id": fmt.Sprint(s.qris.ID),
-		"customer_name": "B", "wa_pembeli": "0812", "agreed": "1"}).AssertRedirect("/mobile-legends#pesan")
+		"customer_name": "B", "wa_pembeli": "081234567890", "agreed": "1"}).AssertRedirect("/mobile-legends#pesan")
 }
 
 func TestCreateTransactionAPI(t *testing.T) {
@@ -672,7 +672,7 @@ func TestHistoryOnlyOwnAndPublicCheckHidesPrivateData(t *testing.T) {
 	}
 	ca.Get("/history").AssertOK().AssertSee(orderA, "Riwayat Transaksi", "Sukses")
 	ca.Get("/history/"+orderA).AssertOK().AssertSee("SN-RAHASIA-1", "08123456789", "Salin Token")
-	ca.Get("/api/history/"+orderA).AssertOK().AssertSee("SN-RAHASIA-1", "081299990000", "rahasia@a.com")
+	ca.Get("/api/history/"+orderA).AssertOK().AssertSee("SN-RAHASIA-1", "6281299990000", "rahasia@a.com")
 
 	cb := arvestest.New(t, routesHandler(e.app))
 	cb.Post("/login", arvestest.Form{"email": "b@b.com", "password": "rahasia1"}).AssertRedirect("/")
@@ -1018,7 +1018,7 @@ func TestLongQRStringKeptOutOfColumn(t *testing.T) {
 	c := e.c
 	c.Get("/mobile-legends")
 	res := c.Post("/mobile-legends", arvestest.Form{"field1": "1", "field2": "2", "product_id": fmt.Sprint(s.diamond.ID),
-		"payment_method_id": fmt.Sprint(s.qris.ID), "customer_name": "B", "wa_pembeli": "0812", "agreed": "1"})
+		"payment_method_id": fmt.Sprint(s.qris.ID), "customer_name": "B", "wa_pembeli": "081234567890", "agreed": "1"})
 	loc := res.Header.Get("Location")
 	tr := e.tx(t, strings.TrimPrefix(loc, "/history/"))
 	if tr.IpaymuQRString != nil || toko.QRString(tr) != long {

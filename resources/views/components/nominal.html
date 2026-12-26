@@ -5,6 +5,7 @@
     data-price="{{.Price}}" data-name="{{.Name}}" data-type="{{.Type}}" data-min="{{.Min}}" data-max="{{.Max}}"{{if .CutStart}} data-cut-start="{{.CutStart}}" data-cut-end="{{.CutEnd}}"{{end}}>
   <span class="tick">✓</span>
   <span class="product-name">{{.Name}}</span>
+  {{with .Note}}<span class="mb-2 flex flex-col items-start"><span class="product-desc" data-desc>{{.}}</span><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></span>{{end}}
   <span class="mt-auto flex items-center gap-2">
     {{with $.Icon}}<img src="{{gambar . 64}}" alt="" width="28" height="28" class="h-7 w-7 shrink-0 object-contain" loading="lazy">{{end}}
     <span class="text-sm font-extrabold text-accent md:text-lg">{{rp .Price}}</span>
