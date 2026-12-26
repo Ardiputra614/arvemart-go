@@ -1,0 +1,11 @@
+{{- /* Menu samping admin, dipakai layout admin dan panel. Isinya: .Nav */ -}}
+<aside class="adm-side" aria-label="Menu admin">
+  <a href="/admin/dashboard" class="flex h-16 items-center gap-3 border-b border-gray-100 px-5 no-underline">
+    <img src="/assets/icons/icon-192.png" alt="" width="40" height="40" class="h-10 w-10">
+    <span><span class="block text-lg font-bold text-gray-900">AdminPanel</span><span class="block text-xs text-gray-500">Management System</span></span>
+  </a>
+  <nav class="space-y-1 p-3">
+    {{range .Nav}}<a href="{{.Href}}" class="adm-nav{{if .Active}} adm-nav-on{{end}}"{{if .Active}} aria-current="page"{{end}}>{{template "components/admin-icon" dict "N" .Icon "C" "h-5 w-5"}}{{.Label}}</a>
+    {{end}}
+  </nav>
+</aside>

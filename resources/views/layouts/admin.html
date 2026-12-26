@@ -10,40 +10,10 @@
   <script src="{{asset "js/admin.js"}}" defer></script>
 </head>
 <body class="adm">
-  <aside class="adm-side" aria-label="Menu admin">
-    <a href="/admin/dashboard" class="flex h-16 items-center gap-3 border-b border-gray-100 px-5 no-underline">
-      <img src="{{asset "icons/icon-192.png"}}" alt="" width="40" height="40" class="h-10 w-10">
-      <span><span class="block text-lg font-bold text-gray-900">AdminPanel</span><span class="block text-xs text-gray-500">Management System</span></span>
-    </a>
-    <nav class="space-y-1 p-3">
-      {{range .Nav}}<a href="{{.Href}}" class="adm-nav{{if .Active}} adm-nav-on{{end}}"{{if .Active}} aria-current="page"{{end}}>{{template "components/admin-icon" dict "N" .Icon "C" "h-5 w-5"}}{{.Label}}</a>
-      {{end}}
-    </nav>
-  </aside>
+  {{template "components/admin-side" .}}
 
   <div class="lg:pl-64">
-    <header class="adm-top">
-      <details class="relative lg:hidden">
-        <summary class="list-none cursor-pointer rounded-lg p-2 text-gray-700 hover:bg-gray-100" aria-label="Menu">{{template "components/admin-icon" dict "N" "menu" "C" "h-6 w-6"}}</summary>
-        <nav class="absolute left-0 z-50 mt-2 max-h-[70vh] w-64 space-y-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3 shadow-lg">
-          {{range .Nav}}<a href="{{.Href}}" class="adm-nav{{if .Active}} adm-nav-on{{end}}">{{template "components/admin-icon" dict "N" .Icon "C" "h-5 w-5"}}{{.Label}}</a>
-          {{end}}
-        </nav>
-      </details>
-      <a href="/" class="hidden text-sm no-underline sm:inline-flex sm:items-center sm:gap-1" target="_blank" rel="noopener">Lihat toko {{template "components/admin-icon" dict "N" "external" "C" "h-4 w-4"}}</a>
-      <details class="relative">
-        <summary class="flex list-none cursor-pointer items-center gap-3 rounded-lg p-1 hover:bg-gray-100">
-          <span class="hidden text-right md:block"><span class="block text-sm font-medium text-gray-900">{{.Me.Name}}</span><span class="block text-xs text-gray-500">Super Admin</span></span>
-          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-sm font-semibold text-white">{{.Initial}}</span>
-        </summary>
-        <div class="absolute right-0 z-50 mt-2 w-64 rounded-xl border border-gray-200 bg-white py-2 shadow-lg">
-          <div class="border-b border-gray-100 px-4 py-3"><p class="m-0 font-medium text-gray-900">{{.Me.Name}}</p><p class="m-0 text-sm text-gray-500">{{.Me.Email}}</p></div>
-          <a href="/admin/profile" class="block px-4 py-3 text-sm text-gray-700 no-underline hover:bg-gray-50">Edit Profil</a>
-          <a href="/admin/keamanan" class="block px-4 py-3 text-sm text-gray-700 no-underline hover:bg-gray-50">Keamanan akun</a>
-          <form method="post" action="{{route "logout"}}" class="border-t border-gray-100">{{csrf_field .}}<button class="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-3 text-left text-sm text-red-600 hover:bg-gray-50">{{template "components/admin-icon" dict "N" "logout" "C" "h-4 w-4"}}Logout</button></form>
-        </div>
-      </details>
-    </header>
+    {{template "components/admin-head" dict "Nav" .Nav "Me" .Me "Initial" .Initial "Token" (csrf_token .)}}
 
     <main class="adm-main">
       {{with flash . "status"}}<div class="adm-flash" role="status">{{.}}</div>{{end}}

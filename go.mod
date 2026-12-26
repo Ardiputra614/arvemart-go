@@ -3,7 +3,7 @@ module arvemart-go
 go 1.26.0
 
 require (
-	github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc
+	github.com/Ardiputra614/arves-go v0.0.0-20261226020832-1b6ca6e79c21
 	github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc
 	github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc
 	github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261224065614-6d2e55924adc

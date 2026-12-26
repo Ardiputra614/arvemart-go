@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc h1:dGb3eSXX8ARrqYCDdRmfhTTx0Ki62tn+SplTSI0sqt4=
-github.com/Ardiputra614/arves-go v0.0.0-20261224065614-6d2e55924adc/go.mod h1:IceuKXcSAQlqn4ehC4ilAkAI92UEIGFzQMOk5Ai+2YE=
+github.com/Ardiputra614/arves-go v0.0.0-20261226020832-1b6ca6e79c21 h1:YVJo+qeZj7Op6PuCFhR4fkzHvbYe7xLMrlb5YOi7boA=
+github.com/Ardiputra614/arves-go v0.0.0-20261226020832-1b6ca6e79c21/go.mod h1:MQhU2og+jdEFPaQX9TeVCjpy4AHeLAzU+LESSXuC+KM=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc h1:K7rpW8fG+NNlsm+4IpCKoL+sQirY4cEUIdYM4etqE5E=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261224065614-6d2e55924adc/go.mod h1:0afY4D+mQjbKLOJQJe0a0NxOHtNiaCdQtXUiFwkA6n4=
 github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261224065614-6d2e55924adc h1:X9C7Hi4osbgaNnDkKCUMmYKtpOx+3BXcc2XMZ3KLJfs=
