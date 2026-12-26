@@ -355,10 +355,8 @@ func (h TokoAPI) CekAkun(ctx context.Context, svc models.Service, cat *models.Ca
 			return HasilCek{Message: r.Message, Status: r.status}
 		}
 		name, _ := r.Name.(string)
-		if power, ok := r.SegmentPower.(string); ok && power != "" {
-			name += " (" + power + ")"
-		}
-		return HasilCek{Success: true, Name: name, Status: 200}
+		power, _ := r.SegmentPower.(string) // golongan daya, mis. "R1/900"
+		return HasilCek{Success: true, Name: name, Region: power, Status: 200}
 	case "nickname":
 		return h.cekNickname(ctx, svc.Name, toko.Compact(field1), toko.Compact(field2))
 	}
