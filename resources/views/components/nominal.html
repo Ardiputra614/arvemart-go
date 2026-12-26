@@ -6,7 +6,7 @@
   <span class="tick">✓</span>
   <span class="product-name">{{.Name}}</span>
   <span class="mt-auto flex items-center gap-2">
-    {{with $.Logo}}<img src="{{gambar . 64}}" alt="" width="28" height="28" class="h-7 w-7 shrink-0 rounded-md object-cover" loading="lazy">{{end}}
+    {{with $.Icon}}<img src="{{gambar . 64}}" alt="" width="28" height="28" class="h-7 w-7 shrink-0 object-contain" loading="lazy">{{end}}
     <span class="text-sm font-extrabold text-accent md:text-lg">{{rp .Price}}</span>
   </span>
   <span class="product-foot"><span class="product-badge">{{template "components/icon" dict "N" "zap" "C" "h-3 w-3 text-accent"}} Otomatis</span></span>

@@ -456,7 +456,7 @@ func (a *Admin) serviceForm(c *web.Context) (Form, error) {
 		{Name: "how_to_topup", Label: "Cara top up", Type: "textarea", Rows: 4},
 		{Name: "notes", Label: "Catatan", Type: "textarea", Rows: 3},
 		{Name: "logo", Label: "Logo (maks. 5MB)", Type: "file", Remove: "remove_logo"},
-		{Name: "icon", Label: "Ikon (maks. 5MB)", Type: "file", Remove: "remove_icon"},
+		{Name: "icon", Label: "Ikon item di kartu nominal, misalnya diamond atau UC (maks. 5MB)", Type: "file", Remove: "remove_icon"},
 		{Name: "is_active", Label: "Aktif", Type: "checkbox", Checked: true},
 		{Name: "is_popular", Label: "Populer", Type: "checkbox"},
 		{Name: "display_priority", Label: "Prioritas tampil", Type: "number", Min: "0", Value: "0",
