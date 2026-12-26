@@ -11,6 +11,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/gambar"
 	"arvemart-go/app/services/toko"
 )
 
@@ -267,7 +268,7 @@ func (a *Admin) showProfilPage(c *web.Context, f Form, in *Input, err error) err
 		return perr
 	}
 	f.Errors = map[string]string{}
-	data := web.Map{"Form": f, "Error": "", "P": p}
+	data := web.Map{"Form": f, "Error": "", "P": p, "Gambar": gambar.Keadaan()}
 	if err != nil {
 		e, ok := asErr(err)
 		if !ok {

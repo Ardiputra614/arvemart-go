@@ -17,6 +17,23 @@
   </div>
 </div>
 
+{{with .Gambar}}
+<div class="adm-card mb-5">
+  <p class="m-0 font-semibold">Gambar ringan</p>
+  <p class="m-0 mb-3 text-sm text-gray-500">Upload baru otomatis diperkecil. Tombol ini memperkecil gambar yang sudah ada, satu per satu. File aslinya tetap disimpan.</p>
+  {{if or .Jalan .Selesai .Pesan}}
+  <p class="m-0 mb-3 text-sm" role="status">{{if .Jalan}}Sedang berjalan: {{else}}Selesai: {{end}}{{.Selesai}} dari {{.Total}} diperiksa, {{.Diperkecil}} diperkecil ({{.SebelumKB}} KB jadi {{.SesudahKB}} KB){{if .Gagal}}, {{.Gagal}} gagal{{end}}.{{if .Pesan}} <span class="text-red-600">{{.Pesan}}</span>{{end}}</p>
+  {{end}}
+  <div class="flex flex-wrap gap-2">
+    {{if .Jalan}}<a href="/admin/profil-aplikasi" class="adm-btn adm-btn-plain">Muat ulang</a>
+    {{else}}
+    <form method="post" action="/admin/profil-aplikasi/gambar/ringankan">{{csrf_field $root}}<button class="adm-btn adm-btn-primary">Ringankan gambar lama</button></form>
+    <form method="post" action="/admin/profil-aplikasi/gambar/kembalikan">{{csrf_field $root}}<button class="adm-btn adm-btn-plain">Kembalikan gambar asli</button></form>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
 {{with .Form}}
 {{$errs := .Errors}}
 <form method="post" action="{{.Action}}" enctype="multipart/form-data" class="adm-card grid grid-cols-1 gap-4 md:grid-cols-2">
