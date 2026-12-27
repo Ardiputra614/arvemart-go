@@ -204,10 +204,15 @@
               {{end}}
               <div>
                 <label for="wa_pembeli" class="mb-2 block text-sm font-medium text-gray-200">Nomor WhatsApp <span class="text-red-400">*</span></label>
-                <div class="relative">
-                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">+62</span>
-                  <input type="tel" id="wa_pembeli" name="wa_pembeli" value="{{with old . "wa_pembeli"}}{{.}}{{else}}{{.DefWA}}{{end}}" maxlength="20" required autocomplete="tel"
-                    placeholder="81234567890" class="field pl-16 focus:border-green-500 focus:ring-green-500/30" data-wa-input>
+                <div class="relative flex gap-2" data-wa>
+                  <input type="hidden" name="wa_code" value="{{with old . "wa_code"}}{{.}}{{else}}62{{end}}" data-wa-code>
+                  <button type="button" class="wa-kode" aria-haspopup="listbox" aria-expanded="false" aria-label="Kode negara" data-wa-open><span data-wa-flag>🇮🇩</span><span data-wa-dial>+62</span><span aria-hidden="true" class="text-gray-500">▾</span></button>
+                  <input type="tel" id="wa_pembeli" name="wa_pembeli" value="{{with old . "wa_pembeli"}}{{.}}{{else}}{{.DefWA}}{{end}}" maxlength="25" required autocomplete="tel" inputmode="tel"
+                    placeholder="81234567890" class="field min-w-0 flex-1 focus:border-green-500 focus:ring-green-500/30" data-wa-input>
+                  <div class="wa-daftar" data-wa-list hidden>
+                    <input type="search" class="field" placeholder="Cari negara..." aria-label="Cari negara" autocomplete="off" data-wa-search>
+                    <ul role="listbox" class="m-0 mt-2 max-h-64 list-none overflow-y-auto p-0"></ul>
+                  </div>
                 </div>
                 <p class="mt-1 text-xs text-gray-400">Untuk notifikasi status transaksi</p>
                 <small class="err">{{error . "wa_pembeli"}}</small>
@@ -259,7 +264,7 @@
                 </div>
                 {{end}}
                 <div class="overflow-hidden rounded-lg border border-panel2">
-                  <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold break-words text-gray-100" data-sum-product>-</h3></div>
+                  <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold break-words text-gray-100" data-sum-product>-</h3><div class="mt-2" data-note hidden><p class="product-desc" data-desc></p><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></div></div>
                   <div class="space-y-3 p-4">
                     <div class="border-b border-panel2 pb-3" data-sum-account hidden>
                       <p class="mb-1 text-xs text-gray-400">{{if .IsPLN}}Pelanggan PLN{{else}}Data Akun{{end}}</p>
@@ -300,12 +305,15 @@
         </div>
       </div>
       <div class="orderbar" data-orderbar hidden>
-        <div class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-line px-3 py-2">
-          <div class="min-w-0">
-            <p class="m-0 line-clamp-2 text-sm font-bold break-words text-white" data-bar-product></p>
-            <p class="m-0 truncate text-[11px] text-muted" data-bar-method></p>
+        <div class="rounded-xl border border-dashed border-line px-3 py-2">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="m-0 line-clamp-2 text-sm font-bold break-words text-white" data-bar-product></p>
+              <p class="m-0 truncate text-[11px] text-muted" data-bar-method></p>
+            </div>
+            <p class="m-0 shrink-0 text-base font-extrabold text-accent" data-bar-total></p>
           </div>
-          <p class="m-0 shrink-0 text-base font-extrabold text-accent" data-bar-total></p>
+          <div class="mt-1" data-note hidden><p class="product-desc" data-desc></p><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></div>
         </div>
         <p class="m-0 mt-2 text-center text-[11px] text-yellow-400" data-bar-cutoff hidden></p>
         <button type="button" class="grad mt-2 w-full cursor-pointer rounded-xl border-0 py-3 font-bold" data-bar-go>Pesan Sekarang</button>

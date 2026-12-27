@@ -3,6 +3,7 @@ package toko
 import (
 	"context"
 	"fmt"
+	"html"
 	"math"
 	"os"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Ardiputra614/arves-go/database"
 
@@ -168,6 +170,34 @@ func skuFor(t string, it item) string {
 
 var tagRe = regexp.MustCompile(`<[^>]*>`)
 
+// pemasokRe mengenali keterangan yang menyebut pemasok.
+var pemasokRe = regexp.MustCompile(`(?i)vip[\s.-]*(reseller|payment|ayment)`)
+
+// barisRe mengenali tag HTML yang berarti ganti baris.
+var barisRe = regexp.MustCompile(`(?i)<\s*(br|/p|/li|/div)\b[^>]*>`)
+
+// ProductNote adalah keterangan produk yang boleh dibaca pembeli: tanpa tag
+// HTML, ganti baris dipertahankan, dan kosong bila hanya tanda baca, sama
+// dengan nama produk, atau menyebut pemasok.
+func ProductNote(desc *string, name string) string {
+	if desc == nil {
+		return ""
+	}
+	text := html.UnescapeString(tagRe.ReplaceAllString(barisRe.ReplaceAllString(*desc, "\n"), " "))
+	var lines []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.Join(strings.Fields(l), " "); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	v := strings.Join(lines, "\n")
+	hasText := strings.IndexFunc(v, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
+	if !hasText || strings.EqualFold(v, name) || pemasokRe.MatchString(v) {
+		return ""
+	}
+	return v
+}
+
 func clip255(v string) string {
 	if r := []rune(v); len(r) > 255 {
 		return string(r[:255])
@@ -220,7 +250,7 @@ func productFromItem(t string, it item, rules MarginRules) models.Product {
 	if note == "" {
 		note = it.str("description")
 	}
-	note = strings.TrimSpace(tagRe.ReplaceAllString(note, " "))
+	note = strings.TrimSpace(tagRe.ReplaceAllString(barisRe.ReplaceAllString(note, "\n"), " "))
 	var desc *string
 	if note != "" {
 		desc = &note
@@ -311,7 +341,7 @@ func (s *Service) IsSyncing() bool { return s.syncing.Load() }
 // SyncProducts menyinkronkan satu jenis katalog VIP ke tabel products
 // (atau product_pascas untuk pascabayar). Harga jual dihitung dari aturan
 // margin; is_active, gangguan, gangguan_reason, description dan stock milik
-// admin tidak ditimpa. Dipakai jadwal 10 menit dan tombol sync admin.
+// admin tidak ditimpa (description yang masih kosong diisi dari katalog). Dipakai jadwal 10 menit dan tombol sync admin.
 func (s *Service) SyncProducts(ctx context.Context, t, provider string) SyncResult {
 	started := time.Now()
 	if t == "" {
@@ -461,10 +491,15 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		}
 		// Slug produk lama tetap dipakai, jadi kategori tokonya juga.
 		p.SellingPrice = rules.Price(float64(p.Price), p.Category, old.Slug)
-		if sameProduct(old, p) {
+		// Keterangan milik admin: diisi dari katalog hanya bila masih kosong.
+		isi := p.Description != nil && (old.Description == nil || strings.TrimSpace(*old.Description) == "")
+		if sameProduct(old, p) && !isi {
 			continue
 		}
 		changes[old.ID] = syncedValues(p)
+		if isi {
+			changes[old.ID]["description"] = *p.Description
+		}
 	}
 	if _, err := database.For[models.Product](s.DB).UpdateMany(ctx, changes); err != nil {
 		return err

@@ -223,6 +223,9 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 		return Order{}, bad("Nomor tujuan terlalu panjang")
 	}
 	waPembeli := b.Str("wa_pembeli")
+	if v, ok := NormalisasiWA("", waPembeli); ok {
+		waPembeli, b["wa_pembeli"] = v, v
+	}
 	if waPembeli != "" && !validPhone(waPembeli) {
 		return Order{}, bad("Nomor WhatsApp tidak valid")
 	}
