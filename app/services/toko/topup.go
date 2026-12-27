@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -95,6 +96,22 @@ const (
 // mengosongkan atau mengganti next_retry_at, dan lease retry_at mencegah
 // pesanan diproses dua kali bersamaan.
 const SafetyRetry = 2 * time.Minute
+
+// jamLog: format jam di log, waktu toko (WIB).
+const jamLog = "2006-01-02 15:04:05 MST"
+
+// samarkan membuang nomor tujuan, nomor WhatsApp dan nama pembeli dari
+// pesan provider sebelum ditulis ke log.
+func samarkan(t models.Transaction, msg string) string {
+	rahasia := []string{t.CustomerNo, t.WaPembeli, deref(t.CustomerName)}
+	rahasia = append(rahasia, strings.FieldsFunc(t.CustomerNo, func(r rune) bool { return r < '0' || r > '9' })...)
+	for _, r := range rahasia {
+		if len(r) >= 4 {
+			msg = strings.ReplaceAll(msg, r, "***")
+		}
+	}
+	return msg
+}
 
 // Done memberi tahu apakah status pengiriman sudah akhir.
 func Done(digiflazzStatus string) bool {
@@ -215,6 +232,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		}
 		return s.handleError(ctx, id, "VIP_FAILED", msg)
 	}
+	s.Log.Info("[JOB] pesanan diterima VIP", "order", t.OrderID, "trxid", data.TrxID, "status", data.Status)
 	msg := res.Message
 	switch data.Status {
 	case "success":
@@ -254,7 +272,8 @@ func (s *Service) delayForCutoff(ctx context.Context, t models.Transaction, p mo
 	}); err != nil {
 		return err
 	}
-	s.Log.Info("[JOB] transaksi ditunda karena cut off", "order", t.OrderID, "sampai", at)
+	s.Log.Warn("[JOB] pengiriman ke VIP ditunda", "order", t.OrderID, "kode", "CUTOFF",
+		"alasan", "cut off "+p.StartCutOff+" - "+p.EndCutOff, "sampai", at.In(s.Loc).Format(jamLog))
 	s.Dispatch(ctx, t.ID, max(at.Sub(now), time.Second))
 	s.PublishID(ctx, t.ID)
 	return nil
@@ -399,7 +418,7 @@ func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) er
 	}); err != nil {
 		return err
 	}
-	s.Log.Warn("[JOB] topup gagal (pembeli tetap melihat pending)", "order", t.OrderID, "rc", rc)
+	s.Log.Warn("[JOB] topup gagal (pembeli tetap melihat pending)", "order", t.OrderID, "rc", rc, "alasan", samarkan(t, msg))
 	s.notifyAdmin(t, rc, msg, fmt.Sprintf("RC %s: %s", rc, msg))
 	s.PublishID(ctx, id)
 	return nil
@@ -438,7 +457,7 @@ func (s *Service) handleCheck(ctx context.Context, id int64, why string) error {
 	if err != nil {
 		return err
 	}
-	s.Log.Error("[JOB] hasil pesanan VIP tidak diketahui, perlu dicek admin", "order", t.OrderID, "sebab", why)
+	s.Log.Error("[JOB] hasil pesanan VIP tidak diketahui, perlu dicek admin", "order", t.OrderID, "sebab", samarkan(t, why))
 	msg := "Cek riwayat di VIP-Reseller dulu. Kalau pesanan belum masuk, tekan retry di monitor. Kalau sudah masuk, ubah statusnya di halaman transaksi. (" + why + ")"
 	s.notifyAdmin(t, CodeVIPCheck, msg, "RC "+CodeVIPCheck+": "+msg)
 	s.PublishID(ctx, id)
@@ -482,7 +501,8 @@ func (s *Service) handleError(ctx context.Context, id int64, code, msg string) e
 		s.Log.Warn("[JOB] batas retry tercapai", "order", t.OrderID)
 		return s.handleFailed(ctx, id, code, fmt.Sprintf("Gagal setelah %dx retry: %s", MaxRetries, msg))
 	}
-	s.Log.Info(fmt.Sprintf("[JOB] retry %d/%d untuk %s dalam %ds (%s)", retry+1, MaxRetries, t.OrderID, wait, code))
+	s.Log.Warn("[JOB] pengiriman ke VIP diulang", "order", t.OrderID, "percobaan", fmt.Sprintf("%d/%d", retry+1, MaxRetries),
+		"kode", code, "alasan", samarkan(t, msg), "jeda_detik", wait)
 	s.Dispatch(ctx, id, time.Duration(wait)*time.Second)
 	s.PublishID(ctx, id)
 	return nil

@@ -255,6 +255,7 @@ func (h TokoAPI) WebhookVIP(c *web.Context) error {
 			return fail(c, 403, "Invalid signature")
 		}
 	} else if envFlag("VIP_RESELLER_WEBHOOK_REQUIRE_SIGNATURE") {
+		c.Logger().Warn("VIP-Reseller webhook: tanda tangan tidak dikirim")
 		return fail(c, 403, "Invalid signature")
 	}
 	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 256<<10))
@@ -265,11 +266,13 @@ func (h TokoAPI) WebhookVIP(c *web.Context) error {
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &cb); err != nil {
+		c.Logger().Warn("VIP-Reseller webhook: isi tidak terbaca")
 		return fail(c, 400, "Invalid callback")
 	}
 	d := vip.Response{Data: cb.Data}.Order()
 	ctx := c.Context()
 	if d.TrxID == "" {
+		c.Logger().Warn("VIP-Reseller webhook: tanpa nomor transaksi")
 		return c.JSON(200, web.Map{"status": "ok"})
 	}
 	t, err := h.Svc.Transactions().Where("provider_trx_id", d.TrxID).First(ctx)
@@ -277,10 +280,14 @@ func (h TokoAPI) WebhookVIP(c *web.Context) error {
 		c.Logger().Warn("VIP-Reseller webhook: transaksi tidak ditemukan", "trxid", d.TrxID)
 		return c.JSON(200, web.Map{"status": "ok"})
 	}
-	c.Logger().Info("VIP-Reseller webhook", "order", t.OrderID, "status", d.Status)
+	c.Logger().Info("VIP-Reseller webhook masuk", "order", t.OrderID, "trxid", d.TrxID, "status", d.Status)
 	_, _ = h.Svc.Transactions().Where("id", t.ID).Update(ctx, map[string]any{"digiflazz_callback": string(raw)})
 	if err := h.Svc.ApplyProviderStatus(ctx, t, d); err != nil {
+		c.Logger().Warn("VIP-Reseller webhook gagal diproses", "order", t.OrderID, "error", err)
 		return err
+	}
+	if baru, err := h.Svc.Load(ctx, t.ID); err == nil {
+		c.Logger().Info("VIP-Reseller webhook diproses", "order", t.OrderID, "status_sebelum", t.DigiflazzStatus, "status_sekarang", baru.DigiflazzStatus)
 	}
 	return c.JSON(200, web.Map{"status": "ok"})
 }
