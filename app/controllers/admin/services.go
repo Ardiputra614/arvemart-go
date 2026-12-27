@@ -28,7 +28,7 @@ var (
 	// tidak boleh menutupinya.
 	reservedSlugs = []string{"admin", "api", "login", "register", "logout", "profile", "history", "cek-transaksi", "verify",
 		"verify-email", "forgot-password", "reset-password", "transaction", "realtime", "uploads", "assets", "blog",
-		"faq", "sitemap.xml", "robots.txt", "healthz", "privacy-policy", "terms-condition", "refund-policy"}
+		"faq", "sitemap.xml", "robots.txt", "health", "healthz", "livez", "readyz", "metrics", "privacy-policy", "terms-condition", "refund-policy"}
 )
 
 func (a *Admin) services() *database.Query[models.Service] {

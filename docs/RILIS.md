@@ -22,9 +22,10 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `APP_KEY` | `arves key:generate` (wajib; mengenkripsi sesi; kunci lemah ditolak di production). Simpan, jangan diganti tanpa `APP_PREVIOUS_KEYS` | – (pengganti `SECRET_JWT`) |
 | `APP_URL` | `https://arvemart.com` tanpa garis miring di akhir (canonical, sitemap, link email, `notifyUrl` iPaymu) | `APP_URL` / `NEXTAUTH_URL` |
 | `APP_PORT` | port lokal di belakang reverse proxy, misalnya `8080` | – |
-| `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli | – |
+| `TRUSTED_PROXIES` | IP reverse proxy (bawaan `127.0.0.1/8,::1/128`); wajib benar supaya batas laju dan cek IP webhook VIP memakai IP asli. Prefix di bawah `/8` ditolak di production | – |
+| `AUTOBLOCK_LIMIT` | opsional: IP yang terus-menerus ditolak diblokir sementara (misalnya `100`); kosong = mati. Isi hanya setelah `TRUSTED_PROXIES` benar | – |
 | `DB_CONNECTION` | `mysql`, `mariadb` atau `postgres` | `DB_DRIVER` |
-| `DB_DSN` | MySQL/MariaDB: `user:pass@tcp(host:3306)/arvemart?parseTime=true`; PostgreSQL: `postgres://user:pass@host:5432/arvemart?sslmode=disable`. Zona waktu sesi otomatis UTC | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` |
+| `DB_DSN` | MySQL/MariaDB: `user:pass@tcp(host:3306)/arvemart?parseTime=true`; PostgreSQL: `postgres://user:pass@host:5432/arvemart?sslmode=disable`. Zona waktu sesi otomatis UTC. Bila kosong, `DATABASE_URL` dari ARVEDEPLOY dibaca otomatis | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` |
 | `PAYMENT_GATEWAY` | kosong = Tripay bila kuncinya lengkap, lalu Midtrans, lalu iPaymu; atau isi `tripay`, `midtrans`, `ipaymu`. Kartu internasional selalu lewat Midtrans | – |
 | `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`, `TRIPAY_MERCHANT_CODE`, `TRIPAY_IS_PRODUCTION` | dari dashboard Tripay; lihat docs/TRIPAY.md. Jalankan `migrate` (kolom `tripay_*`) | – |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Server Key dari dashboard Midtrans; lihat docs/MIDTRANS.md | – |
@@ -90,7 +91,7 @@ server {
 
 ## 6. Health check
 
-- `GET /healthz` — proses hidup (tanpa database).
+- `GET /health` (sama dengan `/healthz`) — proses hidup (tanpa database).
 - `GET /readyz` — 200 bila database bisa dihubungi dan semua migrasi sudah jalan, 503 bila tidak (bawaan ARVES GO; juga `/livez`). Pakai ini untuk load balancer/pemantau.
 
 ### ARVEDEPLOY
@@ -100,7 +101,7 @@ ARVEDEPLOY tidak punya langkah migrate, jadi migrasi jalan saat release baru sta
 | Kolom | Isi |
 |---|---|
 | Health check | `/readyz` (bukan `/healthz`, yang lolos walaupun migrasi belum jalan) |
-| Environment | `APP_PORT=${PORT}`; `DB_MIGRATE_ON_START` tidak perlu diisi (bawaan `true`) |
+| Environment | `PORT` dari ARVEDEPLOY otomatis dipakai (lebih dulu daripada `APP_PORT`, jadi baris `APP_PORT=${PORT}` boleh dihapus); `DB_MIGRATE_ON_START` tidak perlu diisi (bawaan `true`) |
 
 Kalau migrasi gagal, proses berhenti dengan galat, health check gagal, dan traffic tetap di release lama; pesan galatnya ada di log aplikasi. Migrasi ARVEMART hanya menambah tabel, kolom dan index, jadi release lama tetap jalan di skema baru. Untuk index baru di tabel `transactions` yang sangat besar, jalankan `./arvemart migrate` dulu di jam sepi, karena health check hanya menunggu sekitar 30 detik.
 - Saat dihentikan (SIGTERM dari ARVEDEPLOY atau systemd), server berhenti menerima koneksi baru, menunggu request berjalan paling lama 10 detik, menunggu order yang sedang dikirim paling lama 30 detik, lalu proses keluar. Proses yang masih hidup setelah itu berarti ada yang macet; lihat log aplikasi.

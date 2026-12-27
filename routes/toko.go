@@ -146,7 +146,13 @@ func keBlog(r *http.Request) {
 	if p == "/blog" || strings.HasPrefix(p, "/blog/") {
 		return
 	}
-	for _, skip := range []string{"/assets/", "/uploads/", "/api/", "/realtime", "/healthz", "/readyz", "/robots.txt", "/sitemap.xml", "/favicon.ico", "/logout", "/login"} {
+	// Cek kesehatan bawaan ARVES GO dicocokkan persis, supaya artikel seperti
+	// /health-tips tetap dibuka.
+	switch p {
+	case "/health", "/healthz", "/livez", "/readyz", "/metrics":
+		return
+	}
+	for _, skip := range []string{"/assets/", "/uploads/", "/api/", "/realtime", "/robots.txt", "/sitemap.xml", "/favicon.ico", "/logout", "/login"} {
 		if p == skip || strings.HasPrefix(p, skip) {
 			return
 		}
