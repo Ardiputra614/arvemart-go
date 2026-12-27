@@ -118,19 +118,30 @@
       $$("[data-tab-panel]", form).forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
     };
     tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
-    // Keterangan produk: tombol "Selengkapnya" hanya bila teksnya terpotong.
-    // Tombol di dalam label tidak ikut memilih nominal.
-    $$("[data-desc]", form).forEach(function (d) {
-      var more = d.nextElementSibling;
-      more.addEventListener("click", function () {
-        var open = d.classList.toggle("desc-open");
+    // Keterangan nominal terpilih, di bilah bawah dan Konfirmasi Pembayaran.
+    // Tombol "Selengkapnya" hanya bila teksnya terpotong.
+    var catatan = $$("[data-note]", form).map(function (box) {
+      var d = $("[data-desc]", box), more = $("[data-desc-toggle]", box);
+      var cek = function () { if (!d.classList.contains("desc-open")) more.hidden = d.scrollHeight <= d.clientHeight + 1; };
+      var buka = function (open) {
+        d.classList.toggle("desc-open", open);
         more.textContent = open ? "Tutup" : "Selengkapnya";
         more.setAttribute("aria-expanded", open);
-      });
-      var cek = function () { if (!d.classList.contains("desc-open")) more.hidden = d.scrollHeight <= d.clientHeight + 1; };
+      };
+      more.addEventListener("click", function () { buka(!d.classList.contains("desc-open")); });
       if (window.ResizeObserver) new ResizeObserver(cek).observe(d);
-      else d.classList.add("desc-open");
+      return function (p) {
+        var teks = (p && p.dataset.noteText) || "";
+        box.hidden = !teks;
+        if (d.textContent !== teks) { d.textContent = teks; buka(false); }
+        cek();
+      };
     });
+    // Tombol bantuan naik mengikuti tinggi bilah bawah.
+    var bilah = $("[data-orderbar]", form);
+    if (bilah && window.ResizeObserver) new ResizeObserver(function () {
+      if (bilah.offsetHeight) document.documentElement.style.setProperty("--orderbar", bilah.offsetHeight + "px");
+    }).observe(bilah);
 
     // Kode negara WhatsApp: bendera dan nama negara disusun dari kode ISO.
     var wa = $("[data-wa]", form);
@@ -266,6 +277,7 @@
       $("[data-empty]", form).hidden = !!p;
       $("[data-summary]", form).hidden = !p;
       $("[data-sum-product]", form).textContent = p ? p.dataset.name : "-";
+      catatan.forEach(function (tampilkan) { tampilkan(p); });
       $("[data-sum-price]", form).textContent = rupiah(p ? p.dataset.price : 0);
       $("[data-sum-fee-row]", form).hidden = !(m && fee > 0);
       $("[data-sum-fee]", form).textContent = rupiah(fee);

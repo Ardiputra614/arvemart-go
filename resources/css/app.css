@@ -80,8 +80,10 @@
   /* Nama yang panjang tampil utuh di nominal yang dipilih. */
   .product:has(input:checked) .product-name { display: block; overflow: visible; }
   /* Keterangan produk dipotong 2 baris; "Selengkapnya" membuka sisanya. */
-  .product-desc { @apply line-clamp-2 text-[11px] leading-snug break-words whitespace-pre-line text-gray-400; }
+  .product-desc { @apply m-0 line-clamp-2 text-[11px] leading-snug break-words whitespace-pre-line text-gray-400; }
   .product-desc.desc-open { display: block; overflow: visible; }
+  /* Di bilah bawah, teks yang dibuka digulir supaya halaman tidak tertutup. */
+  .orderbar .product-desc.desc-open { max-height: 6rem; overflow-y: auto; }
   /* Pemilih kode negara WhatsApp. */
   .wa-kode { @apply flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-line bg-bar px-3 text-sm text-gray-100; }
   .wa-daftar { @apply absolute top-full right-0 left-0 z-50 mt-1 rounded-xl border border-solid border-line bg-panel2 p-2 shadow-xl; }
@@ -139,7 +141,7 @@
   /* Halaman layanan memakai bilah pesan, bukan menu bawah. */
   body:has([data-service]) .botnav { display: none; }
   @media (width < 48rem) {
-    body:has([data-orderbar]:not([hidden])) .chat-cs { bottom: 9rem; }
+    body:has([data-orderbar]:not([hidden])) .chat-cs { bottom: calc(var(--orderbar, 8rem) + 1rem); }
     body:not(:has([data-service])) .chat-cs { bottom: 5rem; }
     /* Satu tempat per menu di HP: kalau menu bawah tampil, ikon Cari dan menu atas disembunyikan. */
     body:not(:has([data-service])) :is(.top-cari, .top-menu) { display: none; }

@@ -264,7 +264,7 @@
                 </div>
                 {{end}}
                 <div class="overflow-hidden rounded-lg border border-panel2">
-                  <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold break-words text-gray-100" data-sum-product>-</h3></div>
+                  <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold break-words text-gray-100" data-sum-product>-</h3><div class="mt-2" data-note hidden><p class="product-desc" data-desc></p><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></div></div>
                   <div class="space-y-3 p-4">
                     <div class="border-b border-panel2 pb-3" data-sum-account hidden>
                       <p class="mb-1 text-xs text-gray-400">{{if .IsPLN}}Pelanggan PLN{{else}}Data Akun{{end}}</p>
@@ -305,12 +305,15 @@
         </div>
       </div>
       <div class="orderbar" data-orderbar hidden>
-        <div class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-line px-3 py-2">
-          <div class="min-w-0">
-            <p class="m-0 line-clamp-2 text-sm font-bold break-words text-white" data-bar-product></p>
-            <p class="m-0 truncate text-[11px] text-muted" data-bar-method></p>
+        <div class="rounded-xl border border-dashed border-line px-3 py-2">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="m-0 line-clamp-2 text-sm font-bold break-words text-white" data-bar-product></p>
+              <p class="m-0 truncate text-[11px] text-muted" data-bar-method></p>
+            </div>
+            <p class="m-0 shrink-0 text-base font-extrabold text-accent" data-bar-total></p>
           </div>
-          <p class="m-0 shrink-0 text-base font-extrabold text-accent" data-bar-total></p>
+          <div class="mt-1" data-note hidden><p class="product-desc" data-desc></p><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></div>
         </div>
         <p class="m-0 mt-2 text-center text-[11px] text-yellow-400" data-bar-cutoff hidden></p>
         <button type="button" class="grad mt-2 w-full cursor-pointer rounded-xl border-0 py-3 font-bold" data-bar-go>Pesan Sekarang</button>
