@@ -904,6 +904,9 @@ func TestCekNama(t *testing.T) {
 	// Cek region gagal (saldo kurang) lalu jatuh ke cek nickname biasa.
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345", "zone": "2000"}).
 		AssertOK().AssertSee(`"success":true`, "Itacimo mobile-legends 2000")
+	// Zone yang ditulis "(2000)" dikirim ke VIP tanpa kurung.
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345", "zone": "(2000)"}).
+		AssertOK().AssertSee("2000").AssertDontSee("(2000)")
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "000", "zone": "2000"}).
 		AssertOK().AssertSee(`"success":false`, "Nickname tidak ditemukan", "Data tidak ditemukan")
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345"}).AssertStatus(400)
