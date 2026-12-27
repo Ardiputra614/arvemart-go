@@ -209,6 +209,9 @@ func (s *Service) Settle(ctx context.Context, t models.Transaction, vals map[str
 		delete(vals, "next_retry_at")
 	}
 	_, err := s.Transactions().Where("id", t.ID).Update(ctx, vals)
+	if err == nil && t.PaidAt == nil {
+		s.Log.Info("[BAYAR] pesanan lunas", "order", t.OrderID)
+	}
 	return err
 }
 

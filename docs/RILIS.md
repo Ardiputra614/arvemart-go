@@ -39,7 +39,7 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 
 Tidak dipakai lagi: `SECRET_KEY`, `SECRET_JWT`, `REDIS_URL`, `COOKIE_DOMAIN`, `NEXT_PUBLIC_*`, `FRONTEND_URL`, `WA_ENGINE_URL`.
 
-Opsional: `DB_MIGRATE_ON_START=false` bila migrasi dijalankan sendiri (bawaan `true`: server menjalankan migrasi yang belum jalan saat start); `COMPRESS=false` bila reverse proxy sudah mengompres; `SCHEDULE_IN_WEB=false` bila jadwal dijalankan sebagai proses terpisah; `LOG_CHANNEL=daily`; `BLOG_ADS_SCRIPT`; `ARVE_AGENT_*`.
+Opsional: `DB_MIGRATE_ON_START=false` bila migrasi dijalankan sendiri (bawaan `true`: server menjalankan migrasi yang belum jalan saat start); `COMPRESS=false` bila reverse proxy sudah mengompres; `SCHEDULE_IN_WEB=false` bila jadwal dijalankan sebagai proses terpisah; `LOG_CHANNEL=daily` (log pindah ke `storage/logs/`, jadi jangan dipakai bila log dibaca dari panel ARVEDEPLOY); `BLOG_ADS_SCRIPT`; `ARVE_AGENT_*`.
 
 ## 3. Migrasi dan data lama
 
