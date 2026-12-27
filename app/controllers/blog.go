@@ -25,6 +25,8 @@ import (
 type BlogController struct {
 	App   *foundation.App
 	Iklan *IklanBlog
+	// Adsense adalah ID penerbit; kosong berarti tanpa AdSense.
+	Adsense string
 }
 
 // Jumlah artikel per halaman di /blog (Next: limit 9) dan cerita (12).
@@ -57,6 +59,7 @@ type komentarView struct {
 func (b BlogController) data(nav string, d web.Map) web.Map {
 	d["Nav"] = nav
 	d["Iklan"] = b.Iklan
+	d["Adsense"] = b.Adsense
 	d["Tahun"] = time.Now().In(konten.WIB).Year()
 	d["Domain"] = b.domain()
 	d["Bintang"] = []int{5, 4, 3, 2, 1} // terbalik: CSS row-reverse untuk efek hover
@@ -533,6 +536,7 @@ func (b BlogController) simpanRating(c *web.Context, t konten.Target, kembali st
 // tidakAda menampilkan halaman 404 yang ramah (seperti Next) tanpa indeks.
 func (b BlogController) tidakAda(c *web.Context, judul, link, teks, nav string) error {
 	c.Status(404)
+	b.Adsense = "" // halaman tidak ditemukan tanpa iklan (kebijakan AdSense)
 	return page(c, "blog/tidak-ada", seo.Meta{Title: judul, NoIndex: true}, b.data(nav, web.Map{
 		"Judul": judul, "Link": link, "Teks": teks, "JSONLD": []template.HTML{},
 	}))

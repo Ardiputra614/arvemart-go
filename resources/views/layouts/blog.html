@@ -7,6 +7,7 @@
   {{seo_tags .}}
   <meta name="csrf-token" content="{{csrf_token .}}">
   <link rel="stylesheet" href="{{asset "app.css"}}">
+  {{with .Adsense}}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{.}}" crossorigin="anonymous"></script>{{end}}
   {{range .JSONLD}}{{.}}
   {{end}}
 </head>
