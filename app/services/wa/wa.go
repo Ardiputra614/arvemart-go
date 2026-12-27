@@ -208,7 +208,7 @@ func FailedAdminText(t Tx, rc, msg string) string {
 		if AsksBuyer(rc, msg) {
 			lines = append(lines, "Pembeli diminta mengecek nomor tujuan lewat WA (sekali per pesanan): "+t.WaPembeli)
 		} else {
-			lines = append(lines, "Pembeli tidak dikirimi WA. Nomor pembeli: "+t.WaPembeli)
+			lines = append(lines, "Pembeli tidak dikirimi WA. Kalau nomornya salah, kirim lewat tombol di detail transaksi. Nomor pembeli: "+t.WaPembeli)
 		}
 	}
 	return strings.Join(lines, "\n")

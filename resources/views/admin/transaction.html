@@ -73,6 +73,15 @@
     {{else if $root.ShowReason}}
     <p class="mt-4 mb-0 text-xs text-gray-500">Data tujuan belum bisa diubah: {{$root.Edit.Reason}}</p>
     {{end}}
+    {{if $root.Manual.AskBuyer}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/wa-cek-nomor" class="mt-4">
+      {{csrf_field $root}}
+      <button class="adm-btn adm-btn-plain">WA pembeli: cek nomor</button>
+      <span class="ml-2 text-xs text-gray-500">Sekali per pesanan, tanpa menyebut refund.</span>
+    </form>
+    {{else}}{{with $root.Manual.AskedAt}}
+    <p class="mt-4 mb-0 text-xs text-gray-500">WA cek nomor sudah dikirim ke pembeli {{tgl .}}.</p>
+    {{end}}{{end}}
     {{if $root.NeedsCheck}}
     <form method="post" action="/admin/transaction/{{.OrderID}}/confirm-provider" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
       {{csrf_field $root}}

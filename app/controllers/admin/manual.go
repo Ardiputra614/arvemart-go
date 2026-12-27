@@ -35,6 +35,9 @@ type ManualForm struct {
 	IPaymu  bool   `json:"ipaymu"`  // cek ulang perlu nomor transaksi iPaymu
 	TrxID   string `json:"trx_id"`
 	Refund  bool   `json:"refund"` // boleh ditandai sudah direfund
+	// AskBuyer: WA cek nomor bisa dikirim; AskedAt: sudah pernah dikirim.
+	AskBuyer bool       `json:"ask_buyer"`
+	AskedAt  *time.Time `json:"asked_at"`
 }
 
 func manualForm(t models.Transaction) ManualForm {
@@ -46,6 +49,33 @@ func manualForm(t models.Transaction) ManualForm {
 		f.IPaymu, f.TrxID = true, deref(t.IpaymuReference)
 	}
 	return f
+}
+
+// txForm melengkapi manualForm dengan status WA cek nomor.
+func (a *Admin) txForm(ctx context.Context, t models.Transaction) ManualForm {
+	f := manualForm(t)
+	asked, err := a.Svc.BuyerAsked(ctx, t.OrderID)
+	if err != nil {
+		a.log().Warn("[ADMIN] status WA cek nomor gagal dibaca", "order", t.OrderID, "error", err)
+		return f
+	}
+	f.AskedAt = asked
+	f.AskBuyer = asked == nil && toko.AskBuyerBlock(t) == ""
+	return f
+}
+
+// askBuyer mengirim WA cek nomor ke pembeli, sekali per pesanan.
+func (a *Admin) askBuyer(c *web.Context, _ *Input) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	sent, err := a.Svc.SendBuyerCheck(context.WithoutCancel(c.Context()), t.ID)
+	if err != nil {
+		return Out{}, asAdminErr(err)
+	}
+	a.audit(c, toko.AuditTxAskBuyer, "transaction", sent.OrderID, nil, nil, nil)
+	return Out{Message: "WA cek nomor dikirim ke pembeli"}, nil
 }
 
 // cekPassword meminta password akun admin sekali lagi, dengan batas tebakan
@@ -161,7 +191,7 @@ func jsonInto(s *string, v any) {
 // detail: siapa, kapan, alasannya.
 func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 	rows, err := database.For[models.AuditLog](a.App.DB).Where("target_type", "transaction").Where("target_id", orderID).
-		WhereIn("action", AuditTxStatus, AuditTxRecheck, AuditTxRefund).OrderBy("id", "desc").Limit(20).Get(ctx)
+		WhereIn("action", AuditTxStatus, AuditTxRecheck, AuditTxRefund, toko.AuditTxAskBuyer).OrderBy("id", "desc").Limit(20).Get(ctx)
 	if err != nil {
 		a.log().Warn("[ADMIN] riwayat ubah status gagal dibaca", "order", orderID, "error", err)
 		return nil
@@ -169,6 +199,12 @@ func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 	out := make([]ManualLog, 0, len(rows))
 	for _, r := range rows {
 		l := ManualLog{At: r.CreatedAt, Text: "Cek ulang pembayaran", By: "-"}
+		if r.Action == toko.AuditTxAskBuyer {
+			l.Text = "WA cek nomor dikirim ke pembeli"
+			if r.UserID == nil {
+				l.By = "Otomatis"
+			}
+		}
 		if r.UserID != nil {
 			if u, err := models.Users().WithTrashed().Where("id", *r.UserID).First(ctx); err == nil {
 				l.By = u.Name
