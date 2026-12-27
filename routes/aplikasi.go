@@ -14,8 +14,8 @@ import (
 
 // aplikasi mendaftarkan API aplikasi Android admin di /api/app. Hanya token
 // Bearer superadmin aktif yang diterima (cookie sesi ditolak), jadi CSRF
-// tidak berlaku. Isinya sengaja sempit: urusan harian saja (margin hanya
-// nilainya), bukan pengguna, metode bayar atau profil.
+// tidak berlaku. Isinya sengaja sempit: urusan harian dan blog saja (margin
+// hanya nilainya), bukan pengguna, metode bayar atau profil.
 func aplikasi(app *foundation.App, r *router.Router, a *admin.Admin) {
 	login := middleware.RateLimit(10, time.Minute, nil)
 	// Login aplikasi belum punya token dan tidak membawa cookie, jadi tanpa
@@ -67,6 +67,22 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Post("/produk/sync", j(a.Op("syncProducts")))
 	g.Post("/produk/{id}/aktif", j(a.Op("appToggleProduct")))
 	g.Post("/saldo/sync", j(a.Op("syncSaldoVIP")))
+
+	// Blog: baca, setujui (status), tulis, ubah dan hapus artikel dan cerita.
+	g.Get("/blog/kategori", a.API("listBlogCats"))
+	g.Get("/blog/artikel", a.API("appListArticles"))
+	g.Get("/blog/artikel/{id}", a.API("appShowArticle"))
+	g.Post("/blog/artikel", j(a.Op("createArticle")))
+	g.Post("/blog/artikel/{id}", j(a.Op("updateArticle")))
+	g.Post("/blog/artikel/{id}/hapus", j(a.Op("deleteArticle")))
+	g.Get("/blog/cerita", a.API("listStories"))
+	g.Get("/blog/cerita/{id}", a.API("showStory"))
+	g.Post("/blog/cerita", j(a.Op("createStory")))
+	g.Post("/blog/cerita/{id}", j(a.Op("updateStory")))
+	g.Post("/blog/cerita/{id}/hapus", j(a.Op("deleteStory")))
+	g.Post("/blog/cerita/{id}/halaman", j(a.Op("createPage")))
+	g.Post("/blog/cerita/{id}/halaman/{pageId}", j(a.Op("updatePage")))
+	g.Post("/blog/cerita/{id}/halaman/{pageId}/hapus", j(a.Op("deletePage")))
 
 	g.Get("/topup", a.AppTopupServices)
 	g.Get("/topup/{slug}", a.AppTopupService)
