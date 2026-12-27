@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/mail"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -344,8 +345,15 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 			expiry = pay.expiry.In(s.Loc).Format("02/01/2006, 15.04.05")
 		}
 		info := txInfo(t)
+		// Pembeli diarahkan ke halaman pesanan di toko (ada kode bayar, QR atau
+		// tombol Bayar), bukan langsung ke gateway. Hanya APP_URL yang dipakai,
+		// bukan host dari permintaan.
+		link := pay.url
+		if s.BaseURL != "" {
+			link = s.BaseURL + "/history/" + url.PathEscape(orderID)
+		}
 		s.Go(func(ctx context.Context) {
-			_ = s.WA.Send(ctx, waPembeli, wa.PendingText(info, pay.url, expiry), "arvemart:"+orderID+":pending")
+			_ = s.WA.Send(ctx, waPembeli, wa.PendingText(info, link, expiry), "arvemart:"+orderID+":pending")
 		})
 	}
 	return Order{Transaction: t, PaymentURL: pay.url}, nil

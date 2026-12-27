@@ -429,8 +429,44 @@ func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) er
 	}
 	s.Log.Warn("[JOB] topup gagal (pembeli tetap melihat pending)", "order", t.OrderID, "rc", rc, "alasan", samarkan(t, msg))
 	s.notifyAdmin(t, rc, msg, fmt.Sprintf("RC %s: %s", rc, msg))
+	if wa.AsksBuyer(rc, msg) {
+		s.notifyCheckTarget(t)
+	}
 	s.PublishID(ctx, id)
 	return nil
+}
+
+// notifyCheckTarget meminta pembeli mengecek tujuannya. ref hanya memakai
+// nomor pesanan, jadi wa-gateway mengirimnya sekali walau pesanan ditolak
+// lagi setelah dikirim ulang.
+func (s *Service) notifyCheckTarget(t models.Transaction) {
+	if t.WaPembeli == "" {
+		return
+	}
+	s.Go(func(ctx context.Context) {
+		p := models.Profil(ctx)
+		info := txInfo(t)
+		info.Store = p.ApplicationName
+		_ = s.WA.Send(ctx, t.WaPembeli, wa.CheckTargetText(info, storeWALink(p.NoWa)), "arvemart:"+t.OrderID+":cek-tujuan")
+	})
+}
+
+// storeWALink membuat tautan wa.me dari nomor WhatsApp di Profil Aplikasi.
+// Nomor berawalan 0 dianggap nomor Indonesia.
+func storeWALink(no string) string {
+	d := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, no)
+	if strings.HasPrefix(d, "0") {
+		d = "62" + d[1:]
+	}
+	if d == "" {
+		return ""
+	}
+	return "https://wa.me/" + d
 }
 
 func (s *Service) notifyAdmin(t models.Transaction, rc, msg, tg string) {
@@ -520,8 +556,8 @@ func (s *Service) handleError(ctx context.Context, id int64, code, msg string) e
 }
 
 // recordPartial mencatat Sosmed yang baru terisi sebagian (status
-// processing dengan count dan remain) dan memberi tahu pembeli sekali per
-// nilai sisa.
+// processing dengan jumlah terisi dan sisa). Pembeli tidak dikirimi WA: ia
+// hanya menerima WA menunggu pembayaran, berhasil, dan tujuan keliru.
 func (s *Service) recordPartial(ctx context.Context, id int64, status string, count, remain *int64) {
 	if status != "processing" || count == nil || remain == nil || *count <= 0 || *remain <= 0 {
 		return
@@ -531,23 +567,9 @@ func (s *Service) recordPartial(ctx context.Context, id int64, status string, co
 		return
 	}
 	qty := int64(max(t.Quantity, 1))
-	already := t.PartialNotifiedAt != nil && t.PartialRemain != nil && int64(*t.PartialRemain) == *remain
-	vals := map[string]any{
+	_ = s.set(ctx, id, map[string]any{
 		"partial_count": *count, "partial_remain": *remain,
 		"status_message": TruncateStatusMessage(fmt.Sprintf("Sebagian pesanan berjalan: %d/%d terisi, sisa %d diproses provider", *count, qty, *remain)),
-	}
-	if !already && t.WaPembeli != "" {
-		vals["partial_notified_at"] = s.Now().UTC()
-	}
-	if err := s.set(ctx, id, vals); err != nil {
-		return
-	}
-	if already || t.WaPembeli == "" {
-		return
-	}
-	c, r := *count, *remain
-	s.Go(func(ctx context.Context) {
-		_ = s.WA.Send(ctx, t.WaPembeli, wa.PartialText(txInfo(t), c, r, qty), fmt.Sprintf("arvemart:%s:sebagian:%d", t.OrderID, r))
 	})
 }
 

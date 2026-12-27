@@ -10,7 +10,7 @@ Perilaku yang dibandingkan dan diuji (selain keberadaan rute):
 - Pesan galat yang dilihat pengguna (voucher, checkout, retry nomor, kedaluwarsa, validasi admin): `TestVoucherValidateAndUse`, `TestRetryWithNumberAndExpire`, `TestAdminCategoriesFaqVouchersCRUD`, `TestAdminProvidersAndPaymentMethods`.
 - Rumus harga, biaya metode (flat/percentage/mixed), biaya aplikasi, margin dan voucher: `TestMarginRulesAndRecalc`, `TestVoucherValidateAndUse`, `TestBuyFromServicePage`.
 - Status bawaan transaksi baru (`pending`/`pending`), aturan cut off, retry dan backoff: `TestCutoffRules`, `TestWebhookVIPErrorRetriesThenRefunds`.
-- Isi pesan WA (pending, sukses, sebagian, gagal ke admin) dan Telegram: `app/services/wa/wa_test.go`, `TestWebhookIpaymuToVIP`.
+- Isi pesan WA (pending, sukses, tujuan keliru, gagal ke admin) dan Telegram: `app/services/wa/wa_test.go`, `TestWebhookIpaymuToVIP`.
 - Isi email verifikasi dan reset, hash bcrypt lama: `TestRegisterVerifyLogin`, `TestResetPassword`, `TestLegacyBcryptHash`, `TestOldBcryptHashesCanLogin`.
 
 | Status | Jumlah |

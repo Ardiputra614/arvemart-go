@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -134,9 +135,61 @@ func SuccessText(t Tx, sn string) string {
 	return strings.Join(lines, "\n")
 }
 
+// Alasan penolakan provider yang urusan internal toko atau provider (saldo,
+// batas permintaan, IP, API key, layanan, gangguan), yang menyebut nomor
+// tujuan pembeli, dan yang menyatakan isian itu keliru. Alasan internal
+// diperiksa lebih dulu, supaya "layanan tidak ditemukan" tidak dianggap
+// nomor salah.
+var (
+	internalReason = regexp.MustCompile(`saldo|balance|request|limit|\bip\b|\bapi\b|\bkey\b|signature|whitelist|layanan|service|produk|product|stok|stock|gangguan|maintenance|perbaikan|cut ?off|koneksi|connection|timeout|sistem|system|internal`)
+	targetReason   = regexp.MustCompile(`tujuan|nomor|\bno\b|target|user ?id|\bid\b|player|\bzone\b|zona|server ?id|username|msisdn|\blink\b|akun game`)
+	wrongReason    = regexp.MustCompile(`salah|keliru|invalid|wrong|tidak valid|tidak ditemukan|not found|tidak terdaftar|tidak dikenal|tidak sesuai|tidak aktif|kurang digit|bukan`)
+)
+
+// AsksBuyer memberi tahu apakah pembeli perlu diminta mengecek tujuannya:
+// hanya bila provider menolak pesanan (bukan gangguan koneksi sebelum
+// terkirim) dan alasannya menyebut nomor atau isian tujuan yang keliru.
+// Tanpa alasan, atau alasan yang tidak jelas, cukup ke admin.
+func AsksBuyer(rc, msg string) bool {
+	if rc != "VIP_FAILED" && rc != "VIP_ERR" {
+		return false
+	}
+	m := strings.ToLower(msg)
+	return !internalReason.MatchString(m) && targetReason.MatchString(m) && wrongReason.MatchString(m)
+}
+
+// CheckTargetText adalah pesan netral untuk pembeli saat pesanannya ditolak
+// provider: minta nomor/ID tujuan dicek, tanpa menyebut bahwa itu salah dan
+// tanpa isi pesan dari provider. contact adalah tautan WhatsApp toko, boleh
+// kosong.
+func CheckTargetText(t Tx, contact string) string {
+	var lines []string
+	if t.Store != "" {
+		lines = append(lines, "*"+strings.ToUpper(t.Store)+"*")
+	}
+	lines = append(lines,
+		"⚠️ *PESANAN BELUM BERHASIL*",
+		"",
+		"Halo *"+name(t)+"*!",
+		"",
+		"Pesanan Anda belum berhasil diproses. Mohon cek kembali nomor/ID tujuannya:",
+		"",
+		"Order ID: "+t.OrderID,
+		"Produk: "+dash(t.ProductName),
+		"Tujuan: "+t.CustomerNo,
+		"",
+		"Kalau ada yang keliru, balas pesan ini dengan Order ID dan nomor/ID yang benar.",
+		"Kalau sudah benar, balas saja \"sudah benar\" supaya kami periksa.",
+	)
+	if contact != "" {
+		lines = append(lines, "", "Customer Service: "+contact)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // FailedAdminText adalah pesan internal untuk admin saat topup gagal.
 func FailedAdminText(t Tx, rc, msg string) string {
-	return strings.Join([]string{
+	lines := []string{
 		"⚠️ *[INTERNAL] ERROR TOPUP - " + rc + "*",
 		"",
 		"Detail Transaksi:",
@@ -150,36 +203,15 @@ func FailedAdminText(t Tx, rc, msg string) string {
 		"",
 		"Customer tetap melihat status pending.",
 		"Tidak diulang otomatis: buka transaksinya, perbaiki data lalu proses ulang, atau tandai Gagal dan refund.",
-	}, "\n")
-}
-
-// PartialText adalah pesan Sosmed yang baru terisi sebagian.
-func PartialText(t Tx, count, remain, quantity int64) string {
-	q := count + remain
-	if quantity > q {
-		q = quantity
 	}
-	if q < 1 {
-		q = 1
+	if t.WaPembeli != "" {
+		if AsksBuyer(rc, msg) {
+			lines = append(lines, "Pembeli diminta mengecek nomor tujuan lewat WA (sekali per pesanan): "+t.WaPembeli)
+		} else {
+			lines = append(lines, "Pembeli tidak dikirimi WA. Nomor pembeli: "+t.WaPembeli)
+		}
 	}
-	return strings.Join([]string{
-		"⚠️ *PESANAN SEBAGIAN SELESAI*",
-		"",
-		"Halo *" + name(t) + "*!",
-		"",
-		"Pesanan Anda belum tuntas diproses provider. Mohon lihat detail di bawah:",
-		"",
-		"📋 *Detail Transaksi:*",
-		"Order ID: " + t.OrderID,
-		"Produk: " + dash(t.ProductName),
-		"Target: " + t.CustomerNo,
-		fmt.Sprintf("Diminta: %d", q),
-		fmt.Sprintf("Sudah terisi: %d", count),
-		fmt.Sprintf("Sisa diproses: %d", remain),
-		"Total: Rp " + Rupiah(t.GrossAmount),
-		"",
-		"Pesanan Anda tetap diproses hingga tuntas. Mohon maaf atas ketidaknyamanannya.",
-	}, "\n")
+	return strings.Join(lines, "\n")
 }
 
 // PendingText adalah pesan "PEMBAYARAN PENDING" setelah pesanan dibuat.

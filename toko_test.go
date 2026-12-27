@@ -203,7 +203,8 @@ func TestBuyFromServicePage(t *testing.T) {
 		t.Fatalf("permintaan iPaymu salah: %+v", req)
 	}
 	e.svc.Wait()
-	if m := e.wa.find("PEMBAYARAN PENDING"); len(m) != 1 || m[0]["to"] != "6281234567" || m[0]["ref"] != "arvemart:"+orderID+":pending" || !strings.Contains(m[0]["text"], "Rp 21.140") {
+	if m := e.wa.find("PEMBAYARAN PENDING"); len(m) != 1 || m[0]["to"] != "6281234567" || m[0]["ref"] != "arvemart:"+orderID+":pending" || !strings.Contains(m[0]["text"], "Rp 21.140") ||
+		!strings.Contains(m[0]["text"], "Link pembayaran: http://localhost:8080/history/"+orderID) {
 		t.Fatalf("WA pending = %+v", e.wa.msgs)
 	}
 	// Pembuat pesanan (tamu, browser yang sama) melihat detail lengkap.
@@ -213,6 +214,15 @@ func TestBuyFromServicePage(t *testing.T) {
 		t.Fatal("QR bukan PNG")
 	}
 	c.Get(loc+"/invoice").AssertOK().AssertSee("INVOICE", orderID, "Rp 21.140", "noindex")
+	// Tanpa QR (atau VA/kode) halaman tetap memberi tombol Bayar.
+	setPay := func(v map[string]any) {
+		if _, err := database.For[models.Transaction](e.app.DB).Where("id", tr.ID).Update(context.Background(), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setPay(map[string]any{"ipaymu_qr_string": nil, "ipaymu_response": nil, "ipaymu_payment_url": "https://bayar.contoh/x"})
+	c.Get(loc).AssertSee("Bayar Sekarang", "https://bayar.contoh/x")
+	setPay(map[string]any{"ipaymu_qr_string": tr.IpaymuQRString, "ipaymu_response": tr.IpaymuResponse, "ipaymu_payment_url": tr.IpaymuPaymentURL})
 	c.Get(loc + "?partial=1").AssertOK().AssertSee("Informasi Transaksi").AssertDontSee("<html")
 
 	// Sosmed: jumlah di luar batas ditolak, di dalam batas dikali harga.
@@ -387,15 +397,15 @@ func TestWebhookVIP(t *testing.T) {
 		t.Fatal("tanda tangan salah diproses")
 	}
 
-	// Sosmed sebagian: dicatat, WA sekali per nilai sisa.
+	// Sosmed sebagian: dicatat, tanpa WA ke pembeli.
 	hook(vipSign(), `{"trxid":"VIP-1","status":"processing","remain":40,"count":60}`).AssertOK().AssertSee(`"status":"ok"`)
 	hook(vipSign(), `{"trxid":"VIP-1","status":"processing","remain":"40","count":"60"}`).AssertOK()
 	e.svc.Wait()
 	got := e.tx(t, tr.OrderID)
-	if got.PartialCount == nil || *got.PartialCount != 60 || *got.PartialRemain != 40 || got.PartialNotifiedAt == nil || deref(got.DigiflazzCallback) == "" {
+	if got.PartialCount == nil || *got.PartialCount != 60 || *got.PartialRemain != 40 || deref(got.DigiflazzCallback) == "" {
 		t.Fatalf("partial = %+v", got)
 	}
-	if n := len(e.wa.find("PESANAN SEBAGIAN SELESAI")); n != 1 {
+	if n := len(e.wa.find("SEBAGIAN")); n != 0 {
 		t.Fatalf("WA sebagian terkirim %d kali", n)
 	}
 
@@ -468,6 +478,32 @@ func TestWebhookVIPErrorTidakDiulang(t *testing.T) {
 	e.svc.Wait()
 	if len(e.wa.find("[INTERNAL] ERROR TOPUP")) == 0 {
 		t.Fatal("admin tidak diberi tahu")
+	}
+	// "Gangguan" dan "Saldo provider habis" urusan internal: pembeli tidak
+	// dikirimi apa pun.
+	if m := e.wa.find("PESANAN BELUM BERHASIL"); len(m) != 0 {
+		t.Fatalf("alasan internal terkirim ke pembeli: %v", m)
+	}
+	// Ditolak karena tujuan: pembeli diminta mengecek; ref yang sama membuat
+	// wa-gateway hanya mengirim sekali.
+	e.vip.mu.Lock()
+	e.vip.orderResp = `{"result":false,"message":"User ID tidak ditemukan"}`
+	e.vip.mu.Unlock()
+	for range 2 {
+		if _, _, err := e.svc.ForceRetry(context.Background(), tr.ID); err != nil {
+			t.Fatal(err)
+		}
+		e.svc.Wait()
+	}
+	cek := e.wa.find("PESANAN BELUM BERHASIL")
+	if len(cek) == 0 {
+		t.Fatal("pembeli tidak diberi tahu")
+	}
+	for _, m := range cek {
+		if m["ref"] != "arvemart:"+tr.OrderID+":cek-tujuan" || !strings.Contains(m["text"], tr.OrderID) ||
+			!strings.Contains(m["text"], "Tujuan: "+tr.CustomerNo) || strings.Contains(m["text"], "tidak ditemukan") {
+			t.Fatalf("pesan pembeli: %v", m)
+		}
 	}
 	n := e.vip.orderCount()
 	_ = e.svc.ProcessTopup(context.Background(), tr.ID)
