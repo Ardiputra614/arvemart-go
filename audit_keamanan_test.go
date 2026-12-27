@@ -111,6 +111,12 @@ func TestBlogSubdomainRewrite(t *testing.T) {
 	cek("http://blog.arvemart.test/robots.txt", 200, "User-agent")
 	cek("http://blog.arvemart.test/tidak-ada-artikel", 404, "")
 	cek("http://arvemart.test/story", 404, "")
+	// Cek kesehatan tetap menjawab di subdomain blog, dan /health-tips
+	// tidak dianggap cek kesehatan.
+	for _, p := range []string{"health", "healthz", "livez"} {
+		cek("http://blog.arvemart.test/"+p, 200, "ok")
+	}
+	cek("http://blog.arvemart.test/health-tips", 404, "")
 }
 
 // Setelah login, pengguna hanya dialihkan ke path lokal.

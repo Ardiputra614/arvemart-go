@@ -24,8 +24,20 @@ Aturan untuk agen AI dan developer di proyek Arvemart Go (ARVES GO).
 - Kode sederhana: nama jelas, fungsi pendek.
 - Jangan menulis SQL dengan menggabung teks dari input pengguna; pakai `database.For[T](db).Where(...)`.
 - Muat relasi dengan `.With(...)`, jangan query di dalam loop.
+- Keamanan API: rute yang mengubah atau menampilkan data pribadi wajib pakai `auth.Required` (dan `RequireScopes` untuk token); cek dengan `arves route:list --open`. Token API selalu diberi `TTL`.
 - Error yang dibalikkan handler otomatis tampil rapi (3 baris saat debug). Arti kode error: `arves explain ARV-DB-004`.
-- Dokumen tambahan opsional: `docs/PRD.md` dan `docs/DESIGN.md` jika ada, baca dulu sebelum mengubah fitur atau tampilan.
+
+## Dokumen proyek
+Baca dulu sebelum mengubah fitur atau tampilan:
+- `docs/MIDTRANS.md`
+- `docs/MIGRASI.md`
+- `docs/PARITAS.md`
+- `docs/PENULIS.md`
+- `docs/PERFORMA.md`
+- `docs/R2.md`
+- `docs/RILIS.md`
+- `docs/TRIPAY.md`
+- `docs/ai/README.md`
 <!-- arves:end -->
 
 ## Catatan proyek
