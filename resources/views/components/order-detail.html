@@ -105,7 +105,7 @@
 </div>
 {{end}}
 
-{{if eq $d.PaymentType "qris"}}
+{{if and (eq $d.PaymentType "qris") $d.QR}}
 <div class="mb-6 rounded-xl bg-gray-800 p-6">
   <h2 class="mt-0 mb-4 flex items-center text-base font-semibold">{{template "components/icon" dict "N" "download" "C" "mr-2 h-5 w-5"}} QRIS</h2>
   {{with $d.QR}}
@@ -123,7 +123,7 @@
 </div>
 {{end}}
 
-{{if eq $d.PaymentType "cstore"}}
+{{if and (eq $d.PaymentType "cstore") $d.Code}}
 <div class="mb-6 rounded-xl bg-gray-800 p-6">
   <h2 class="mt-0 mb-4 text-base font-semibold">Kode Pembayaran {{$d.Method}}</h2>
   <div class="flex items-center justify-between rounded-lg bg-gray-900 p-4">

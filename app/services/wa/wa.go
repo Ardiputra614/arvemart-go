@@ -134,9 +134,41 @@ func SuccessText(t Tx, sn string) string {
 	return strings.Join(lines, "\n")
 }
 
+// RejectedByProvider: provider menerima permintaan lalu menolak atau
+// menggagalkannya (bukan gangguan koneksi sebelum pesanan terkirim).
+func RejectedByProvider(rc string) bool { return rc == "VIP_FAILED" || rc == "VIP_ERR" }
+
+// CheckTargetText adalah pesan netral untuk pembeli saat pesanannya ditolak
+// provider: minta nomor/ID tujuan dicek, tanpa menyebut bahwa itu salah.
+// contact adalah tautan WhatsApp toko, boleh kosong.
+func CheckTargetText(t Tx, contact string) string {
+	var lines []string
+	if t.Store != "" {
+		lines = append(lines, "*"+strings.ToUpper(t.Store)+"*")
+	}
+	lines = append(lines,
+		"⚠️ *PESANAN BELUM BERHASIL*",
+		"",
+		"Halo *"+name(t)+"*!",
+		"",
+		"Pesanan Anda belum berhasil diproses. Mohon cek kembali nomor/ID tujuannya:",
+		"",
+		"Order ID: "+t.OrderID,
+		"Produk: "+dash(t.ProductName),
+		"Tujuan: "+t.CustomerNo,
+		"",
+		"Kalau ada yang keliru, balas pesan ini dengan Order ID dan nomor/ID yang benar.",
+		"Kalau sudah benar, balas saja \"sudah benar\" supaya kami periksa.",
+	)
+	if contact != "" {
+		lines = append(lines, "", "Customer Service: "+contact)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // FailedAdminText adalah pesan internal untuk admin saat topup gagal.
 func FailedAdminText(t Tx, rc, msg string) string {
-	return strings.Join([]string{
+	lines := []string{
 		"⚠️ *[INTERNAL] ERROR TOPUP - " + rc + "*",
 		"",
 		"Detail Transaksi:",
@@ -150,7 +182,11 @@ func FailedAdminText(t Tx, rc, msg string) string {
 		"",
 		"Customer tetap melihat status pending.",
 		"Tidak diulang otomatis: buka transaksinya, perbaiki data lalu proses ulang, atau tandai Gagal dan refund.",
-	}, "\n")
+	}
+	if RejectedByProvider(rc) && t.WaPembeli != "" {
+		lines = append(lines, "Pembeli diminta mengecek nomor tujuan lewat WA (sekali per pesanan): "+t.WaPembeli)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // PartialText adalah pesan Sosmed yang baru terisi sebagian.

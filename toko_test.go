@@ -203,7 +203,8 @@ func TestBuyFromServicePage(t *testing.T) {
 		t.Fatalf("permintaan iPaymu salah: %+v", req)
 	}
 	e.svc.Wait()
-	if m := e.wa.find("PEMBAYARAN PENDING"); len(m) != 1 || m[0]["to"] != "6281234567" || m[0]["ref"] != "arvemart:"+orderID+":pending" || !strings.Contains(m[0]["text"], "Rp 21.140") {
+	if m := e.wa.find("PEMBAYARAN PENDING"); len(m) != 1 || m[0]["to"] != "6281234567" || m[0]["ref"] != "arvemart:"+orderID+":pending" || !strings.Contains(m[0]["text"], "Rp 21.140") ||
+		!strings.Contains(m[0]["text"], "Link pembayaran: http://localhost:8080/history/"+orderID) {
 		t.Fatalf("WA pending = %+v", e.wa.msgs)
 	}
 	// Pembuat pesanan (tamu, browser yang sama) melihat detail lengkap.
@@ -213,6 +214,15 @@ func TestBuyFromServicePage(t *testing.T) {
 		t.Fatal("QR bukan PNG")
 	}
 	c.Get(loc+"/invoice").AssertOK().AssertSee("INVOICE", orderID, "Rp 21.140", "noindex")
+	// Tanpa QR (atau VA/kode) halaman tetap memberi tombol Bayar.
+	setPay := func(v map[string]any) {
+		if _, err := database.For[models.Transaction](e.app.DB).Where("id", tr.ID).Update(context.Background(), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setPay(map[string]any{"ipaymu_qr_string": nil, "ipaymu_response": nil, "ipaymu_payment_url": "https://bayar.contoh/x"})
+	c.Get(loc).AssertSee("Bayar Sekarang", "https://bayar.contoh/x")
+	setPay(map[string]any{"ipaymu_qr_string": tr.IpaymuQRString, "ipaymu_response": tr.IpaymuResponse, "ipaymu_payment_url": tr.IpaymuPaymentURL})
 	c.Get(loc + "?partial=1").AssertOK().AssertSee("Informasi Transaksi").AssertDontSee("<html")
 
 	// Sosmed: jumlah di luar batas ditolak, di dalam batas dikali harga.
@@ -468,6 +478,18 @@ func TestWebhookVIPErrorTidakDiulang(t *testing.T) {
 	e.svc.Wait()
 	if len(e.wa.find("[INTERNAL] ERROR TOPUP")) == 0 {
 		t.Fatal("admin tidak diberi tahu")
+	}
+	// Pembeli diminta mengecek tujuan; semua panggilan memakai ref yang sama,
+	// jadi wa-gateway hanya mengirim sekali.
+	cek := e.wa.find("PESANAN BELUM BERHASIL")
+	if len(cek) == 0 {
+		t.Fatal("pembeli tidak diberi tahu")
+	}
+	for _, m := range cek {
+		if m["ref"] != "arvemart:"+tr.OrderID+":cek-tujuan" || !strings.Contains(m["text"], tr.OrderID) ||
+			!strings.Contains(m["text"], "Tujuan: "+tr.CustomerNo) || strings.Contains(m["text"], "Gangguan") {
+			t.Fatalf("pesan pembeli: %v", m)
+		}
 	}
 	n := e.vip.orderCount()
 	_ = e.svc.ProcessTopup(context.Background(), tr.ID)

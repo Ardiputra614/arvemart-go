@@ -248,11 +248,16 @@ func (h TokoPages) detail(c *web.Context, t models.Transaction) Detail {
 		case "cstore":
 			d.Code = orText(toko.PayVA(t), deref(t.IpaymuReference))
 		}
-		if d.VA == "" && d.PaymentType == "bank_transfer" {
-			d.VA = d.PayURL
+		// Tombol Bayar tampil bila halaman ini tidak punya QR, nomor VA atau
+		// kode bayar untuk ditampilkan, supaya pembeli tidak buntu.
+		hasCode := (d.PaymentType == "qris" && d.QR != "") || (d.PaymentType == "cstore" && d.Code != "") ||
+			(d.PaymentType == "bank_transfer" && d.VA != "")
+		d.ShowPay = !hasCode
+		kind := d.PaymentType
+		if d.ShowPay && (kind == "qris" || kind == "cstore" || kind == "bank_transfer") {
+			kind = ""
 		}
-		d.ShowPay = d.PaymentType != "qris" && d.PaymentType != "bank_transfer" && d.PaymentType != "cstore"
-		d.Steps = instructions(d.PaymentType, deref(t.PaymentMethodName))
+		d.Steps = instructions(kind, deref(t.PaymentMethodName))
 	}
 	if s := serviceForTx(c.Context(), t); s != nil {
 		d.Field1, d.Field1Hint = orText(s.Field1Label, "Nomor Tujuan Baru"), orText(s.Field1Placeholder, "Masukkan nomor tujuan yang benar")
