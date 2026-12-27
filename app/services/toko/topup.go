@@ -162,6 +162,13 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	if t.ProviderTrxID != nil && deref(t.LastErrorCode) == CodeVIPPending {
 		return nil
 	}
+	// VIP sudah menolak atau menjawab gagal: hanya dikirim lagi atas
+	// permintaan admin (Force Retry mengisi next_retry_at, perbaiki data
+	// mengosongkan kodenya). Callback pembayaran yang berulang tidak boleh
+	// memesan lagi.
+	if code := deref(t.LastErrorCode); (code == "VIP_FAILED" || code == "VIP_ERR") && t.NextRetryAt == nil {
+		return nil
+	}
 	// Jawaban VIP belum diketahui: tunggu admin (lihat CodeVIPCheck).
 	if deref(t.LastErrorCode) == CodeVIPCheck {
 		return nil
@@ -230,7 +237,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		if msg == "" {
 			msg = "Pesanan ditolak VipReseller"
 		}
-		return s.handleError(ctx, id, "VIP_FAILED", msg)
+		return s.handleFailed(ctx, id, "VIP_FAILED", msg)
 	}
 	s.Log.Info("[JOB] pesanan diterima VIP", "order", t.OrderID, "trxid", data.TrxID, "status", data.Status)
 	msg := res.Message
@@ -415,6 +422,8 @@ func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) er
 	if err := s.set(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": TruncateStatusMessage(msg),
 		"last_error_code": TruncateErrorCode(rc), "next_retry_at": nil,
+		// minimal 1 percobaan gagal, supaya tetap tampil di Monitor Provider
+		"retry_count": max(t.RetryCount, 1),
 	}); err != nil {
 		return err
 	}
@@ -481,8 +490,10 @@ func (s *Service) checkInterrupted(ctx context.Context) error {
 	return nil
 }
 
-// handleError menjadwalkan percobaan ulang dengan jeda bertambah; setelah
-// MaxRetries kali transaksi dianggap gagal (handleFailed).
+// handleError dipakai hanya bila pesanan pasti belum sampai ke VIP (koneksi
+// gagal, saldo catatan kurang, konfigurasi belum ada): percobaan ulang
+// dijadwalkan dengan jeda bertambah, dan setelah MaxRetries kali transaksi
+// dianggap gagal (handleFailed).
 func (s *Service) handleError(ctx context.Context, id int64, code, msg string) error {
 	t, err := s.Load(ctx, id)
 	if err != nil {
@@ -564,24 +575,17 @@ func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction,
 		s.PublishID(ctx, t.ID)
 		return nil
 	case "error":
+		// Hanya untuk pesanan yang sedang ditunggu hasilnya. Kalau sudah
+		// diputuskan gagal, menunggu admin, atau sedang dikirim lagi, kabar
+		// ini milik percobaan sebelumnya.
+		if code := deref(t.LastErrorCode); code != CodeVIPPending && code != "" {
+			return nil
+		}
 		note := d.Note
 		if note == "" {
 			note = "Terjadi kesalahan saat diproses"
 		}
-		if t.RetryCount+1 >= MaxRetries {
-			if err := s.set(ctx, t.ID, map[string]any{"retry_count": t.RetryCount + 1}); err != nil {
-				return err
-			}
-			return s.handleFailed(ctx, t.ID, "VIP_ERR", TruncateStatusMessage(note))
-		}
-		if err := s.set(ctx, t.ID, map[string]any{
-			"digiflazz_status": "pending", "status_message": TruncateStatusMessage(note),
-			"last_error_code": "VIP_ERR", "retry_count": t.RetryCount + 1, "next_retry_at": s.Now().UTC(),
-		}); err != nil {
-			return err
-		}
-		s.PublishID(ctx, t.ID)
-		s.Dispatch(ctx, t.ID, 0)
+		return s.handleFailed(ctx, t.ID, "VIP_ERR", note)
 	}
 	return nil
 }

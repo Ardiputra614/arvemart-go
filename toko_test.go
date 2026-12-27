@@ -418,7 +418,7 @@ func TestWebhookVIP(t *testing.T) {
 	ext.Do(httptest.NewRequest("POST", "/api/webhook/vipreseller", strings.NewReader("bukan json"))).AssertStatus(400)
 }
 
-func TestWebhookVIPErrorRetriesThenRefunds(t *testing.T) {
+func TestWebhookVIPErrorTidakDiulang(t *testing.T) {
 	e := setupToko(t)
 	s := e.seed(t)
 	tr := e.paidTx(t, s, "888")
@@ -429,26 +429,41 @@ func TestWebhookVIPErrorRetriesThenRefunds(t *testing.T) {
 		req.Header.Set("X-Client-Signature", vipSign())
 		ext.Do(req).AssertOK()
 	}
-	// Error dari provider: dikirim ulang (retry_count bertambah).
+	// Error dari provider: tidak diulang, saldo dikembalikan sekali.
+	hookErr("VIP-1")
+	got := e.tx(t, tr.OrderID)
+	if got.SaldoDebitedAt != nil || e.saldo(t) != start || got.NextRetryAt != nil || got.DigiflazzStatus != "pending" || deref(got.LastErrorCode) != "VIP_ERR" || e.vip.orderCount() != 1 {
+		t.Fatalf("setelah error: %+v (order %d, saldo %v)", got, e.vip.orderCount(), e.saldo(t))
+	}
+	// Callback berulang dan job yang terpanggil lagi tidak memesan ulang.
+	hookErr("VIP-1")
+	_ = e.svc.ProcessTopup(context.Background(), tr.ID)
+	if e.vip.orderCount() != 1 || e.saldo(t) != start {
+		t.Fatalf("memesan ulang: order %d, saldo %v", e.vip.orderCount(), e.saldo(t))
+	}
+	// Admin meminta kirim ulang; kabar error untuk transaksi lama diabaikan.
 	e.vip.mu.Lock()
 	e.vip.orderResp = `{"result":true,"message":"ok","data":{"trxid":"VIP-2","status":"waiting"}}`
 	e.vip.mu.Unlock()
-	hookErr("VIP-1")
-	got := e.tx(t, tr.OrderID)
-	if got.RetryCount != 1 || e.vip.orderCount() != 2 || deref(got.ProviderTrxID) != "VIP-2" || e.saldo(t) != start-19000 {
-		t.Fatalf("retry setelah error: %+v (order %d, saldo %v)", got, e.vip.orderCount(), e.saldo(t))
+	if _, _, err := e.svc.ForceRetry(context.Background(), tr.ID); err != nil {
+		t.Fatal(err)
 	}
-	// Ditolak terus: setelah batas retry saldo dikembalikan sekali.
+	hookErr("VIP-1")
+	got = e.tx(t, tr.OrderID)
+	if e.vip.orderCount() != 2 || deref(got.ProviderTrxID) != "VIP-2" || deref(got.LastErrorCode) != toko.CodeVIPPending || e.saldo(t) != start-19000 {
+		t.Fatalf("kirim ulang admin: %+v (order %d, saldo %v)", got, e.vip.orderCount(), e.saldo(t))
+	}
+	// Ditolak saat dikirim ulang juga tidak diulang.
 	e.vip.mu.Lock()
 	e.vip.orderResp = `{"result":false,"message":"Saldo provider habis"}`
 	e.vip.mu.Unlock()
 	hookErr("VIP-2")
-	for i := 0; i < toko.MaxRetries+2; i++ {
-		_ = e.svc.ProcessTopup(context.Background(), tr.ID)
+	if _, _, err := e.svc.ForceRetry(context.Background(), tr.ID); err != nil {
+		t.Fatal(err)
 	}
 	got = e.tx(t, tr.OrderID)
-	if got.SaldoDebitedAt != nil || e.saldo(t) != start || got.NextRetryAt != nil || got.DigiflazzStatus != "pending" {
-		t.Fatalf("refund: %+v saldo %v ingin %v", got, e.saldo(t), start)
+	if got.SaldoDebitedAt != nil || e.saldo(t) != start || got.NextRetryAt != nil || deref(got.LastErrorCode) != "VIP_FAILED" || e.vip.orderCount() != 3 {
+		t.Fatalf("ditolak: %+v (order %d, saldo %v)", got, e.vip.orderCount(), e.saldo(t))
 	}
 	e.svc.Wait()
 	if len(e.wa.find("[INTERNAL] ERROR TOPUP")) == 0 {

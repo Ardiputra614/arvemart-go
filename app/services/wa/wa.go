@@ -149,6 +149,7 @@ func FailedAdminText(t Tx, rc, msg string) string {
 		"Pesan: " + msg,
 		"",
 		"Customer tetap melihat status pending.",
+		"Tidak diulang otomatis: buka transaksinya, perbaiki data lalu proses ulang, atau tandai Gagal dan refund.",
 	}, "\n")
 }
 

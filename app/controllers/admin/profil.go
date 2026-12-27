@@ -323,7 +323,7 @@ func (a *Admin) profilForm(c *web.Context) (Form, error) {
 		{Name: "facebook", Label: "Facebook", Type: "text", Value: p.Facebook},
 		{Name: "twitter", Label: "Twitter", Type: "text", Value: p.Twitter},
 		{Name: "saldo", Label: "Saldo (Rp)", Type: "number", Step: "any", Value: ftoa(p.Saldo)},
-		{Name: "saldo_vip", Label: "Saldo VIP-Reseller (Rp)", Type: "number", Step: "any", Value: ftoa(p.SaldoVip), Help: "Dipotong setiap order ke VIP; pakai tombol sinkron untuk mengambil saldo asli"},
+		{Name: "saldo_vip", Label: "Saldo VIP-Reseller (Rp)", Type: "number", Step: "any", Value: ftoa(p.SaldoVip), Help: "Dipotong setiap order ke VIP dan disamakan otomatis dengan saldo VIP tiap 10 menit; tombol sinkron mengambilnya sekarang"},
 		{Name: "terms_condition", Label: "Syarat & Ketentuan", Type: "editor", Value: p.TermsCondition},
 		{Name: "privacy_policy", Label: "Kebijakan Privasi", Type: "editor", Value: p.PrivacyPolicy},
 		{Name: "refund_policy", Label: "Kebijakan Refund", Type: "editor", Value: p.RefundPolicy},
