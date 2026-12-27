@@ -115,6 +115,7 @@ func Setup(app *foundation.App) *Service {
 	app.Schedule.Call("toko:cek-status", s.CheckPendingStatus).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-midtrans", s.ReconcileMidtrans).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-tripay", s.ReconcileTripay).EveryFiveMinutes().OnOneServer()
+	app.Schedule.Call("toko:sync-saldo", s.SyncSaldoOtomatis).Cron("*/10 * * * *").OnOneServer()
 	app.Schedule.Call("toko:sync-produk", s.SyncAll).Cron("*/10 * * * *").OnOneServer().LockFor(30 * time.Minute)
 	return s
 }
