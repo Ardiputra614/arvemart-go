@@ -397,15 +397,15 @@ func TestWebhookVIP(t *testing.T) {
 		t.Fatal("tanda tangan salah diproses")
 	}
 
-	// Sosmed sebagian: dicatat, WA sekali per nilai sisa.
+	// Sosmed sebagian: dicatat, tanpa WA ke pembeli.
 	hook(vipSign(), `{"trxid":"VIP-1","status":"processing","remain":40,"count":60}`).AssertOK().AssertSee(`"status":"ok"`)
 	hook(vipSign(), `{"trxid":"VIP-1","status":"processing","remain":"40","count":"60"}`).AssertOK()
 	e.svc.Wait()
 	got := e.tx(t, tr.OrderID)
-	if got.PartialCount == nil || *got.PartialCount != 60 || *got.PartialRemain != 40 || got.PartialNotifiedAt == nil || deref(got.DigiflazzCallback) == "" {
+	if got.PartialCount == nil || *got.PartialCount != 60 || *got.PartialRemain != 40 || deref(got.DigiflazzCallback) == "" {
 		t.Fatalf("partial = %+v", got)
 	}
-	if n := len(e.wa.find("PESANAN SEBAGIAN SELESAI")); n != 1 {
+	if n := len(e.wa.find("SEBAGIAN")); n != 0 {
 		t.Fatalf("WA sebagian terkirim %d kali", n)
 	}
 
@@ -479,15 +479,29 @@ func TestWebhookVIPErrorTidakDiulang(t *testing.T) {
 	if len(e.wa.find("[INTERNAL] ERROR TOPUP")) == 0 {
 		t.Fatal("admin tidak diberi tahu")
 	}
-	// Pembeli diminta mengecek tujuan; semua panggilan memakai ref yang sama,
-	// jadi wa-gateway hanya mengirim sekali.
+	// "Gangguan" dan "Saldo provider habis" urusan internal: pembeli tidak
+	// dikirimi apa pun.
+	if m := e.wa.find("PESANAN BELUM BERHASIL"); len(m) != 0 {
+		t.Fatalf("alasan internal terkirim ke pembeli: %v", m)
+	}
+	// Ditolak karena tujuan: pembeli diminta mengecek; ref yang sama membuat
+	// wa-gateway hanya mengirim sekali.
+	e.vip.mu.Lock()
+	e.vip.orderResp = `{"result":false,"message":"User ID tidak ditemukan"}`
+	e.vip.mu.Unlock()
+	for range 2 {
+		if _, _, err := e.svc.ForceRetry(context.Background(), tr.ID); err != nil {
+			t.Fatal(err)
+		}
+		e.svc.Wait()
+	}
 	cek := e.wa.find("PESANAN BELUM BERHASIL")
 	if len(cek) == 0 {
 		t.Fatal("pembeli tidak diberi tahu")
 	}
 	for _, m := range cek {
 		if m["ref"] != "arvemart:"+tr.OrderID+":cek-tujuan" || !strings.Contains(m["text"], tr.OrderID) ||
-			!strings.Contains(m["text"], "Tujuan: "+tr.CustomerNo) || strings.Contains(m["text"], "Gangguan") {
+			!strings.Contains(m["text"], "Tujuan: "+tr.CustomerNo) || strings.Contains(m["text"], "tidak ditemukan") {
 			t.Fatalf("pesan pembeli: %v", m)
 		}
 	}

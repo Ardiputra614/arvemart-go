@@ -70,9 +70,6 @@ func TestFormatting(t *testing.T) {
 	if s := SuccessText(tx, ""); !strings.Contains(s, "*SN / Voucher:* N/A") || !strings.Contains(s, "Halo *Pelanggan*!") || !strings.Contains(s, "Total: Rp 21.140") {
 		t.Fatalf("SuccessText:\n%s", s)
 	}
-	if s := PartialText(tx, 60, 40, 1); !strings.Contains(s, "Diminta: 100") || !strings.Contains(s, "Sisa diproses: 40") {
-		t.Fatalf("PartialText:\n%s", s)
-	}
 	if s := PendingText(tx, "https://bayar", ""); !strings.Contains(s, "Link pembayaran: https://bayar") {
 		t.Fatalf("PendingText:\n%s", s)
 	}
@@ -89,5 +86,33 @@ func TestAdminPhoneDefaultSameAsNext(t *testing.T) {
 	t.Setenv("WA_ADMIN", "628111")
 	if AdminPhone() != "628111" {
 		t.Fatal("WA_ADMIN tidak dipakai")
+	}
+}
+
+func TestAsksBuyer(t *testing.T) {
+	for msg, want := range map[string]bool{
+		"User ID tidak ditemukan":      true,
+		"Nomor tujuan salah":           true,
+		"Server ID atau zone salah":    true,
+		"Invalid player ID":            true,
+		"":                             false,
+		"Pesanan ditolak VipReseller":  false,
+		"Nomor tujuan sedang diproses": false,
+		"Data tidak valid":             false,
+		"Saldo anda tidak mencukupi":   false,
+		"Terlalu banyak request":       false,
+		"IP tidak diizinkan":           false,
+		"API Key salah":                false,
+		"Layanan tidak ditemukan":      false,
+		"Produk sedang gangguan":       false,
+		"Sedang cut off":               false,
+		"Kesalahan tidak diketahui":    false,
+	} {
+		if got := AsksBuyer("VIP_FAILED", msg); got != want {
+			t.Errorf("%q: %v, mau %v", msg, got, want)
+		}
+	}
+	if AsksBuyer("VIP_ERROR", "Nomor tujuan salah") {
+		t.Error("pesanan yang belum terkirim tidak boleh meminta pembeli mengecek")
 	}
 }
