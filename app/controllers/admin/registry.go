@@ -56,6 +56,7 @@ func (a *Admin) reads() map[string]func(*web.Context) (Out, error) {
 		"monitorSummary": a.monitorSummary, "showJob": a.showJob, "showProfil": a.showProfil,
 		"listArticles": a.listArticles, "listBlogCats": a.listBlogCats, "listComments": a.listComments,
 		"listStories": a.listStories, "showStory": a.showStory, "listPages": a.listPages,
+		"appListArticles": a.appListArticles, "appShowArticle": a.appShowArticle,
 	}
 }
 

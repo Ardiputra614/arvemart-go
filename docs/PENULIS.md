@@ -32,3 +32,7 @@ curl -X POST "$APP_URL/api/penulis/artikel" \
 ## Menerbitkan
 
 Draf muncul di **Blog > Artikel** dengan status Draft. Baca dulu, lalu terbitkan dari sana.
+
+## Menyetujui draf dari HP
+
+Aplikasi admin ARVEMART (menu **Akun > Blog**) menampilkan draf, isinya, dan tombol **Terbitkan**. Di sana admin juga bisa menulis, mengubah, mengembalikan ke draf, dan menghapus artikel serta cerita. Token penulis tidak bisa dipakai di aplikasi admin, jadi draf tidak terbit tanpa admin.
