@@ -37,6 +37,20 @@ func IklanDariEnv() *IklanBlog {
 	return &IklanBlog{Script: s, Container: "container-" + m[1]}
 }
 
+// reAdsense: ca-pub-<angka>
+var reAdsense = regexp.MustCompile(`^ca-pub-[0-9]{10,20}$`)
+
+// AdsenseDariEnv adalah ID penerbit AdSense untuk halaman blog, sama dengan
+// public/ads.txt. ADSENSE_CLIENT menggantinya; nilai lain (misalnya "off")
+// mematikan iklan.
+func AdsenseDariEnv() string {
+	s := strings.TrimSpace(config.Env("ADSENSE_CLIENT", "ca-pub-5668302686474887"))
+	if !reAdsense.MatchString(s) {
+		return ""
+	}
+	return s
+}
+
 // knIP adalah IP pengunjung (setelah TRUSTED_PROXIES diterapkan).
 func knIP(c *web.Context) string { return middleware.ClientIP(c.Request) }
 

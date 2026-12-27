@@ -15,7 +15,8 @@ import (
 // untuk ARVE Agent (tahap 4). URL dan bentuk JSON sama dengan arvemart-nextjs.
 func Konten(app *foundation.App, r *router.Router) {
 	iklan := controllers.IklanDariEnv()
-	blog := controllers.BlogController{App: app, Iklan: iklan}
+	adsense := controllers.AdsenseDariEnv()
+	blog := controllers.BlogController{App: app, Iklan: iklan, Adsense: adsense}
 	hal := controllers.HalamanController{App: app}
 	api := controllers.KontenAPIController{App: app}
 
@@ -26,8 +27,11 @@ func Konten(app *foundation.App, r *router.Router) {
 	batasView := middleware.RateLimit(60, time.Minute, nil)
 
 	r.Group("", func(g *router.Router) {
-		if iklan != nil { // skrip iklan memuat skrip dan iframe dari domain lain
+		if iklan != nil || adsense != "" { // skrip iklan memuat skrip dan iframe dari domain lain
 			g.Use(middleware.AllowCSP("script-src https:", "frame-src https:", "connect-src https:"))
+		}
+		if adsense != "" { // AdSense tidak mendukung daftar domain; butuh skrip dan gaya inline
+			g.Use(middleware.AllowCSP("script-src 'unsafe-inline' 'unsafe-eval'", "style-src 'unsafe-inline' https:", "font-src https: data:"))
 		}
 		g.Get("/blog", blog.Index).Name("blog.index")
 		g.Get("/blog/story", blog.Stories).Name("blog.stories")

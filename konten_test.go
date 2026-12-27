@@ -124,7 +124,7 @@ func TestBlogHalamanDanSEO(t *testing.T) {
 		"1 Desember 2026", "1 pembaca", "Rating Artikel", "Belum ada komentar",
 	)
 	r.AssertDontSee("alert(", "onerror", "<script>alert")
-	if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'self' data: https:") || strings.Contains(csp, "script-src") {
+	if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'self' data: https:") || !strings.Contains(csp, "script-src 'self' https:") {
 		t.Fatalf("CSP halaman blog = %q", csp)
 	}
 	c.Get("/blog/artikel-rahasia").AssertStatus(404).AssertSee("Artikel tidak ditemukan", "noindex")
