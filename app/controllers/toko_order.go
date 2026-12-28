@@ -364,7 +364,9 @@ func (h TokoAPI) CekAkun(ctx context.Context, svc models.Service, cat *models.Ca
 }
 
 func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) HasilCek {
-	target, zone = strings.TrimSpace(target), strings.TrimSpace(zone)
+	// Pembeli sering menulis zone seperti di game, "(2001)"; VIP hanya
+	// menerima isinya, sama seperti saat pesanan dikirim.
+	target, zone = strings.TrimSpace(target), strings.TrimSpace(strings.Trim(strings.TrimSpace(zone), "()"))
 	fail := func(status int, msg string) HasilCek { return HasilCek{Message: msg, Status: status} }
 	code, needZone, ok := toko.NicknameGame(service)
 	if !ok {

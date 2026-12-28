@@ -436,39 +436,6 @@ func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) er
 	return nil
 }
 
-// notifyCheckTarget meminta pembeli mengecek tujuannya. ref hanya memakai
-// nomor pesanan, jadi wa-gateway mengirimnya sekali walau pesanan ditolak
-// lagi setelah dikirim ulang.
-func (s *Service) notifyCheckTarget(t models.Transaction) {
-	if t.WaPembeli == "" {
-		return
-	}
-	s.Go(func(ctx context.Context) {
-		p := models.Profil(ctx)
-		info := txInfo(t)
-		info.Store = p.ApplicationName
-		_ = s.WA.Send(ctx, t.WaPembeli, wa.CheckTargetText(info, storeWALink(p.NoWa)), "arvemart:"+t.OrderID+":cek-tujuan")
-	})
-}
-
-// storeWALink membuat tautan wa.me dari nomor WhatsApp di Profil Aplikasi.
-// Nomor berawalan 0 dianggap nomor Indonesia.
-func storeWALink(no string) string {
-	d := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, no)
-	if strings.HasPrefix(d, "0") {
-		d = "62" + d[1:]
-	}
-	if d == "" {
-		return ""
-	}
-	return "https://wa.me/" + d
-}
-
 func (s *Service) notifyAdmin(t models.Transaction, rc, msg, tg string) {
 	s.Go(func(ctx context.Context) {
 		if admin := wa.AdminPhone(); admin != "" {
