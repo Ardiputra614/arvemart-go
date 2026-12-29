@@ -20,6 +20,7 @@ var belumDiatur = map[string]string{
 	GatewayTripay:   "Tripay credentials not configured",
 	GatewayMidtrans: "Midtrans credentials not configured",
 	GatewayIPaymu:   "iPaymu credentials not configured",
+	GatewayAidiPay:  "AidiPay credentials not configured",
 }
 
 // ipaymuFromEnv menerima env lama toko: IPAYMU_SANDBOX (true/false, kosong

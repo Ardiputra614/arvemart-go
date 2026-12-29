@@ -125,6 +125,8 @@ func (s *Service) RecheckPayment(ctx context.Context, t models.Transaction, ipay
 		return "settlement", nil
 	case t.PaymentType != nil && *t.PaymentType == "cash":
 		return "", bad("Pesanan tunai tidak lewat gateway")
+	case IsAidiPay(t):
+		return s.AidiPayVerify(ctx, t)
 	case IsTripay(t):
 		return s.TripayVerify(ctx, t)
 	case IsMidtrans(t):

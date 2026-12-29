@@ -17,7 +17,7 @@ import (
 // Transaksi (app/api/admin/transactions) dan halaman detail dengan aksi
 // admin: perbaiki data tujuan (aturan di toko.EditBlock) dan proses ulang.
 
-var jsonCols = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response", "tripay_response"}
+var jsonCols = []string{"digiflazz_request", "digiflazz_response", "digiflazz_callback", "ipaymu_response", "midtrans_response", "tripay_response", "aidipay_response"}
 
 // txListCols adalah kolom daftar transaksi admin, sama dengan Next.
 var txListCols = []string{"id", "order_id", "transaction_id", "user_id", "customer_no", "customer_name", "product_name", "product_type",
@@ -316,7 +316,7 @@ func (a *Admin) TransactionPage(c *web.Context) error {
 	for _, b := range []struct {
 		label string
 		val   *string
-	}{{"Request provider", t.DigiflazzRequest}, {"Response provider", t.DigiflazzResponse}, {"Callback provider", t.DigiflazzCallback}, {"Response iPaymu", t.IpaymuResponse}, {"Response Midtrans", t.MidtransResponse}, {"Response Tripay", t.TripayResponse}} {
+	}{{"Request provider", t.DigiflazzRequest}, {"Response provider", t.DigiflazzResponse}, {"Callback provider", t.DigiflazzCallback}, {"Response iPaymu", t.IpaymuResponse}, {"Response Midtrans", t.MidtransResponse}, {"Response Tripay", t.TripayResponse}, {"Response AidiPay", t.AidiPayResponse}} {
 		if s := pretty(b.val); s != "" {
 			blocks = append(blocks, TxJSON{b.label, s})
 		}

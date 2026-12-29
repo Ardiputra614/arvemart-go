@@ -479,6 +479,12 @@ type Transaction struct {
 	TripayQRString        *string    `db:"tripay_qr_string" json:"tripay_qr_string"`
 	TripayExpiry          *time.Time `db:"tripay_expiry" json:"tripay_expiry"`
 	TripayResponse        *string    `db:"tripay_response" json:"tripay_response"`
+	AidiPayReference      *string    `db:"aidipay_reference" json:"aidipay_reference"`
+	AidiPayPaymentURL     *string    `db:"aidipay_payment_url" json:"aidipay_payment_url"`
+	AidiPayPayCode        *string    `db:"aidipay_pay_code" json:"aidipay_pay_code"`
+	AidiPayQRString       *string    `db:"aidipay_qr_string" json:"aidipay_qr_string"`
+	AidiPayExpiry         *time.Time `db:"aidipay_expiry" json:"aidipay_expiry"`
+	AidiPayResponse       *string    `db:"aidipay_response" json:"aidipay_response"`
 	VoucherCode           *string    `db:"voucher_code" json:"voucher_code"`
 	VoucherDiscount       float64    `db:"voucher_discount" json:"voucher_discount"`
 	ReminderCount         int        `db:"reminder_count" json:"reminder_count"`

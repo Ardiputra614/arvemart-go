@@ -45,6 +45,7 @@ type Service struct {
 	IPaymu   func() *payment.IPaymu
 	Midtrans func() *payment.Midtrans
 	Tripay   func() *payment.Tripay
+	AidiPay  func() *payment.AidiPay
 	Now      func() time.Time
 	// Dispatch menjadwalkan proses transaksi id setelah delay. Bawaannya
 	// lewat app.Queue; tes bisa menggantinya supaya berjalan langsung.
@@ -76,7 +77,8 @@ func New(app *foundation.App) *Service {
 	s := &Service{
 		DB: app.DB, Log: app.Logger, Loc: Jakarta, Hub: app.Hub,
 		WA: wa.FromEnv(app.Logger), VIP: vip.FromEnv, IPaymu: ipaymuFromEnv, Midtrans: payment.MidtransFromEnv, Tripay: payment.TripayFromEnv,
-		Now: time.Now, BaseURL: strings.TrimRight(app.Config.URL, "/"),
+		AidiPay: aidipayFromEnv,
+		Now:     time.Now, BaseURL: strings.TrimRight(app.Config.URL, "/"),
 	}
 	if s.Loc == nil {
 		s.Loc = time.UTC
@@ -115,6 +117,7 @@ func Setup(app *foundation.App) *Service {
 	app.Schedule.Call("toko:cek-status", s.CheckPendingStatus).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-midtrans", s.ReconcileMidtrans).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-tripay", s.ReconcileTripay).EveryFiveMinutes().OnOneServer()
+	app.Schedule.Call("toko:cek-aidipay", s.ReconcileAidiPay).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:sync-saldo", s.SyncSaldoOtomatis).Cron("*/10 * * * *").OnOneServer()
 	app.Schedule.Call("toko:sync-produk", s.SyncAll).Cron("*/10 * * * *").OnOneServer().LockFor(30 * time.Minute)
 	return s

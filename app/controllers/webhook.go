@@ -15,6 +15,7 @@ import (
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/aidipay"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
 )
@@ -208,6 +209,67 @@ func (h TokoAPI) WebhookTripay(c *web.Context) error {
 		return c.JSON(503, web.Map{"success": false, "message": "Status belum bisa dikonfirmasi"})
 	}
 	return c.JSON(200, web.Map{"success": true, "status": status})
+}
+
+// WebhookAidiPay: callback pembayaran dan PPOB AidiPay. Callback URL project
+// AidiPay diisi /api/webhook/aidipay; AidiPay menambahkan sendiri
+// /v1.0/transfer-va/payment, /v1.0/qr/qr-mpm-notify atau
+// /v1.0/emoney/notify. X-AidiPay-Signature (HMAC-SHA256 dengan webhook
+// secret) wajib cocok. Status pembayaran selalu dicek ulang ke AidiPay.
+func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
+	jawab := func(status int, code, msg string) error {
+		return c.JSON(status, web.Map{"responseCode": code, "responseMessage": msg})
+	}
+	ok := func() error { return jawab(200, "2000000", "Successful") }
+	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 64<<10))
+	if err != nil {
+		return jawab(400, "4000000", "Invalid body")
+	}
+	client := h.Svc.AidiPay()
+	if err := client.Verify(c.Request, raw); err != nil {
+		c.Logger().Warn("AidiPay callback: tanda tangan salah")
+		return jawab(401, "4010000", "Invalid signature")
+	}
+	ctx := c.Context()
+	var ev struct {
+		Type string `json:"event_type"`
+	}
+	_ = json.Unmarshal(raw, &ev)
+	if ev.Type == aidipay.Event {
+		err := h.Svc.AidiPayCallback(ctx, raw)
+		if errors.Is(err, toko.ErrAidiPayUnknown) {
+			c.Logger().Warn("AidiPay callback PPOB: transaksi tidak ditemukan")
+			return ok()
+		}
+		if err != nil {
+			return err
+		}
+		return ok()
+	}
+	ref, err := client.Notice(c.Request, raw)
+	if err != nil {
+		return jawab(400, "4000000", "Invalid notification")
+	}
+	t, err := h.Svc.LoadOrder(ctx, ref.OrderID)
+	if err != nil || !toko.IsAidiPay(t) {
+		c.Logger().Info("AidiPay callback: pesanan AidiPay tidak ditemukan", "order", ref.OrderID)
+		return ok()
+	}
+	if !toko.SameAidiPayPayment(deref(t.AidiPayReference), ref.ID) {
+		c.Logger().Warn("AidiPay callback: reference bukan milik pesanan ini", "order", ref.OrderID)
+		return jawab(400, "4000000", "Reference mismatch")
+	}
+	_, err = h.Svc.AidiPayVerify(ctx, t)
+	switch {
+	case errors.Is(err, toko.ErrAidiPayMismatch):
+		return jawab(400, "4000000", "Reference mismatch")
+	case errors.Is(err, toko.ErrAidiPayAmount):
+		return jawab(400, "4000000", "Amount mismatch")
+	case err != nil:
+		c.Logger().Warn("AidiPay callback: gagal konfirmasi status", "order", ref.OrderID, "error", err)
+		return jawab(503, "5030000", "Try again")
+	}
+	return ok()
 }
 
 func nullStr(s string) any {

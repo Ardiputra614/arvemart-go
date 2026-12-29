@@ -246,8 +246,10 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	}
 	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
 	// lagi, terkunci, saat transaksi disimpan.
-	if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
-		return Order{}, err
+	if q.Product.Provider != ProviderAidiPay {
+		if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
+			return Order{}, err
+		}
 	}
 	cardIntl := q.Method.Type == TypeCardIntl
 	gateway := s.ActiveGateway()
@@ -257,11 +259,17 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	client := s.IPaymu()
 	var mt *payment.Midtrans
 	var tp *payment.Tripay
+	var ap *payment.AidiPay
 	switch gateway {
 	case GatewayMidtrans:
 		mt = s.Midtrans()
 		if !mt.Configured() {
 			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayMidtrans]}
+		}
+	case GatewayAidiPay:
+		ap = s.AidiPay()
+		if !ap.Configured() {
+			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayAidiPay]}
 		}
 	case GatewayTripay:
 		tp = s.Tripay()
@@ -289,7 +297,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	orderID := NewOrderID(s.Now())
 	var pay bayar
 	var tpay tripayPayment
+	var apay payment.Payment
 	switch {
+	case ap != nil:
+		apay, err = s.createAidiPayPayment(ctx, ap, q, b, orderID, baseURL)
+		pay = bayar{url: apay.URL, expiry: s.batasBayar(apay, 24*time.Hour)}
 	case tp != nil:
 		tpay, err = s.createTripayPayment(ctx, tp, q, b, orderID, baseURL)
 		pay = bayar{url: tpay.pay.URL, expiry: tpay.expiry}
@@ -320,6 +332,8 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.PaymentMethodName = strPtr(q.Method.Name)
 	t.PaymentMethodCode = strPtr(q.Method.Code)
 	switch {
+	case ap != nil:
+		fillAidiPay(&t, apay)
 	case tp != nil:
 		tpay.fill(&t)
 	case mt != nil:
@@ -425,6 +439,9 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 		ProviderName: strPtr("VIPayment"), Provider: "vipreseller", Profit: &profit,
 		VoucherCode: strPtr(q.VoucherCode), VoucherDiscount: q.Discount,
 	}
+	if p.Provider == ProviderAidiPay {
+		t.Provider, t.ProviderName = ProviderAidiPay, strPtr("AidiPay")
+	}
 	if userID > 0 {
 		t.UserID = &userID
 	}
@@ -520,6 +537,9 @@ func fit255(v string) *string {
 // atau midtrans_qr_string, atau dari jawaban gateway bila terlalu panjang
 // untuk kolom itu.
 func QRString(t models.Transaction) string {
+	if IsAidiPay(t) {
+		return deref(t.AidiPayQRString)
+	}
 	if IsTripay(t) {
 		return deref(t.TripayQRString)
 	}

@@ -14,7 +14,7 @@ import (
 
 // Provider (app/api/admin/providers, lib/admin-providers.ts).
 
-var providerNames = []string{"vipreseller", "digiflazz"}
+var providerNames = []string{"vipreseller", "digiflazz", "aidipay"}
 
 func (a *Admin) providers() *database.Query[models.Provider] {
 	return database.For[models.Provider](a.App.DB)
@@ -56,7 +56,7 @@ func providerValues(in *Input) (map[string]any, error) {
 	if name == "" {
 		errs["name"] = "Provider name wajib diisi"
 	} else if !slices.Contains(providerNames, name) {
-		errs["name"] = "name harus salah satu dari: vipreseller, digiflazz"
+		errs["name"] = "name harus salah satu dari: vipreseller, digiflazz, aidipay"
 	}
 	if in.Str("display_name") == "" {
 		errs["display_name"] = "Display name wajib diisi"

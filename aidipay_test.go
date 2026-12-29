@@ -1,0 +1,249 @@
+package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Ardiputra614/arves-go/arvestest"
+	"github.com/Ardiputra614/arves-go/database"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
+)
+
+const apSecret = "whsec-aidipay"
+
+// fakeAidiPay meniru API AidiPay: VA, channel dan PPOB.
+type fakeAidiPay struct {
+	mu     sync.Mutex
+	srv    *httptest.Server
+	paid   map[string]bool // nomor VA yang sudah dibayar
+	amount map[string]string
+	topups []map[string]any
+	answer string // status jawaban topup
+	code   int    // kode HTTP topup
+}
+
+func newFakeAidiPay(t *testing.T) *fakeAidiPay {
+	f := &fakeAidiPay{paid: map[string]bool{}, amount: map[string]string{}, answer: "PENDING", code: 200}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		raw, _ := io.ReadAll(r.Body)
+		var in map[string]any
+		_ = json.Unmarshal(raw, &in)
+		if r.Header.Get("Authorization") != "Bearer apkey" || r.Header.Get("X-PROJECT-ID") != "MC-1" {
+			w.WriteHeader(401)
+			return
+		}
+		out := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+		switch r.URL.Path {
+		case "/v1.0/transfer-va/create-va":
+			no := "8800" + strconv.Itoa(len(f.amount)+1)
+			f.amount[no] = in["totalAmount"].(map[string]any)["value"].(string)
+			out(map[string]any{"responseCode": "2002700", "virtualAccountData": map[string]any{"partnerServiceId": "  880", "customerNo": no[3:], "virtualAccountNo": no}})
+		case "/v1.0/transfer-va/inquiry-va":
+			no := in["virtualAccountNo"].(string)
+			flag := "01"
+			if f.paid[no] {
+				flag = "00"
+			}
+			out(map[string]any{"responseCode": "2002600", "virtualAccountData": map[string]any{"virtualAccountNo": no,
+				"totalAmount": map[string]any{"value": f.amount[no]}, "paidAmount": map[string]any{"value": f.amount[no]}, "paymentFlagStatus": flag}})
+		case "/v1.0/payment/channels":
+			out(map[string]any{"status": "success", "data": []map[string]any{
+				{"code": "BANK_BCA", "name": "BCA Virtual Account", "fee_admin": 4000, "fee_type": "amount", "health": 1, "master_active": 1, "project_active": 1},
+				{"code": "BANK_BRI", "name": "BRI Virtual Account", "fee_admin": 4250, "fee_type": "amount", "health": 1, "master_active": 1, "project_active": 1},
+			}})
+		case "/v1.0/ppob/products":
+			out(map[string]any{"status": "success", "data": []map[string]any{
+				{"provider_code": "TSEL10", "category": "PULSA", "operator": "TELKOMSEL", "name": "Telkomsel Pulsa 10.000", "billing_mode": "markup", "harga_jual": 10250, "status": "normal", "is_active": true},
+				{"provider_code": "PLN", "category": "PLN_PASCA", "name": "PLN Pascabayar", "billing_mode": "charge", "harga_jual": 0, "is_active": true},
+			}})
+		case "/v1.0/ppob/topup":
+			f.topups = append(f.topups, in)
+			if f.code != 200 {
+				w.WriteHeader(f.code)
+				out(map[string]any{"status": "error", "message": "Saldo tidak cukup"})
+				return
+			}
+			out(map[string]any{"status": "success", "data": map[string]any{"tx_uuid": "tx-" + in["external_id"].(string), "status": f.answer, "external_id": in["external_id"]}})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeAidiPay) last() (int, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.topups) == 0 {
+		return 0, ""
+	}
+	return len(f.topups), f.topups[len(f.topups)-1]["external_id"].(string)
+}
+
+func setupAidiPayToko(t *testing.T) (*tokoEnv, *fakeAidiPay) {
+	t.Helper()
+	ap := newFakeAidiPay(t)
+	t.Setenv("PAYMENT_GATEWAY", "aidipay")
+	t.Setenv("AIDIPAY_API_KEY", "apkey")
+	t.Setenv("AIDIPAY_PROJECT_ID", "MC-1")
+	t.Setenv("AIDIPAY_WEBHOOK_SECRET", apSecret)
+	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL)
+	return setupToko(t), ap
+}
+
+func (e *tokoEnv) apCallback(t *testing.T, path string, body map[string]any, secret string) *arvestest.Response {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(ts + "." + string(raw)))
+	req := httptest.NewRequest("POST", "/api/webhook/aidipay"+path, strings.NewReader(string(raw)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-AidiPay-Signature", "t="+ts+",v1="+hex.EncodeToString(m.Sum(nil)))
+	return arvestest.New(t, routesHandler(e.app)).Do(req)
+}
+
+func vaNotice(tr models.Transaction, orderID string) map[string]any {
+	no := deref(tr.AidiPayPayCode)
+	return map[string]any{"partnerServiceId": "  880", "customerNo": no[3:], "virtualAccountNo": no, "trxId": orderID}
+}
+
+func TestAidiPayVACallbackChecksStatusFirst(t *testing.T) {
+	e, ap := setupAidiPayToko(t)
+	s := e.seed(t)
+	c := pembeli(t, e)
+	orderID, url := e.mtOrder(t, c, s.diamond.ID, s.va.ID, "111")
+	tr := e.tx(t, orderID)
+	if url != "" || !toko.IsAidiPay(tr) || deref(tr.AidiPayPayCode) != "88001" || tr.AidiPayExpiry == nil || tr.IpaymuSessionID != nil {
+		t.Fatalf("pesanan AidiPay tidak tercatat: %q %+v", url, tr)
+	}
+	c.Get("/history/"+orderID).AssertOK().AssertSee("Menunggu Pembayaran", "88001")
+
+	path := "/v1.0/transfer-va/payment"
+	e.apCallback(t, path, vaNotice(tr, orderID), "salah").AssertStatus(401)
+	// Callback bertanda tangan benar, tetapi AidiPay masih bilang menunggu.
+	e.apCallback(t, path, vaNotice(tr, orderID), apSecret).AssertOK()
+	if e.tx(t, orderID).PaymentStatus != "pending" || e.vip.orderCount() != 0 {
+		t.Fatal("isi callback tidak boleh melunasi")
+	}
+	other := vaNotice(tr, orderID)
+	other["virtualAccountNo"] = "999"
+	e.apCallback(t, path, other, apSecret).AssertStatus(400)
+
+	ap.mu.Lock()
+	ap.paid["88001"] = true
+	ap.mu.Unlock()
+	for range 2 {
+		e.apCallback(t, path, vaNotice(tr, orderID), apSecret).AssertOK().AssertSee("2000000")
+	}
+	if tr = e.tx(t, orderID); tr.PaymentStatus != "settlement" || e.vip.orderCount() != 1 {
+		t.Fatalf("lunas harus diproses sekali: %s, %d order", tr.PaymentStatus, e.vip.orderCount())
+	}
+}
+
+func TestAidiPayPPOB(t *testing.T) {
+	e, ap := setupAidiPayToko(t)
+	s := e.seed(t)
+	c := pembeli(t, e)
+	ctx := context.Background()
+	db := e.app.DB
+
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK || r.Data.Inserted != 1 || r.Data.Skipped != 1 {
+		t.Fatalf("sync: %+v", r)
+	}
+	p, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-TSEL10").First(ctx)
+	if err != nil || p.Provider != "aidipay" || p.Price != 10250 || p.Category != "Pulsa" || p.Brand != "TELKOMSEL" {
+		t.Fatalf("produk: %+v %v", p, err)
+	}
+	// Saldo VIP kosong tidak menghalangi: saldonya di AidiPay.
+	e.setSaldo(t, 0)
+
+	order := func() (string, models.Transaction) {
+		id, _ := e.mtOrder(t, c, p.ID, s.va.ID, "081234567890")
+		tr := e.tx(t, id)
+		ap.mu.Lock()
+		ap.paid[deref(tr.AidiPayPayCode)] = true
+		ap.mu.Unlock()
+		e.apCallback(t, "/v1.0/transfer-va/payment", vaNotice(tr, id), apSecret).AssertOK()
+		return id, e.tx(t, id)
+	}
+	event := func(tr models.Transaction, ext, status string) {
+		e.apCallback(t, "", map[string]any{"event_type": "ppob.transaction.updated", "tx_uuid": "tx-" + ext, "external_id": ext,
+			"status": status, "serial_number": "SN-1"}, apSecret).AssertOK()
+	}
+
+	id, tr := order()
+	if n, ext := ap.last(); n != 1 || ext != id || ap.topups[0]["product_code"] != "TSEL10" || e.vip.orderCount() != 0 ||
+		tr.Provider != "aidipay" || tr.DigiflazzStatus != "pending" || tr.SaldoDebitedAt != nil || e.saldo(t) != 0 {
+		t.Fatalf("topup: %d %q %+v", n, ext, tr)
+	}
+	event(tr, id, "SUCCESS")
+	if tr = e.tx(t, id); tr.DigiflazzStatus != "success" || deref(tr.SerialNumber) != "SN-1" {
+		t.Fatalf("sukses: %+v", tr)
+	}
+	event(tr, id, "FAILED") // kabar terlambat tidak mengubah pesanan sukses
+	if e.tx(t, id).DigiflazzStatus != "success" {
+		t.Fatal("status sukses berubah")
+	}
+
+	// Gagal lalu dikirim ulang admin: external_id harus baru.
+	id, tr = order()
+	event(tr, id, "FAILED")
+	if tr = e.tx(t, id); deref(tr.LastErrorCode) != "AP_FAILED" || tr.NextRetryAt != nil {
+		t.Fatalf("gagal: %+v", tr)
+	}
+	if err := e.svc.ProcessTopup(ctx, tr.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := ap.last(); n != 2 {
+		t.Fatal("pesanan gagal tidak boleh dikirim ulang sendiri")
+	}
+	if _, ok, err := e.svc.ForceRetry(ctx, tr.ID); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if n, ext := ap.last(); n != 3 || ext != id+"-1" {
+		t.Fatalf("external_id baru: %d %q", n, ext)
+	}
+
+	// Saldo AidiPay kurang: dijadwalkan ulang, bukan digagalkan.
+	ap.mu.Lock()
+	ap.code = 402
+	ap.mu.Unlock()
+	id, tr = order()
+	if deref(tr.LastErrorCode) != "INSUFF" || tr.NextRetryAt == nil || tr.DigiflazzStatus != "pending" {
+		t.Fatalf("saldo kurang: %+v", tr)
+	}
+}
+
+func TestAidiPaySyncMethods(t *testing.T) {
+	e, _ := setupAidiPayToko(t)
+	e.seed(t)
+	ctx := context.Background()
+	admin, _ := adminClient(t, e)
+	admin.Post("/admin/payment-method/sync-aidipay", nil).AssertRedirect("/admin/payment-method")
+	methods := database.For[models.PaymentMethod](e.app.DB)
+	bri, err := methods.Where("code", "bri").First(ctx)
+	if err != nil || bri.Type != "bank_transfer" || bri.NominalFee != 4250 || !bri.IsActive {
+		t.Fatalf("channel baru: %+v %v", bri, err)
+	}
+	qris, err := database.For[models.PaymentMethod](e.app.DB).Where("code", "qris").First(ctx)
+	if err != nil || qris.IsActive {
+		t.Fatalf("metode di luar AidiPay harus nonaktif: %+v %v", qris, err)
+	}
+}

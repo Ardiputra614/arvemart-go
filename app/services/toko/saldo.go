@@ -75,6 +75,7 @@ func (s *Service) tulisSaldoVIP(ctx context.Context, profilID int64, saldo float
 			WhereIn("digiflazz_status", "pending", "processing").
 			Where("created_at", ">", s.Now().UTC().Add(-holdPaid)).
 			WhereRaw("last_error_code IS NULL OR last_error_code NOT IN (?, ?)", CodeVIPPending, CodeVIPCheck).
+			Where("provider", "!=", ProviderAidiPay).
 			Sum(ctx, "purchase_price")
 		if err != nil {
 			return err
