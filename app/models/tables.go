@@ -393,6 +393,7 @@ type Provider struct {
 	IsActive    bool    `db:"is_active" json:"is_active"`
 	ApiURL      string  `db:"api_url" json:"api_url"`
 	Config      *string `db:"config" json:"config"`
+	Priority    int     `db:"priority" json:"priority"` // 1 = utama, 2 = cadangan
 }
 
 // TableName memakai nama tabel lama.
@@ -402,32 +403,34 @@ func (Provider) TableName() string { return "providers" }
 type Transaction struct {
 	database.Model
 	database.SoftDeletes
-	UserID                *int64     `db:"user_id" json:"user_id"`
-	ProductID             *int64     `db:"product_id" json:"product_id"`
-	ProductName           *string    `db:"product_name" json:"product_name"`
-	ProductType           *string    `db:"product_type" json:"product_type"`
-	CustomerNo            string     `db:"customer_no" json:"customer_no"`
-	BuyerSKUCode          string     `db:"buyer_sku_code" json:"buyer_sku_code"`
-	OrderID               string     `db:"order_id" json:"order_id"`
-	TransactionID         *string    `db:"transaction_id" json:"transaction_id"`
-	GrossAmount           float64    `db:"gross_amount" json:"gross_amount"`
-	SellingPrice          float64    `db:"selling_price" json:"selling_price"`
-	PurchasePrice         float64    `db:"purchase_price" json:"purchase_price"`
-	PaymentType           *string    `db:"payment_type" json:"payment_type"`
-	PaymentMethodName     *string    `db:"payment_method_name" json:"payment_method_name"`
-	PaymentMethodCode     *string    `db:"payment_method_code" json:"payment_method_code"`
-	PaymentStatus         string     `db:"payment_status" json:"payment_status"`
-	DigiflazzStatus       string     `db:"digiflazz_status" json:"digiflazz_status"`
-	StatusMessage         *string    `db:"status_message" json:"status_message"`
-	Quantity              int        `db:"quantity" json:"quantity"`
-	PartialCount          *int       `db:"partial_count" json:"partial_count"`
-	PartialRemain         *int       `db:"partial_remain" json:"partial_remain"`
-	PartialNotifiedAt     *time.Time `db:"partial_notified_at" json:"partial_notified_at"`
-	RefID                 *string    `db:"ref_id" json:"ref_id"`
-	SerialNumber          *string    `db:"serial_number" json:"serial_number"`
-	CustomerName          *string    `db:"customer_name" json:"customer_name"`
-	WaPembeli             string     `db:"wa_pembeli" json:"wa_pembeli"`
-	Email                 *string    `db:"email" json:"email"`
+	UserID            *int64     `db:"user_id" json:"user_id"`
+	ProductID         *int64     `db:"product_id" json:"product_id"`
+	ProductName       *string    `db:"product_name" json:"product_name"`
+	ProductType       *string    `db:"product_type" json:"product_type"`
+	CustomerNo        string     `db:"customer_no" json:"customer_no"`
+	BuyerSKUCode      string     `db:"buyer_sku_code" json:"buyer_sku_code"`
+	OrderID           string     `db:"order_id" json:"order_id"`
+	TransactionID     *string    `db:"transaction_id" json:"transaction_id"`
+	GrossAmount       float64    `db:"gross_amount" json:"gross_amount"`
+	SellingPrice      float64    `db:"selling_price" json:"selling_price"`
+	PurchasePrice     float64    `db:"purchase_price" json:"purchase_price"`
+	PaymentType       *string    `db:"payment_type" json:"payment_type"`
+	PaymentMethodName *string    `db:"payment_method_name" json:"payment_method_name"`
+	PaymentMethodCode *string    `db:"payment_method_code" json:"payment_method_code"`
+	PaymentStatus     string     `db:"payment_status" json:"payment_status"`
+	DigiflazzStatus   string     `db:"digiflazz_status" json:"digiflazz_status"`
+	StatusMessage     *string    `db:"status_message" json:"status_message"`
+	Quantity          int        `db:"quantity" json:"quantity"`
+	PartialCount      *int       `db:"partial_count" json:"partial_count"`
+	PartialRemain     *int       `db:"partial_remain" json:"partial_remain"`
+	PartialNotifiedAt *time.Time `db:"partial_notified_at" json:"partial_notified_at"`
+	RefID             *string    `db:"ref_id" json:"ref_id"`
+	SerialNumber      *string    `db:"serial_number" json:"serial_number"`
+	CustomerName      *string    `db:"customer_name" json:"customer_name"`
+	WaPembeli         string     `db:"wa_pembeli" json:"wa_pembeli"`
+	Email             *string    `db:"email" json:"email"`
+	// ProviderFallback: provider yang sudah menolak sebelum dialihkan, atau "unsure".
+	ProviderFallback      *string    `db:"provider_fallback" json:"provider_fallback"`
 	DigiflazzRequest      *string    `db:"digiflazz_request" json:"digiflazz_request"`
 	DigiflazzResponse     *string    `db:"digiflazz_response" json:"digiflazz_response"`
 	DigiflazzCallback     *string    `db:"digiflazz_callback" json:"digiflazz_callback"`

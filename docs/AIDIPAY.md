@@ -50,6 +50,20 @@ Cek nickname sebelum bayar tetap lewat VIP Reseller, juga untuk game yang dikiri
 
 Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesanan sebelum dibayar kalau saldo itu habis: pesanan dicoba ulang, dan admin diberi tahu setelah batas retry.
 
+## Provider utama dan cadangan
+
+Berlaku untuk pulsa, data, token PLN dan game (bukan tagihan dan sosmed).
+
+1. Admin > Provider: isi **Urutan** pada `vipreseller` dan `aidipay` (1 = utama, 2 = cadangan). Selama 0, AidiPay dulu lalu VIP.
+2. Admin > Product: pada produk yang dijual, isi **Provider cadangan** dan **SKU cadangan** (kode produk yang sama di provider lain, lihat daftar produk; AidiPay diawali `AP-`). Cukup di salah satu dari dua produk, yaitu yang tampil di toko; hubungkan hanya satu ke layanan.
+3. **Prioritas provider** di produk mengalahkan urutan menu; kosong = ikut menu.
+
+Pesanan dialihkan paling banyak sekali, dan hanya bila provider pertama pasti menolak (saldo kurang, produk ditolak, status gagal). Kalau hasilnya belum jelas (pending, timeout, error server), pesanan ditunggu dan **tidak pernah** dikirim ke provider lain, supaya pembeli tidak terisi dua kali. Cadangan dilewati bila produknya tidak aktif, provider-nya dimatikan, atau modalnya lebih mahal dari harga jual. Kalau saldo VIP tidak cukup saat memesan dan cadangannya AidiPay, pesanan langsung lewat AidiPay. Produk utama yang sudah ditandai gangguan tetap tampil tidak tersedia di toko.
+
+## Saldo
+
+Admin > Profil Aplikasi menampilkan **Saldo VIP-Reseller** dan **Saldo AidiPay** terpisah, masing-masing dengan tombol sinkron, dan disamakan otomatis tiap 10 menit. API aplikasi admin mengirim `saldo_aidipay`. Notifikasi HP "saldo menipis" masih untuk saldo VIP saja. Bentuk jawaban cek saldo AidiPay tidak ada di dokumentasinya, jadi perlu dicek di sandbox.
+
 ## Belum didukung
 
 - Sosmed: tetap lewat VIP Reseller.

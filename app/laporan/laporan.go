@@ -283,6 +283,7 @@ func (r *Ringkasan) AlasanGagal(n int) []Alasan {
 type Saldo struct {
 	Saldo     int64     `json:"saldo"`
 	SaldoVip  int64     `json:"saldo_vip"`
+	AidiPay   int64     `json:"saldo_aidipay"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -295,7 +296,7 @@ func SaldoProvider(ctx context.Context, db *database.DB) (Saldo, error) {
 	if err != nil {
 		return Saldo{}, err
 	}
-	return Saldo{Saldo: bulat(p.Saldo), SaldoVip: bulat(p.SaldoVip), UpdatedAt: p.UpdatedAt}, nil
+	return Saldo{Saldo: bulat(p.Saldo), SaldoVip: bulat(p.SaldoVip), AidiPay: bulat(p.SaldoAidiPay), UpdatedAt: p.UpdatedAt}, nil
 }
 
 func bulat(f float64) int64 {

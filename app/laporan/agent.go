@@ -218,7 +218,7 @@ var laporanTarik = map[string]pembuat{
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"saldo": s.Saldo, "saldo_vip": s.SaldoVip, "updated_at": s.UpdatedAt}, nil
+		return map[string]any{"saldo": s.Saldo, "saldo_vip": s.SaldoVip, "saldo_aidipay": s.AidiPay, "updated_at": s.UpdatedAt}, nil
 	},
 }
 
@@ -280,7 +280,7 @@ func Muatan(ctx context.Context, db *database.DB, hari time.Time) (map[string]an
 			"categories":      Urut(r.Kategori),
 			"top_products":    r.ProdukTerlaris(10),
 			"failed_reasons":  r.AlasanGagal(10),
-			"balance":         map[string]int64{"saldo": saldo.Saldo, "saldo_vip": saldo.SaldoVip},
+			"balance":         map[string]int64{"saldo": saldo.Saldo, "saldo_vip": saldo.SaldoVip, "saldo_aidipay": saldo.AidiPay},
 		},
 	}, nil
 }

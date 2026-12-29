@@ -101,6 +101,7 @@ type Quote struct {
 	VoucherCode  string
 	voucherFound *models.Voucher
 	Bill         *aidipay.Bill // hanya tagihan AidiPay
+	Rute         *rute         // provider yang dipakai
 }
 
 // hargaTagihan mengisi harga tagihan AidiPay dari cek tagihan saat itu juga;
@@ -268,7 +269,8 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	}
 	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
 	// lagi, terkunci, saat transaksi disimpan.
-	if q.Product.Provider != ProviderAidiPay {
+	s.pilihRute(ctx, &q)
+	if q.provider() != ProviderAidiPay {
 		if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
 			return Order{}, err
 		}
@@ -417,6 +419,7 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	if err := s.hargaTagihan(ctx, &q, b); err != nil {
 		return models.Transaction{}, err
 	}
+	s.pilihRute(ctx, &q)
 	q.Fee = math.Max(0, b.Num("fee"))
 	q.AppFee = math.Max(0, b.Num("application_fee"))
 	q.Gross = q.Selling + q.Fee + q.AppFee
@@ -461,11 +464,12 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 		GrossAmount: q.Gross, SellingPrice: q.Selling, PurchasePrice: q.Purchase,
 		DigiflazzStatus: "pending", WaPembeli: b.Str("wa_pembeli"), Email: strPtr(b.Str("email")),
 		CustomerName: strPtr(b.Str("customer_name")), Fee: q.Fee, MerchantFee: q.Fee, ApplicationFee: q.AppFee,
-		ProviderName: strPtr("VIPayment"), Provider: "vipreseller", Profit: &profit,
+		Profit:      &profit,
 		VoucherCode: strPtr(q.VoucherCode), VoucherDiscount: q.Discount,
 	}
-	if p.Provider == ProviderAidiPay {
-		t.Provider, t.ProviderName = ProviderAidiPay, strPtr("AidiPay")
+	t.Provider, t.ProviderName = q.provider(), strPtr(namaProvider(q.provider()))
+	if q.Rute != nil {
+		t.BuyerSKUCode, t.ProductType = q.Rute.SKU, strPtr(q.Rute.ProductType)
 	}
 	if q.Bill != nil {
 		if q.Bill.Name != "" {

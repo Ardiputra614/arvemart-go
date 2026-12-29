@@ -6,7 +6,7 @@
 </div>
 {{with .Error}}<div class="adm-alert" role="alert">{{.}}</div>{{end}}
 
-<div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+<div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
   <div class="adm-stat flex items-center justify-between gap-3">
     <div><p class="text-sm text-gray-500">Saldo</p><p class="text-2xl font-bold">{{rp .P.Saldo}}</p></div>
     <form method="post" action="/admin/profil-aplikasi/saldo/sync">{{csrf_field .}}<button class="adm-btn adm-btn-plain">Sinkron Saldo</button></form>
@@ -14,6 +14,10 @@
   <div class="adm-stat flex items-center justify-between gap-3">
     <div><p class="text-sm text-gray-500">Saldo VIP-Reseller</p><p class="text-2xl font-bold">{{rp .P.SaldoVip}}</p>{{if .Ditahan}}<p class="m-0 text-xs text-gray-500">Ditahan pesanan berjalan: {{rp .Ditahan}}</p>{{end}}</div>
     <form method="post" action="/admin/profil-aplikasi/saldo/sync-vip">{{csrf_field .}}<button class="adm-btn adm-btn-ok">Sinkron Saldo VIP</button></form>
+  </div>
+  <div class="adm-stat flex items-center justify-between gap-3">
+    <div><p class="text-sm text-gray-500">Saldo AidiPay</p><p class="text-2xl font-bold">{{rp .P.SaldoAidiPay}}</p></div>
+    <form method="post" action="/admin/profil-aplikasi/saldo/sync-aidipay">{{csrf_field .}}<button class="adm-btn adm-btn-ok">Sinkron Saldo AidiPay</button></form>
   </div>
 </div>
 

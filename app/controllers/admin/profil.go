@@ -265,6 +265,15 @@ func (a *Admin) syncSaldo(vipOnly bool) Op {
 	}
 }
 
+func (a *Admin) syncSaldoAidiPay(c *web.Context, _ *Input) (Out, error) {
+	saldo, err := a.Svc.SyncSaldoAidiPay(c.Context())
+	if err != nil {
+		return Out{}, fail(http.StatusBadGateway, "Gagal sinkronisasi saldo AidiPay: "+err.Error())
+	}
+	a.audit(c, AuditSettingsUpdated, "profil_aplikasi", "saldo", nil, saldo, web.Map{"provider": toko.ProviderAidiPay})
+	return Out{Message: "Saldo AidiPay berhasil disinkronkan", NoData: true, Extra: web.Map{"balance": saldo}}, nil
+}
+
 func (a *Admin) ProfilPage(c *web.Context) error {
 	f, err := a.profilForm(c)
 	if err != nil {

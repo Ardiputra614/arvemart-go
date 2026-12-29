@@ -216,10 +216,10 @@ func (s *Service) apSend(ctx context.Context, t models.Transaction, r apRequest)
 
 // isPLNToken: token PLN prabayar, yang bisa mewajibkan bill_amount.
 func (s *Service) isPLNToken(ctx context.Context, t models.Transaction) bool {
-	if t.ProductID == nil || deref(t.ProductType) != SyncPrepaid {
+	if deref(t.ProductType) != SyncPrepaid {
 		return false
 	}
-	p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID)
+	p, err := database.For[models.Product](s.DB).Where("buyer_sku_code", t.BuyerSKUCode).First(ctx)
 	return err == nil && p.Category == "PLN"
 }
 
@@ -275,12 +275,27 @@ func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error 
 			return err
 		}
 	}
+	// Callback bisa mendahului jawaban ini dan sudah mengalihkan pesanan.
+	if now, lerr := s.Load(ctx, id); lerr != nil || now.Provider != ProviderAidiPay {
+		return lerr
+	}
 	switch {
-	case aidipay.Rejected(err):
-		return s.handleFailed(ctx, id, codeAPFailed, err.Error())
-	case aidipay.NoBalance(err):
-		return s.handleError(ctx, id, "INSUFF", "Saldo AidiPay tidak cukup")
+	case aidipay.Rejected(err) || aidipay.NoBalance(err):
+		why := err.Error()
+		if aidipay.NoBalance(err) {
+			why = "Saldo AidiPay tidak cukup"
+		}
+		if ok, ferr := s.pindahCadangan(ctx, id, why, false); ok || ferr != nil {
+			return ferr
+		}
+		if aidipay.NoBalance(err) {
+			return s.handleError(ctx, id, "INSUFF", why)
+		}
+		return s.handleFailed(ctx, id, codeAPFailed, why)
 	case err != nil:
+		if err := s.tandaiRagu(ctx, id); err != nil {
+			return err
+		}
 		// Hasil tidak diketahui: aman dikirim ulang dengan external_id yang
 		// sama. Bila terus gagal, admin yang mengecek; jangan dianggap gagal.
 		if t.RetryCount+1 >= MaxRetries {
@@ -296,6 +311,9 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 	t, err := s.Load(ctx, id)
 	if err != nil {
 		return err
+	}
+	if t.Provider != ProviderAidiPay {
+		return nil // sudah dialihkan ke provider lain
 	}
 	status := strings.ToUpper(res.Status)
 	// Sudah selesai (misalnya callback mendahului jawaban TopUp): tidak diubah.
@@ -325,6 +343,9 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 		}
 		if msg == "" {
 			msg = "Pesanan digagalkan AidiPay"
+		}
+		if ok, err := s.pindahCadangan(ctx, id, msg, true); ok || err != nil {
+			return err
 		}
 		return s.handleFailed(ctx, id, codeAPFailed, msg)
 	}

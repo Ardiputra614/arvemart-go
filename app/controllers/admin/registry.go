@@ -33,7 +33,7 @@ func (a *Admin) ops() map[string]Op {
 		"writerCreate": a.writerCreate, "writerUpdate": a.writerUpdate,
 		"setOrderStatus": a.setOrderStatus, "recheckPayment": a.recheckPayment, "markRefunded": a.markRefunded, "askBuyer": a.askBuyer,
 		"createProfil": a.createProfil, "updateProfil": a.updateProfil,
-		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true),
+		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true), "syncSaldoAidiPay": a.syncSaldoAidiPay,
 		"shrinkImages": a.shrinkImages, "restoreImages": a.restoreImages,
 		"appToggleProduct": a.appToggleProduct,
 		"appUpdateMargin":  a.appUpdateMargin,

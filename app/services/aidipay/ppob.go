@@ -16,6 +16,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Ardiputra614/arves-go/packages/payment"
@@ -148,6 +149,32 @@ func (c Client) PLNBillAmount(ctx context.Context, code string) (int64, error) {
 		}
 	}
 	return 0, nil
+}
+
+// Balance adalah saldo merchant di AidiPay. Bentuk jawabannya tidak
+// didokumentasikan, jadi angka dicari di nama yang lazim.
+func (c Client) Balance(ctx context.Context) (float64, error) {
+	var d any
+	if _, err := c.call(ctx, http.MethodGet, "/v1.0/ppob/balance", nil, &d); err != nil {
+		return 0, err
+	}
+	if m, ok := d.(map[string]any); ok {
+		for _, k := range []string{"balance", "saldo", "available_balance", "amount"} {
+			if v, ok := m[k]; ok {
+				d = v
+				break
+			}
+		}
+	}
+	switch v := d.(type) {
+	case float64:
+		return v, nil
+	case string:
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f, nil
+		}
+	}
+	return 0, errors.New("jawaban saldo AidiPay tidak terbaca")
 }
 
 // Products mengambil semua produk PPOB aktif.

@@ -87,8 +87,12 @@ func providerValues(in *Input) (map[string]any, error) {
 	if in.Has("is_active") {
 		active = in.Truthy("is_active", true)
 	}
-	return map[string]any{"name": name, "display_name": in.Str("display_name"), "is_active": active,
-		"api_url": in.Str("api_url"), "config": config}, nil
+	vals := map[string]any{"name": name, "display_name": in.Str("display_name"), "is_active": active,
+		"api_url": in.Str("api_url"), "config": config}
+	if in.Has("priority") {
+		vals["priority"] = max(0, int(in.Num("priority")))
+	}
+	return vals, nil
 }
 
 func (a *Admin) createProvider(c *web.Context, in *Input) (Out, error) {
@@ -105,6 +109,7 @@ func (a *Admin) createProvider(c *web.Context, in *Input) (Out, error) {
 	cfg := vals["config"].(string)
 	p := models.Provider{Name: vals["name"].(string), DisplayName: vals["display_name"].(string), IsActive: vals["is_active"].(bool),
 		ApiURL: vals["api_url"].(string), Config: &cfg}
+	p.Priority, _ = vals["priority"].(int)
 	if err := a.providers().Create(c.Context(), &p); err != nil {
 		return Out{}, err
 	}
