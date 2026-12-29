@@ -40,6 +40,15 @@ func TestAidiPayVA(t *testing.T) {
 		t.Fatalf("body %s", f.raw)
 	}
 
+	// The API refuses a VA without customerNo: 3 to 14 digits, new every time.
+	no, _ := f.body["customerNo"].(string)
+	if _, err := strconv.ParseUint(no, 10, 64); err != nil || len(no) != 11 {
+		t.Fatalf("customerNo %q", no)
+	}
+	if _, err := a.Create(ctx, Order{ID: "INV-1b", Amount: 150000, Method: "BANK_BRI"}); err != nil || f.body["customerNo"] == no {
+		t.Fatalf("customerNo must differ: %v %v", f.body["customerNo"], err)
+	}
+
 	f.answers["POST /v1.0/transfer-va/inquiry-va"] = `200 {"responseCode":"2002600","virtualAccountData":{"virtualAccountNo":"   88899123","totalAmount":{"value":"150000.00"},"paidAmount":{"value":"150000.00"},"paymentFlagStatus":"00","trxDateTime":"2030-01-01T21:00:00+07:00"}}`
 	s, err := a.Status(ctx, Ref{OrderID: "INV-1", ID: p.ID})
 	if err != nil || s.State != Paid || !s.Covers(150000) || s.OrderID != "INV-1" || s.PaidAt == nil {

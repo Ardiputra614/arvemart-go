@@ -23,7 +23,7 @@ Sandbox dipakai sampai `AIDIPAY_IS_PRODUCTION=true`. Production perlu persetujua
 1. `PAYMENT_GATEWAY=aidipay`.
 2. Admin > Payment Method > **Samakan dengan AidiPay**. Metode yang tidak aktif di project AidiPay dinonaktifkan, termasuk gerai (Alfamart, Indomaret) yang belum didukung.
 
-VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO butuh nomor WhatsApp pembeli. Status selalu dicek ulang ke AidiPay sebelum pesanan dianggap lunas.
+VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO butuh nomor WhatsApp pembeli. Status selalu dicek ulang ke AidiPay sebelum pesanan dianggap lunas. Untuk VA, toko mengirim `customerNo` 11 angka acak per tagihan: dokumentasi AidiPay menyebutnya opsional, tetapi API-nya menolak tanpa itu.
 
 Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesanan lama tetap selesai lewat gateway yang membuatnya, jadi jangan hapus kunci gateway lama selama masih ada pesanannya.
 
@@ -58,7 +58,7 @@ Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesana
 
 Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e-wallet dan game (bukan tagihan dan sosmed).
 
-**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
+**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
 
 **Satu barang tampil sekali.** Produk AidiPay dengan operator dan nominal yang sama dengan produk VIP di layanan itu tidak ditampilkan terpisah, juga sebelum dipasangkan.
 
