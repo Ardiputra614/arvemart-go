@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -146,8 +147,14 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 				Expired          string `json:"expiredDate"`
 			} `json:"virtualAccountData"`
 		}
+		// AidiPay's docs say customerNo is optional for a closed VA, but the API
+		// refuses a request without it.
+		no, err := vaCustomerNo()
+		if err != nil {
+			return Payment{}, err
+		}
 		raw, err := a.call(ctx, http.MethodPost, "/v1.0/transfer-va/create-va", map[string]any{
-			"virtualAccountName": aidipayName(o.Name), "trxId": o.ID, "totalAmount": rupiah(o.Amount),
+			"customerNo": no, "virtualAccountName": aidipayName(o.Name), "trxId": o.ID, "totalAmount": rupiah(o.Amount),
 			"virtualAccountTrxType": "c", "expiredDate": until, "additionalInfo": map[string]any{"channel": bank},
 		}, &d)
 		if err != nil {
@@ -157,7 +164,7 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 		if strings.TrimSpace(v.Number) == "" {
 			return Payment{}, &Refused{Gateway: "AidiPay", Message: "the answer has no virtual account number"}
 		}
-		p.ID = strings.Join([]string{"va", v.PartnerServiceID, v.CustomerNo, v.Number}, "|")
+		p.ID = strings.Join([]string{"va", v.PartnerServiceID, or(v.CustomerNo, no), v.Number}, "|")
 		p.Code, p.Raw = strings.TrimSpace(v.Number), raw
 		if t := clock(v.Expired); t != nil {
 			p.ExpiresAt = t
@@ -217,6 +224,16 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 		p.ExpiresAt = &t
 	}
 	return p, nil
+}
+
+// vaCustomerNo is the random 11 digit end of a new virtual account number. It
+// differs for every payment, because a number that is still open is refused.
+func vaCustomerNo() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(90_000_000_000))
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(n.Int64()+10_000_000_000, 10), nil
 }
 
 const aidipayDate = "2006-01-02T15:04:05-07:00"
@@ -384,7 +401,9 @@ func (a *AidiPay) Notice(r *http.Request, body []byte) (Ref, error) {
 	if n.Number != "" && n.TrxID != "" {
 		return Ref{OrderID: n.TrxID, ID: strings.Join([]string{"va", n.PartnerServiceID, n.CustomerNo, n.Number}, "|")}, nil
 	}
-	if own := or(n.External, n.MerchantRef); n.Order == "" && own != "" && n.Status != "" {
+	// A notice of AidiPay's own shape may come without the order's number
+	// (seen with QRIS); Ref.OrderID is then empty and Ref.ID finds the order.
+	if own := or(n.External, n.MerchantRef); n.Order == "" && (own != "" || n.Own != "") && n.Status != "" {
 		ref := Ref{OrderID: own}
 		switch x := n.Extra; {
 		case n.Kind == "QRIS" && n.Own != "":
@@ -393,6 +412,8 @@ func (a *AidiPay) Notice(r *http.Request, body []byte) (Ref, error) {
 			ref.ID = "ew|" + n.Own
 		case x.PartnerServiceID != "" && x.CustomerNo != "" && x.Number != "":
 			ref.ID = strings.Join([]string{"va", x.PartnerServiceID, x.CustomerNo, x.Number}, "|")
+		case n.Own != "":
+			ref.ID = "ref|" + n.Own
 		}
 		return ref, nil
 	}
@@ -470,7 +491,7 @@ func (a *AidiPay) call(ctx context.Context, method, path string, body, out any) 
 		return nil, ErrNotFound
 	}
 	if bad || code >= 300 || (e.Code != "" && !strings.HasPrefix(e.Code, "20")) || e.Status == "error" {
-		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: or(e.Message, e.Text)}
+		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: or(e.Message, e.Text), Body: cut(string(raw), 500)}
 	}
 	if json.Unmarshal(raw, out) != nil {
 		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: "the answer could not be read"}

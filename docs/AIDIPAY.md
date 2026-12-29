@@ -23,7 +23,7 @@ Sandbox dipakai sampai `AIDIPAY_IS_PRODUCTION=true`. Production perlu persetujua
 1. `PAYMENT_GATEWAY=aidipay`.
 2. Admin > Payment Method > **Samakan dengan AidiPay**. Metode yang tidak aktif di project AidiPay dinonaktifkan, termasuk gerai (Alfamart, Indomaret) yang belum didukung.
 
-VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO butuh nomor WhatsApp pembeli. Status selalu dicek ulang ke AidiPay sebelum pesanan dianggap lunas.
+VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO butuh nomor WhatsApp pembeli. Status dicek ulang ke AidiPay sebelum pesanan dianggap lunas. Pengecualian: callback `PAID` bertanda tangan benar (format AidiPay) yang nomor referensi/VA dan nominalnya persis milik pesanan tetap melunasi walau cek status belum membenarkan. Karena itu jaga `AIDIPAY_WEBHOOK_SECRET`; kalau bocor, ganti di dashboard AidiPay. Untuk VA, toko mengirim `customerNo` 11 angka acak per tagihan: dokumentasi AidiPay menyebutnya opsional, tetapi API-nya menolak tanpa itu.
 
 Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesanan lama tetap selesai lewat gateway yang membuatnya, jadi jangan hapus kunci gateway lama selama masih ada pesanannya.
 
@@ -66,7 +66,11 @@ Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesana
 
 Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e-wallet dan game (bukan tagihan dan sosmed).
 
-**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
+**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
+
+**Satu barang tampil sekali.** Produk AidiPay dengan operator dan nominal yang sama dengan produk VIP di layanan itu tidak ditampilkan terpisah, juga sebelum dipasangkan.
+
+**Layanan beda ejaan.** "Buat otomatis dari produk" memakai layanan yang sudah ada walau ejaannya lain. Yang terlanjur dobel (misalnya "Shopee Pay" dan "ShopeePay") digabung lewat Admin > Service > **Gabungkan layanan sejenis**; layanan yang lebih sering dilihat atau lebih dulu dibuat yang dipertahankan, dan bisa dibatalkan dengan **Pisahkan lagi**.
 
 **Pasang manual.** Admin > Product: pada produk yang dijual, isi **Provider cadangan** dan **SKU cadangan** (kode produk yang sama di provider lain; AidiPay diawali `AP-`). Cukup di salah satu dari dua produk, yaitu yang tampil di toko; hubungkan hanya satu ke layanan.
 
@@ -104,6 +108,15 @@ Di dashboard AidiPay, buka detail transaksinya dan lihat riwayat callback:
 - **Tidak ada percobaan:** Callback URL project belum diisi atau salah project/mode.
 - **401:** `AIDIPAY_WEBHOOK_SECRET` kosong atau tidak sama dengan Webhook Secret project itu. Di log server: `AidiPay callback: tanda tangan salah`.
 - **404 atau 419:** Callback URL salah. Isinya harus `https://DOMAIN/api/webhook/aidipay`.
+
+**Dijawab 200 tapi pesanan tetap pending:** cari `AidiPay callback` di log server.
+
+- `pesanan AidiPay tidak ditemukan`: referensi callback tidak cocok dengan pesanan mana pun.
+- `cek status AidiPay belum membenarkan`: callback PAID, tetapi API cek status menjawab lain; `dilunasi` menunjukkan apakah pesanan tetap dilunasi.
+
+**Bayar selain QRIS gagal dengan HTTP 502:** AidiPay yang gagal menjawab. Di log cari `AidiPay menolak pembayaran` (kode HTTP dan isi jawabannya). Pastikan channel-nya aktif di project AidiPay lalu tekan sync metode bayar. GoPay tidak ada di daftar channel e-wallet dokumentasi AidiPay.
+
+Untuk menyelamatkan pesanan yang sudah dibayar, tekan **Resend Callback** di detail transaksi AidiPay (pesanan yang sudah kedaluwarsa ikut dibuka lagi).
 
 Callback bertanda tangan benar selalu dijawab 200, termasuk yang bukan pesanan toko (misalnya isi saldo). Setelah dibetulkan, kirim ulang callback dari dashboard AidiPay.
 

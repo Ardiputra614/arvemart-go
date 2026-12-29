@@ -451,7 +451,7 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 			labels = append(labels, g.Label())
 		}
 		l.Buttons = append([]Action{{Label: fmt.Sprintf("Gabungkan layanan sejenis (%d)", len(labels)), URL: "/admin/services/merge", Post: true, Tone: "warn",
-			Confirm: "Gabungkan layanan game yang sama menjadi satu? " + strings.Join(labels, "; ") + ". Bisa dibatalkan dengan tombol Pisahkan lagi."}}, l.Buttons...)
+			Confirm: "Gabungkan layanan yang sama menjadi satu? " + strings.Join(labels, "; ") + ". Bisa dibatalkan dengan tombol Pisahkan lagi."}}, l.Buttons...)
 	}
 	return a.render(c, "admin/list", "Service", web.Map{"List": l})
 }
