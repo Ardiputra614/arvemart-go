@@ -55,7 +55,7 @@ func loadPriceList(ctx context.Context) ([]PriceCard, error) {
 	}
 	products, err := database.For[models.Product](database.Default()).
 		Select("id", "slug", "product_name", "price", "selling_price", "product_type", "provider", "normalized_name",
-			"buyer_sku_code", "alt_sku_code", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
+			"buyer_sku_code", "alt_sku_code", "brand", "category", "type", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
 		Where("is_active", true).OrderBy("selling_price").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err

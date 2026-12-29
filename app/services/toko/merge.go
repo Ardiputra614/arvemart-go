@@ -1,7 +1,8 @@
 package toko
 
-// Gabung layanan: layanan game yang sama tetapi terpisah per wilayah
-// ("PUBG Mobile (Indonesia)", "PUBG Mobile (Global)") dijadikan satu layanan.
+// Gabung layanan: layanan yang sama tetapi terpisah per wilayah
+// ("PUBG Mobile (Indonesia)", "PUBG Mobile (Global)") atau beda ejaan
+// ("Shopee Pay", "ShopeePay") dijadikan satu layanan.
 // Produk hanya berpindah slug; kode produk, harga dan pesanan lama tidak
 // berubah. Layanan asal dihapus sementara (soft delete) dan dicatat di
 // service_merges, jadi bisa dipisahkan lagi.
@@ -57,7 +58,7 @@ func gameName(name string) (base, region string) {
 
 func categoryKey(v string) string { return strings.ToUpper(strings.Join(strings.Fields(v), " ")) }
 
-// MergePlan mencari layanan game yang namanya sama selain wilayahnya.
+// MergePlan mencari layanan yang namanya sama selain wilayah dan ejaannya.
 func (s *Service) MergePlan(ctx context.Context) (MergePlan, error) {
 	var plan MergePlan
 	services, err := database.For[models.Service](s.DB).OrderBy("id").Get(ctx)
@@ -79,7 +80,7 @@ func (s *Service) MergePlan(ctx context.Context) (MergePlan, error) {
 			continue
 		}
 		base, _ := gameName(v.Name)
-		key := strings.ToLower(base)
+		key := KunciMerek(base)
 		if groups[key] == nil {
 			keys = append(keys, key)
 		}
@@ -126,11 +127,20 @@ func unmergeable(list []models.Service, bySlug map[string][]models.Product) stri
 		}
 		return *v.Field2Label
 	}
+	// Beda ejaan saja: kategori dan label isian ikut layanan tujuan, asalkan
+	// jumlah isiannya sama.
+	ejaan := !slices.ContainsFunc(list, func(v models.Service) bool { _, r := gameName(v.Name); return r != "" })
+	tagihan := func(v models.Service) bool {
+		return slices.ContainsFunc(bySlug[v.Slug], func(p models.Product) bool { return strings.EqualFold(p.ProductType, SyncPostpaid) })
+	}
 	for _, v := range list {
-		if v.CategoryID != first.CategoryID {
+		if tagihan(v) != tagihan(first) && len(bySlug[v.Slug]) > 0 && len(bySlug[first.Slug]) > 0 {
+			return "yang satu tagihan, yang lain isi ulang"
+		}
+		if !ejaan && v.CategoryID != first.CategoryID {
 			return "kategori tokonya berbeda"
 		}
-		if v.CustomerNoFormat != first.CustomerNoFormat || v.Field1Label != first.Field1Label || label2(v) != label2(first) {
+		if v.CustomerNoFormat != first.CustomerNoFormat || !ejaan && (v.Field1Label != first.Field1Label || label2(v) != label2(first)) {
 			return "isian akunnya berbeda"
 		}
 		// Sesudah digabung, wilayah hanya terbaca dari kategori produk.
