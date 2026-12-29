@@ -1,0 +1,12 @@
+<ul class="m-0 list-none p-0">
+  {{range .Rows}}
+  <li class="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm" data-harga-baris>
+    <span class="min-w-0 break-words text-gray-300" data-harga-produk>{{.Name}}</span>
+    <span class="flex shrink-0 flex-col items-end gap-1">
+      <span class="font-bold whitespace-nowrap text-accent">{{if .Bill}}Cek tagihan{{else}}{{rp .Price}}{{if .Unit}} / item{{end}}{{end}}</span>
+      <span class="badge {{if eq .Status "Tersedia"}}bg-green-500/20 text-green-400{{else if eq .Status "Gangguan"}}bg-yellow-500/20 text-yellow-400{{else}}bg-red-500/20 text-red-400{{end}}">{{.Status}}</span>
+    </span>
+  </li>
+  {{end}}
+</ul>
+<a href="{{.Href}}" class="block border-t border-line px-4 py-3 text-center text-sm font-bold no-underline">Pesan {{.Name}}</a>

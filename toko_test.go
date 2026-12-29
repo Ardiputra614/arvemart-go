@@ -114,9 +114,21 @@ func TestPriceListPage(t *testing.T) {
 	if _, err := database.For[models.Product](e.app.DB).Where("id", s.diamond2.ID).Update(ctx, map[string]any{"gangguan": true}); err != nil {
 		t.Fatal(err)
 	}
-	e.c.Get("/daftar-harga").AssertOK().AssertSee("Mobile Legends", "86 Diamonds", "Rp 20.000", "Token PLN",
-		"Rp 15 / item", ">Tersedia<", ">Gangguan<", ">Tidak tersedia<", `href="/mobile-legends"`, `name="q"`).
-		AssertDontSee("Layanan Mati", "VIPayment", "ML86", "19.000", `href="/daftar-harga"`)
+	// Halaman awal hanya nama layanan; produk belum ikut.
+	e.c.Get("/daftar-harga").AssertOK().AssertSee("Mobile Legends", "Token PLN", `name="q"`,
+		`data-src="/daftar-harga/layanan/mobile-legends"`, `data-src="/daftar-harga/saran"`, `href="/daftar-harga?layanan=mobile-legends#l-mobile-legends"`).
+		AssertDontSee("86 Diamonds", "Layanan Mati", `href="/daftar-harga"`)
+	e.c.Get("/daftar-harga/layanan/mobile-legends").AssertOK().AssertSee("86 Diamonds", "Rp 20.000",
+		">Tersedia<", ">Gangguan<", ">Tidak tersedia<", `href="/mobile-legends"`).
+		AssertDontSee("VIPayment", "ML86", "19.000", "<html")
+	e.c.Get("/daftar-harga/layanan/instagram-followers").AssertOK().AssertSee("Rp 15 / item")
+	e.c.Get("/daftar-harga/layanan/layanan-mati").AssertStatus(404)
+	e.c.Get("/daftar-harga/saran?q=mobile").AssertOK().AssertSee(`data-saran="mobile-legends"`, `data-produk=""`).AssertDontSee("<html")
+	e.c.Get("/daftar-harga/saran?q=86+diamonds").AssertOK().AssertSee(`data-produk="86 Diamonds"`, "Rp 20.000").
+		AssertDontSee("VIPayment", "ML86")
+	e.c.Get("/daftar-harga/saran?q=zzz").AssertOK().AssertSee("Tidak ditemukan")
+	// Tanpa JavaScript.
+	e.c.Get("/daftar-harga?layanan=mobile-legends").AssertOK().AssertSee("86 Diamonds")
 	e.c.Get("/daftar-harga?q=diamonds").AssertOK().AssertSee(`value="diamonds"`, "86 Diamonds")
 }
 
