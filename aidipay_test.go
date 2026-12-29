@@ -77,7 +77,7 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 				{"provider_code": "PLN", "category": "PLN_PASCA", "name": "PLN Pascabayar", "billing_mode": "charge", "harga_jual": 0, "is_active": true},
 				{"provider_code": "PLN20", "category": "PLN_PRA", "operator": "PLN", "name": "Token PLN 20.000", "billing_mode": "charge", "nominal": 20000, "harga_jual": 21050, "status": "normal", "is_active": true},
 				{"provider_code": "ML86", "category": "GAME", "operator": "MOBILE LEGENDS", "name": "Mobile Legends 86 Diamonds", "billing_mode": "markup", "harga_jual": 20000, "status": "normal", "is_active": true},
-				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
+				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "Cek Tagihan PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 				{"provider_code": "BPJSKES", "category": "PPOB", "operator": "BPJS", "name": "BPJS Kesehatan", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 			}})
 		case "/v1.0/ppob/pln-token":
@@ -301,6 +301,10 @@ func TestAidiPayTagihan(t *testing.T) {
 		return p
 	}
 	pdam := find("AP-PDAMSBY")
+	// Tulisan "Cek Tagihan" dari katalog tidak ikut jadi nama produk.
+	if pdam.ProductName != "PDAM Surabaya" || toko.NamaTagihan("BPJS Kesehatan (Cek Tagihan)") != "BPJS Kesehatan" || toko.NamaTagihan("Cek Tagihan") != "Cek Tagihan" {
+		t.Fatalf("nama tagihan: %q", pdam.ProductName)
+	}
 	if !toko.IsBill(pdam) || pdam.SellingPrice != 0 || pdam.Category != "PDAM" || find("AP-BPJSKES").Category != "BPJS" {
 		t.Fatalf("produk tagihan: %+v", pdam)
 	}
@@ -314,7 +318,7 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cachedata.Bust()
-	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan")
+	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan").AssertDontSee("Cek tagihan")
 
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().
 		AssertSee(`"Pa******"`, `"total":122500`, "SEP 26").AssertDontSee("Parjinah", "INQ-", "121700")

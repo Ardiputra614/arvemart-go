@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -75,6 +76,16 @@ func IsBill(p models.Product) bool {
 	return p.Provider == ProviderAidiPay && p.ProductType == SyncPostpaid
 }
 
+var tulisanCekTagihan = regexp.MustCompile(`(?i)[\s\-–|:]*[(\[]?\bcek\s+tagihan\b[)\]]?[\s\-–|:]*`)
+
+// NamaTagihan membuang tulisan "Cek Tagihan" dari nama produk tagihan.
+func NamaTagihan(name string) string {
+	if out := strings.Join(strings.Fields(tulisanCekTagihan.ReplaceAllString(name, " ")), " "); out != "" {
+		return out
+	}
+	return name
+}
+
 // TagihanDitutup: selama kunci AidiPay masih sandbox, tagihan tidak benar-benar
 // terbayar, jadi pembeli boleh mengecek tetapi belum boleh membayar. Pesanan
 // cash admin tetap bisa, untuk uji coba.
@@ -127,7 +138,7 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 		name := clip255(strings.TrimSpace(r.Name))
 		bill := billCategory(r)
 		if bill != "" {
-			cat = bill
+			cat, name = bill, NamaTagihan(name)
 		} else if r.Price <= 0 || (r.Billing != "" && r.Billing != "markup" &&
 			!(cat == "PLN" && r.Billing == "charge" && r.Nominal > 0)) {
 			cat = ""

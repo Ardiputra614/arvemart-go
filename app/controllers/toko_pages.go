@@ -225,8 +225,12 @@ func groupProducts(ps []models.Product) []ProductGroup {
 		if p.StartCutOff != p.EndCutOff {
 			cs, ce = p.StartCutOff, p.EndCutOff
 		}
+		label := p.ProductName
+		if toko.IsBill(p) {
+			label = toko.NamaTagihan(label) // produk lama yang belum disinkronkan ulang
+		}
 		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce, Note: toko.ProductNote(p.Description, p.ProductName),
-			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
+			ID: p.ID, Name: label, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p), Bill: toko.IsBill(p),
 		})
 	}
