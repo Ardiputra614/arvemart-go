@@ -68,6 +68,8 @@ Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e
 
 **Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
 
+**Provider dimatikan.** Produk provider yang dimatikan di Admin > Provider disembunyikan dari toko (halaman, API, daftar harga, tagihan), kecuali punya pasangan di provider yang aktif. Pesanan tidak pernah dikirim ke provider yang dimatikan: pesanan lunas yang belum terkirim dipindah ke pasangannya, atau diulang beberapa kali lalu ditandai gagal. Kiriman yang hasilnya belum diketahui tetap ditanyakan ke provider yang sama.
+
 **Satu barang tampil sekali.** Produk AidiPay dengan operator dan nominal yang sama dengan produk VIP di layanan itu tidak ditampilkan terpisah, juga sebelum dipasangkan.
 
 **Layanan beda ejaan.** "Buat otomatis dari produk" memakai layanan yang sudah ada walau ejaannya lain. Yang terlanjur dobel (misalnya "Shopee Pay" dan "ShopeePay") digabung lewat Admin > Service > **Gabungkan layanan sejenis**; layanan yang lebih sering dilihat atau lebih dulu dibuat yang dipertahankan, dan bisa dibatalkan dengan **Pisahkan lagi**.

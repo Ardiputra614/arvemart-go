@@ -272,7 +272,9 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	}
 	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
 	// lagi, terkunci, saat transaksi disimpan.
-	s.pilihRute(ctx, &q)
+	if err := s.pilihRute(ctx, &q); err != nil {
+		return Order{}, err
+	}
 	if q.provider() != ProviderAidiPay {
 		if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
 			return Order{}, err
@@ -422,7 +424,9 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	if err := s.hargaTagihan(ctx, &q, b); err != nil {
 		return models.Transaction{}, err
 	}
-	s.pilihRute(ctx, &q)
+	if err := s.pilihRute(ctx, &q); err != nil {
+		return models.Transaction{}, err
+	}
 	q.Fee = math.Max(0, b.Num("fee"))
 	q.AppFee = math.Max(0, b.Num("application_fee"))
 	q.Gross = q.Selling + q.Fee + q.AppFee

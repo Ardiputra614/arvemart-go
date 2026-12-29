@@ -44,7 +44,7 @@ type PriceCard struct {
 // produk). Aturannya sama dengan halaman layanan (batas harga modal, nama
 // kembar), ditambah produk yang sedang dimatikan provider supaya statusnya
 // terlihat. Produk yang dinonaktifkan admin tidak ikut.
-func loadPriceList(ctx context.Context) ([]PriceCard, error) {
+func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) {
 	svcs, err := activeServices().OrderBy("-display_priority").OrderBy("name").Get(ctx)
 	if err != nil {
 		return nil, err
@@ -55,13 +55,13 @@ func loadPriceList(ctx context.Context) ([]PriceCard, error) {
 	}
 	products, err := database.For[models.Product](database.Default()).
 		Select("id", "slug", "product_name", "price", "selling_price", "product_type", "provider", "normalized_name",
-			"buyer_sku_code", "alt_sku_code", "brand", "category", "type", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
+			"buyer_sku_code", "alt_sku_code", "alt_provider", "priority_provider", "brand", "category", "type", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
 		Where("is_active", true).OrderBy("selling_price").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	bySlug := map[string][]models.Product{}
-	for _, p := range products {
+	for _, p := range svc.Dijual(ctx, products) {
 		bySlug[p.Slug] = append(bySlug[p.Slug], p)
 	}
 	batas := models.Profil(ctx).BatasHargaModal
@@ -149,7 +149,7 @@ func filterPriceList(cards []PriceCard, q string) (out []PriceCard, found bool) 
 // layanan. Halaman ini sengaja tidak ada di menu.
 func (h TokoPages) PriceList(c *web.Context) error {
 	ctx := c.Context()
-	all, err := cachedata.Remember(ctx, "daftar-harga", func() ([]PriceCard, error) { return loadPriceList(ctx) })
+	all, err := cachedata.Remember(ctx, "daftar-harga", func() ([]PriceCard, error) { return loadPriceList(ctx, h.Svc) })
 	if err != nil {
 		return err
 	}

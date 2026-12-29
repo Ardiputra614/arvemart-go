@@ -51,7 +51,7 @@ func (a *Admin) topupData(ctx context.Context, slug string) (topupView, error) {
 	}
 	v.Service = s
 	v.Category, _ = a.categories().WithTrashed().Find(ctx, s.CategoryID)
-	if v.Products, err = controllers.ServiceProducts(ctx, slug); err != nil {
+	if v.Products, err = controllers.ServiceProducts(ctx, a.Svc, slug); err != nil {
 		return v, err
 	}
 	v.Fee = toko.ApplicationFee(models.Profil(ctx))

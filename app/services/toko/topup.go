@@ -193,6 +193,16 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		return nil
 	}
 
+	// Provider yang dimatikan tidak dikirimi: pindah ke pasangannya, atau
+	// tunggu diaktifkan lagi. Kiriman yang hasilnya belum diketahui tetap
+	// ditanyakan ke provider yang sama.
+	if dari := providerDari(t); t.ProviderTrxID == nil && deref(t.ProviderFallback) != fallbackUnsure && s.ProviderMati(ctx, dari) {
+		if ok, err := s.pindahCadangan(ctx, id, dari, "provider dinonaktifkan", false); ok || err != nil {
+			return err
+		}
+		return s.handleError(ctx, id, "PROV_OFF", "Provider sedang dinonaktifkan")
+	}
+
 	if t.ProductID != nil {
 		p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID)
 		if err == nil && p.BuyerSKUCode != t.BuyerSKUCode {

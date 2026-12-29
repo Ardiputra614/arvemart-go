@@ -327,7 +327,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		c.Status(http.StatusNotFound)
 		return page(c, "toko/not-found", seo.Meta{Title: "Layanan tidak ditemukan", NoIndex: true}, web.Map{"Message": ""})
 	}
-	products, err := ServiceProducts(ctx, slug)
+	products, err := ServiceProducts(ctx, h.Svc, slug)
 	if err != nil {
 		return err
 	}
@@ -475,7 +475,7 @@ func (h TokoPages) Order(c *web.Context) error {
 	field1 := toko.Compact(f.Field1)
 	field2 := toko.Compact(f.Field2)
 	e := validate.Errors{}
-	products, err := ServiceProducts(ctx, svc.Slug)
+	products, err := ServiceProducts(ctx, h.Svc, svc.Slug)
 	if err != nil {
 		return err
 	}

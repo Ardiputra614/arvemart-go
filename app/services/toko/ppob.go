@@ -113,6 +113,9 @@ func (s *Service) CekTagihan(ctx context.Context, p models.Product, customerNo s
 	if !client.Configured() {
 		return aidipay.Bill{}, &CheckoutError{Status: 500, Message: "Pembayaran tagihan belum tersedia"}
 	}
+	if s.ProviderMati(ctx, ProviderAidiPay) {
+		return aidipay.Bill{}, &CheckoutError{Status: 404, Message: "Tagihan ini sedang tidak tersedia"}
+	}
 	b, err := client.Inquiry(ctx, strings.TrimPrefix(p.BuyerSKUCode, aidipaySKU), customerNo)
 	var ae *aidipay.Error
 	switch {

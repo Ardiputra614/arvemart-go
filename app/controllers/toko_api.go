@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -209,17 +210,20 @@ func (h TokoAPI) Service(c *web.Context) error {
 // ServiceProducts adalah produk sebuah layanan (products.slug sama dengan
 // slug layanan) yang aktif di provider dan di admin, termurah dulu, tanpa
 // nama ganda (normalized_name atau buyer_sku_code).
-func ServiceProducts(ctx context.Context, slug string) ([]models.Product, error) {
-	return cachedata.Remember(ctx, "produk:"+slug, func() ([]models.Product, error) { return serviceProducts(ctx, slug) })
+func ServiceProducts(ctx context.Context, svc *toko.Service, slug string) ([]models.Product, error) {
+	return cachedata.Remember(ctx, "produk:"+slug, func() ([]models.Product, error) { return serviceProducts(ctx, svc, slug) })
 }
 
-func serviceProducts(ctx context.Context, slug string) ([]models.Product, error) {
+func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]models.Product, error) {
 	rows, err := database.For[models.Product](database.Default()).
 		Where("seller_product_status", true).Where("buyer_product_status", true).Where("is_active", true).
 		Where("slug", slug).OrderBy("selling_price").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
+	// Disaring sebelum kembaran dibuang, supaya pasangan yang providernya
+	// aktif tetap tampil.
+	rows = svc.Dijual(ctx, rows)
 	batas := models.Profil(ctx).BatasHargaModal
 	return produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas)), nil
 }
@@ -277,7 +281,7 @@ func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool
 
 // Products: GET /api/products/{slug}.
 func (h TokoAPI) Products(c *web.Context) error {
-	rows, err := ServiceProducts(c.Context(), c.Param("slug"))
+	rows, err := ServiceProducts(c.Context(), h.Svc, c.Param("slug"))
 	if err != nil {
 		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + errMessage(c, err)})
 	}
@@ -290,6 +294,13 @@ func (h TokoAPI) Pasca(c *web.Context) error {
 	if err != nil {
 		return c.JSON(404, web.Map{"message": "Data tidak ada"})
 	}
+	rows = slices.DeleteFunc(rows, func(p models.ProductPasca) bool {
+		provider := "vipreseller"
+		if strings.HasPrefix(p.BuyerSKUCode, "AP-") {
+			provider = toko.ProviderAidiPay
+		}
+		return h.Svc.ProviderMati(c.Context(), provider)
+	})
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
 }
 
