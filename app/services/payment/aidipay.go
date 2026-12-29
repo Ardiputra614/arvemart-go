@@ -401,7 +401,9 @@ func (a *AidiPay) Notice(r *http.Request, body []byte) (Ref, error) {
 	if n.Number != "" && n.TrxID != "" {
 		return Ref{OrderID: n.TrxID, ID: strings.Join([]string{"va", n.PartnerServiceID, n.CustomerNo, n.Number}, "|")}, nil
 	}
-	if own := or(n.External, n.MerchantRef); n.Order == "" && own != "" && n.Status != "" {
+	// A notice of AidiPay's own shape may come without the order's number
+	// (seen with QRIS); Ref.OrderID is then empty and Ref.ID finds the order.
+	if own := or(n.External, n.MerchantRef); n.Order == "" && (own != "" || n.Own != "") && n.Status != "" {
 		ref := Ref{OrderID: own}
 		switch x := n.Extra; {
 		case n.Kind == "QRIS" && n.Own != "":
@@ -410,6 +412,8 @@ func (a *AidiPay) Notice(r *http.Request, body []byte) (Ref, error) {
 			ref.ID = "ew|" + n.Own
 		case x.PartnerServiceID != "" && x.CustomerNo != "" && x.Number != "":
 			ref.ID = strings.Join([]string{"va", x.PartnerServiceID, x.CustomerNo, x.Number}, "|")
+		case n.Own != "":
+			ref.ID = "ref|" + n.Own
 		}
 		return ref, nil
 	}
@@ -487,7 +491,7 @@ func (a *AidiPay) call(ctx context.Context, method, path string, body, out any) 
 		return nil, ErrNotFound
 	}
 	if bad || code >= 300 || (e.Code != "" && !strings.HasPrefix(e.Code, "20")) || e.Status == "error" {
-		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: or(e.Message, e.Text)}
+		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: or(e.Message, e.Text), Body: cut(string(raw), 500)}
 	}
 	if json.Unmarshal(raw, out) != nil {
 		return nil, &Refused{Gateway: "AidiPay", Status: code, Message: "the answer could not be read"}

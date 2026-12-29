@@ -178,6 +178,7 @@ type Refused struct {
 	Gateway string
 	Status  int
 	Message string
+	Body    string // the start of the answer, for the server log only
 }
 
 func (e *Refused) Error() string {

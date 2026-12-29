@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"slices"
@@ -229,7 +230,11 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 	ctx := c.Context()
 	var ev struct {
 		Type string `json:"event_type"`
-		UUID string `json:"transaction_uuid"` // hanya callback format AidiPay
+		// Di bawah ini hanya ada di callback format AidiPay.
+		UUID      string  `json:"transaction_uuid"`
+		Reference string  `json:"reference_no"`
+		Status    string  `json:"status"`
+		Amount    float64 `json:"amount"`
 	}
 	_ = json.Unmarshal(raw, &ev)
 	if err := client.Verify(c.Request, raw); err != nil &&
@@ -256,10 +261,16 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 		c.Logger().Warn("AidiPay callback: tidak memuat nomor pesanan, diabaikan", "event", ev.Type)
 		return ok()
 	}
+	// Nomor pembayaran yang disebut callback: referensi atau nomor VA.
+	references := []string{ref.ID[strings.LastIndexByte(ref.ID, '|')+1:], ev.Reference, ev.UUID}
 	t, err := h.Svc.LoadOrder(ctx, ref.OrderID)
 	if err != nil || !toko.IsAidiPay(t) {
-		c.Logger().Info("AidiPay callback: pesanan AidiPay tidak ditemukan", "order", ref.OrderID)
-		return ok()
+		found := false
+		if t, found = h.Svc.AidiPayOrder(ctx, references...); !found {
+			c.Logger().Warn("AidiPay callback: pesanan AidiPay tidak ditemukan", "order", ref.OrderID, "reference", ev.Reference, "status", ev.Status)
+			return ok()
+		}
+		ref.OrderID = t.OrderID
 	}
 	// Callback format AidiPay tidak selalu membawa reference yang sama; status
 	// tetap dicek ulang dengan reference milik pesanan.
@@ -267,7 +278,20 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 		c.Logger().Warn("AidiPay callback: reference bukan milik pesanan ini", "order", ref.OrderID)
 		return jawab(400, "4000000", "Reference mismatch")
 	}
-	_, err = h.Svc.AidiPayVerify(ctx, t)
+	status, err := h.Svc.AidiPayVerify(ctx, t)
+	// Callback PAID format AidiPay yang belum dibenarkan cek status tetap
+	// melunasi, asal nomor dan nominalnya milik pesanan ini.
+	if ev.UUID != "" && strings.EqualFold(ev.Status, "PAID") && (err != nil || status == "pending") && !errors.Is(err, toko.ErrAidiPayAmount) {
+		paid, serr := h.Svc.AidiPaySettleNotice(ctx, t, int64(math.Round(ev.Amount)), raw, references...)
+		if serr != nil {
+			return serr
+		}
+		c.Logger().Warn("AidiPay callback PAID, cek status AidiPay belum membenarkan", "order", ref.OrderID,
+			"dilunasi", paid, "nominal", ev.Amount, "error", err)
+		if paid {
+			return ok()
+		}
+	}
 	switch {
 	case errors.Is(err, toko.ErrAidiPayMismatch):
 		return jawab(400, "4000000", "Reference mismatch")
