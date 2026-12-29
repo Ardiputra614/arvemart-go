@@ -921,7 +921,7 @@ func TestCekNama(t *testing.T) {
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345", "zone": "(2000)"}).
 		AssertOK().AssertSee("2000").AssertDontSee("(2000)")
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "000", "zone": "2000"}).
-		AssertOK().AssertSee(`"success":false`, "Nickname tidak ditemukan", "Data tidak ditemukan")
+		AssertOK().AssertSee(`"success":false`, "Nama akun belum bisa dicek, pastikan ID benar").AssertDontSee("Data tidak ditemukan")
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": "mobile-legends", "target": "12345"}).AssertStatus(400)
 
 	for name, want := range map[string]string{"Mobile Legends": "mobile-legends", "Free Fire MAX": "free-fire", "PUBG Mobile (Global)": "pubgm",

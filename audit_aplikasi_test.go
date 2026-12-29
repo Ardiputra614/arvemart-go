@@ -314,7 +314,7 @@ func TestAppCekAkun(t *testing.T) {
 	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "123 45", "field2": "2000"}).
 		AssertOK().AssertSee(`"success":true`, "Itacimo mobile-legends 2000")
 	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "000", "field2": "2000"}).
-		AssertOK().AssertSee(`"success":false`, "Nickname tidak ditemukan")
+		AssertOK().AssertSee(`"success":false`, "Nama akun belum bisa dicek, pastikan ID benar")
 	c.JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "12345"}).AssertStatus(400)
 	// Tanpa token ditolak.
 	arvestest.New(t, routesHandler(e.app)).JSON("POST", "/api/app/topup/mobile-legends/cek", map[string]any{"field1": "1"}).AssertStatus(419)

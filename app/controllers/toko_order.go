@@ -402,6 +402,10 @@ func (h TokoAPI) CekAkun(ctx context.Context, svc models.Service, cat *models.Ca
 	return HasilCek{Message: "Cek nama tidak tersedia untuk layanan ini", Status: 200}
 }
 
+// nickBelumDicek dipakai untuk semua kegagalan cek nama akun: penyedia sering
+// hanya menjawab "Fails", jadi pembeli tidak diberi tahu seolah ID-nya salah.
+const nickBelumDicek = "Nama akun belum bisa dicek, pastikan ID benar"
+
 func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) HasilCek {
 	// Pembeli sering menulis zone seperti di game, "(2001)"; VIP hanya
 	// menerima isinya, sama seperti saat pesanan dikirim.
@@ -437,12 +441,12 @@ func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) 
 	}
 	if err != nil && len(res.Raw) == 0 {
 		slog.Warn("[Nickname] cek VIP gagal", "error", err)
-		return fail(502, "Gagal menghubungi server provider")
+		return fail(502, nickBelumDicek)
 	}
 	name, _ := jsonValue(res.Data).(string)
 	if !res.Result || name == "" {
 		slog.Warn("[Nickname] ditolak VIP", "code", code, "message", res.Message)
-		return fail(200, "Nickname tidak ditemukan. Periksa lagi data akunnya."+jawabanPenyedia(res.Message))
+		return fail(200, nickBelumDicek)
 	}
 	var extra struct {
 		Country struct {

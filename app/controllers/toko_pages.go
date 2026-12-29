@@ -367,7 +367,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		meta.Title = svc.Name + " - Bayar Tagihan"
 		meta.Description = "Bayar tagihan " + svc.Name + " di " + profil.ApplicationName + ". " + desc
 	}
-	groups := groupProducts(products)
+	groups := groupProducts(toko.SamakanKategori(products))
 	reviews, err := serviceReviews(ctx, svc.ID)
 	if err != nil {
 		return err

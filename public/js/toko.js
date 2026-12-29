@@ -454,9 +454,9 @@
         post("/api/cek-nickname", { service: page.dataset.nick, target: t, zone: z }).then(function (j) {
           if (nickAsked !== key) return;
           if (j.success) { nick = j.nickname; showNick("Nickname: " + j.nickname + (j.region ? " (" + j.region + ")" : ""), true); }
-          else showNick(j.message || "Nickname belum bisa dicek", false);
+          else showNick(j.message || "Nama akun belum bisa dicek, pastikan ID benar", false);
           update();
-        }).catch(function () { if (nickAsked === key) { nickAsked = ""; showNick("Nickname belum bisa dicek", false); } });
+        }).catch(function () { if (nickAsked === key) { nickAsked = ""; showNick("Nama akun belum bisa dicek, pastikan ID benar", false); } });
       }, 800);
     }
 
