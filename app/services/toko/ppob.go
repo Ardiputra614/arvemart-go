@@ -157,6 +157,10 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 		cat := aidipayCategories[strings.ToUpper(r.Category)]
 		name := clip255(strings.TrimSpace(r.Name))
 		bill := billCategory(r)
+		operator := r.Operator
+		if dompet, ok := saldoDompet(name); ok && cat == "Game" {
+			cat, operator = "E-Money", dompet
+		}
 		if bill != "" {
 			cat, name = bill, NamaTagihan(name)
 		} else if r.Price <= 0 || (r.Billing != "" && r.Billing != "markup" &&
@@ -168,7 +172,7 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 			continue
 		}
 		seen[r.Code] = true
-		brand := strings.ToUpper(strings.TrimSpace(r.Operator))
+		brand := strings.ToUpper(strings.TrimSpace(operator))
 		if brand == "" {
 			brand = "-"
 		}

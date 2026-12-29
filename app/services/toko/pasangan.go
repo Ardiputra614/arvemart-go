@@ -44,6 +44,22 @@ func KunciMerek(name string) string {
 	return k
 }
 
+// saldoDompet mengenali isi saldo dompet digital dari namanya, misalnya
+// "SALDO SHOPEE PAY 20K": AidiPay menaruh sebagiannya di kategori GAME. Harus
+// memuat kata "saldo" dan selebihnya hanya nama dompet dan satu nominal, jadi
+// voucher game atau saldo driver tidak ikut.
+func saldoDompet(name string) (string, bool) {
+	if !hasWord(name, []string{"saldo"}) {
+		return "", false
+	}
+	for _, id := range []string{"dana", "ovo", "gopay", "shopeepay", "linkaja"} {
+		if _, ok := KunciBarang(models.Product{ProductType: SyncPrepaid, Brand: id, ProductName: name}); ok {
+			return strings.ToUpper(id), true
+		}
+	}
+	return "", false
+}
+
 // kataUmum boleh ada di nama produk tanpa mengubah barangnya.
 var kataUmum = []string{"pulsa", "reguler", "regular", "token", "pln", "listrik", "prabayar", "saldo", "top", "up", "topup",
 	"isi", "ulang", "e", "money", "emoney", "wallet", "ewallet", "rp", "nominal", "customer", "cust", "h2h"}

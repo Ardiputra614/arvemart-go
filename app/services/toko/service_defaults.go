@@ -380,3 +380,54 @@ func (s *Service) TidyServices(ctx context.Context) (TidyResult, error) {
 	}
 	return res, nil
 }
+
+// SamakanKategori menyamakan kategori produk VIP dan AidiPay untuk barang
+// sejenis (pulsa, data, PLN, e-wallet, game), karena keduanya menamainya beda
+// ("Umum" dan "E-Money"): tab di halaman layanan menunjukkan jenis barang,
+// bukan providernya. ps tidak diubah; yang dikembalikan salinannya.
+func SamakanKategori(ps []models.Product) []models.Product {
+	umum := func(c string) bool { c = strings.TrimSpace(c); return c == "" || strings.EqualFold(c, "Umum") }
+	type isi struct {
+		khusus              []string // kategori VIP selain "Umum"
+		umum, aidipay, nama string
+	}
+	jenis := map[string]*isi{}
+	for _, p := range ps {
+		k := kindOf(p)
+		if k == "lain" || k == "sosmed" {
+			continue
+		}
+		g := jenis[k]
+		if g == nil {
+			g = &isi{}
+			jenis[k] = g
+		}
+		switch {
+		case p.Provider == ProviderAidiPay:
+			g.aidipay = p.Category
+		case umum(p.Category):
+			g.umum = "Umum"
+		case !slices.ContainsFunc(g.khusus, func(c string) bool { return strings.EqualFold(c, p.Category) }):
+			g.khusus = append(g.khusus, p.Category)
+		}
+	}
+	for _, g := range jenis {
+		switch {
+		case g.aidipay == "" || g.umum == "" && len(g.khusus) == 0: // satu provider saja
+		case len(g.khusus) == 1:
+			g.nama = g.khusus[0]
+		case len(g.khusus) > 1: // tidak jelas cocoknya yang mana
+		case len(jenis) == 1:
+			g.nama = g.umum // satu jenis saja: tanpa tab, seperti biasa
+		default:
+			g.nama = g.aidipay
+		}
+	}
+	out := slices.Clone(ps)
+	for i, p := range out {
+		if g := jenis[kindOf(p)]; g != nil && g.nama != "" && (p.Provider == ProviderAidiPay || umum(p.Category)) {
+			out[i].Category = g.nama
+		}
+	}
+	return out
+}

@@ -58,6 +58,8 @@ Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). 
 
 Produk kategori `GAME` tersinkron sebagai **nonaktif**. Dokumentasi AidiPay menyebutnya voucher game dengan format `user_id / kode game` tanpa menjelaskan server/zona, jadi belum pasti produk mana yang top up langsung. Untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk dulu di sandbox atau dengan nominal kecil, baru aktifkan di Admin > Product. Game VIP Reseller tetap jalan.
 
+**Saldo dompet di kategori GAME.** AidiPay menaruh sebagian isi saldo e-wallet di kategori `GAME` (misalnya `SALDO SHOPEE PAY 20K`). Sync mengenalinya dari nama (kata "saldo", nama dompet dan nominal saja) dan menyimpannya sebagai `E-Money`: margin E-Money, nomor tujuan nomor HP, dan dipasangkan dengan VIP. Baris yang dulu tersimpan sebagai game dibetulkan dan diaktifkan pada sync berikutnya. Arti akhiran `H` pada kodenya (`SHOP20H`) tidak ada di dokumentasi, jadi coba satu transaksi kecil dulu.
+
 Cek nickname sebelum bayar tetap lewat VIP Reseller, juga untuk game yang dikirim lewat AidiPay: pengecekannya mengikuti nama layanan (Mobile Legends, Free Fire, PUBG Mobile, Valorant, Point Blank, Genshin Impact, Honkai Star Rail), jadi kunci VIP harus tetap terisi. Layanan berzona harus memakai dua isian.
 
 Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesanan sebelum dibayar kalau saldo itu habis: pesanan dicoba ulang, dan admin diberi tahu setelah batas retry.
