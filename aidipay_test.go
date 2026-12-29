@@ -355,6 +355,39 @@ func TestAidiPayTagihan(t *testing.T) {
 	}
 }
 
+// Game lewat AidiPay: cek nickname tetap lewat VIP, ID dan zona disambung.
+func TestAidiPayGameNickname(t *testing.T) {
+	e, ap := setupAidiPayToko(t)
+	s := e.seed(t)
+	c := pembeli(t, e)
+	ctx := context.Background()
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK {
+		t.Fatalf("sync: %+v", r)
+	}
+	if _, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "AP-ML86").
+		Update(ctx, map[string]any{"slug": s.svc.Slug, "is_active": true}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	g, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "AP-ML86").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Get("/"+s.svc.Slug).AssertOK().AssertSee("Mobile Legends 86 Diamonds", `data-nick="mobile-legends"`)
+	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": s.svc.Slug, "target": "12345", "zone": "2000"}).
+		AssertOK().AssertSee(`"success":true`, "nickname")
+	id, _ := e.mtOrder(t, c, g.ID, s.va.ID, "12345 (2000)")
+	ap.mu.Lock()
+	ap.paid[deref(e.tx(t, id).AidiPayPayCode)] = true
+	ap.mu.Unlock()
+	e.apCallback(t, "/v1.0/transfer-va/payment", vaNotice(e.tx(t, id), id), apSecret).AssertOK()
+	ap.mu.Lock()
+	defer ap.mu.Unlock()
+	if len(ap.topups) != 1 || ap.topups[0]["customer_no"] != "123452000" || ap.topups[0]["product_code"] != "ML86" || e.vip.orderCount() != 0 {
+		t.Fatalf("topup game: %v", ap.topups)
+	}
+}
+
 func TestAidiPaySyncMethods(t *testing.T) {
 	e, _ := setupAidiPayToko(t)
 	e.seed(t)

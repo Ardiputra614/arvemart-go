@@ -46,6 +46,8 @@ Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). 
 
 Produk kategori `GAME` tersinkron sebagai **nonaktif**. Dokumentasi AidiPay menyebutnya voucher game dengan format `user_id / kode game` tanpa menjelaskan server/zona, jadi belum pasti produk mana yang top up langsung. Untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk dulu di sandbox atau dengan nominal kecil, baru aktifkan di Admin > Product. Game VIP Reseller tetap jalan.
 
+Cek nickname sebelum bayar tetap lewat VIP Reseller, juga untuk game yang dikirim lewat AidiPay: pengecekannya mengikuti nama layanan (Mobile Legends, Free Fire, PUBG Mobile, Valorant, Point Blank, Genshin Impact, Honkai Star Rail), jadi kunci VIP harus tetap terisi. Layanan berzona harus memakai dua isian.
+
 Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesanan sebelum dibayar kalau saldo itu habis: pesanan dicoba ulang, dan admin diberi tahu setelah batas retry.
 
 ## Belum didukung
