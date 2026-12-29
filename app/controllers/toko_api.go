@@ -224,13 +224,26 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 	return produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas)), nil
 }
 
-// cadanganKembar adalah SKU AidiPay yang sudah jadi cadangan produk lain di
-// rows, supaya barang yang sama tidak ditampilkan dua kali.
+// cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat
+// produk provider lain di rows (cadangannya, atau operator dan nominalnya
+// sama), supaya barang yang sama tidak ditampilkan dua kali.
 func cadanganKembar(rows []models.Product, batas int64) map[string]bool {
-	kembar := map[string]bool{}
+	kembar, barang := map[string]bool{}, map[string]bool{}
 	for _, p := range rows {
-		if p.Provider != toko.ProviderAidiPay && p.AltSKUCode != nil && toko.DalamBatasModal(p, batas) {
+		if p.Provider == toko.ProviderAidiPay || !toko.DalamBatasModal(p, batas) {
+			continue
+		}
+		if p.AltSKUCode != nil {
 			kembar[*p.AltSKUCode] = true
+		}
+		// Yang gangguan tidak menutupi kembarannya yang masih bisa dibeli.
+		if k, ok := toko.KunciBarang(p); ok && !p.Gangguan {
+			barang[k] = true
+		}
+	}
+	for _, p := range rows {
+		if k, ok := toko.KunciBarang(p); ok && p.Provider == toko.ProviderAidiPay && barang[k] {
+			kembar[p.BuyerSKUCode] = true
 		}
 	}
 	return kembar

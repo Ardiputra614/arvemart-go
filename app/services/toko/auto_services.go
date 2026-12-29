@@ -62,7 +62,7 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 			continue // slug diatur admin, atau layanannya sudah dihapus
 		}
 		name := serviceName(p)
-		base := Slug(name)
+		base := KunciMerek(name)
 		if base == "" {
 			if !linked {
 				res.Skipped++
@@ -90,8 +90,8 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		if len(g.free) == 0 {
 			continue
 		}
-		slug, _, _ := strings.Cut(key, "\x00")
-		base := slug
+		base, _, _ := strings.Cut(key, "\x00")
+		slug := Slug(g.name)
 		if slices.Contains(reserved, slug) {
 			slug += "-top-up"
 		}
@@ -106,7 +106,8 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 			target = slug
 		default:
 			for _, v := range live {
-				if Slug(v.Name) == base {
+				// Ejaan lain ("Shopee Pay" dan "ShopeePay") layanan yang sama.
+				if KunciMerek(v.Name) == base {
 					target = v.Slug
 					break
 				}
@@ -114,7 +115,8 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		}
 		if target == "" {
 			// Layanan baru hanya bila ada yang bisa dibeli.
-			if isDeleted[slug] || !slices.ContainsFunc(g.free, Sellable) {
+			dihapus := slices.ContainsFunc(trashed, func(v models.Service) bool { return KunciMerek(v.Name) == base })
+			if isDeleted[slug] || dihapus || !slices.ContainsFunc(g.free, Sellable) {
 				res.Skipped += len(g.free)
 				continue
 			}
