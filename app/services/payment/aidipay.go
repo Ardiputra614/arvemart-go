@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -146,8 +147,14 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 				Expired          string `json:"expiredDate"`
 			} `json:"virtualAccountData"`
 		}
+		// AidiPay's docs say customerNo is optional for a closed VA, but the API
+		// refuses a request without it.
+		no, err := vaCustomerNo()
+		if err != nil {
+			return Payment{}, err
+		}
 		raw, err := a.call(ctx, http.MethodPost, "/v1.0/transfer-va/create-va", map[string]any{
-			"virtualAccountName": aidipayName(o.Name), "trxId": o.ID, "totalAmount": rupiah(o.Amount),
+			"customerNo": no, "virtualAccountName": aidipayName(o.Name), "trxId": o.ID, "totalAmount": rupiah(o.Amount),
 			"virtualAccountTrxType": "c", "expiredDate": until, "additionalInfo": map[string]any{"channel": bank},
 		}, &d)
 		if err != nil {
@@ -157,7 +164,7 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 		if strings.TrimSpace(v.Number) == "" {
 			return Payment{}, &Refused{Gateway: "AidiPay", Message: "the answer has no virtual account number"}
 		}
-		p.ID = strings.Join([]string{"va", v.PartnerServiceID, v.CustomerNo, v.Number}, "|")
+		p.ID = strings.Join([]string{"va", v.PartnerServiceID, or(v.CustomerNo, no), v.Number}, "|")
 		p.Code, p.Raw = strings.TrimSpace(v.Number), raw
 		if t := clock(v.Expired); t != nil {
 			p.ExpiresAt = t
@@ -217,6 +224,16 @@ func (a *AidiPay) Create(ctx context.Context, o Order) (Payment, error) {
 		p.ExpiresAt = &t
 	}
 	return p, nil
+}
+
+// vaCustomerNo is the random 11 digit end of a new virtual account number. It
+// differs for every payment, because a number that is still open is refused.
+func vaCustomerNo() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(90_000_000_000))
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(n.Int64()+10_000_000_000, 10), nil
 }
 
 const aidipayDate = "2006-01-02T15:04:05-07:00"
