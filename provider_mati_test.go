@@ -72,14 +72,14 @@ func TestProviderNonaktif(t *testing.T) {
 	if got := tampil(); got != "SP20" {
 		t.Fatal(got)
 	}
-	c.Get("/daftar-harga").AssertOK().AssertSee("Shopee Pay 20.000")
+	c.Get("/daftar-harga/layanan/shopee-pay").AssertOK().AssertSee("Shopee Pay 20.000")
 
 	// VIP mati, belum dipasangkan: kembarannya di AidiPay yang tampil.
 	toggle("vipreseller")
 	if got := tampil(); got != "AP-SP20" {
 		t.Fatal(got)
 	}
-	c.Get("/daftar-harga").AssertOK().AssertSee("SALDO SHOPEE PAY 20K").AssertDontSee("Shopee Pay 20.000")
+	c.Get("/daftar-harga/layanan/shopee-pay").AssertOK().AssertSee("SALDO SHOPEE PAY 20K").AssertDontSee("Shopee Pay 20.000")
 	c.JSON("POST", "/api/create-transaction", beli(vip)).AssertStatus(400).AssertSee("tidak tersedia")
 
 	// Dipasangkan: baris VIP tetap tampil dan dikirim lewat AidiPay.
