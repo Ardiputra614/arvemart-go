@@ -29,7 +29,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 	strict := middleware.RateLimit(20, time.Minute, nil) // inquiry, checkout, voucher
 	normal := middleware.RateLimit(120, time.Minute, nil)
 
-	// Webhook dipanggil server iPaymu, Midtrans, Tripay dan VIP Reseller, jadi
+	// Webhook dipanggil server iPaymu, Midtrans, Tripay, AidiPay dan VIP Reseller, jadi
 	// tanpa sesi dan CSRF. Tetap diterima saat mode perawatan (arves down)
 	// supaya pembayaran yang masuk tidak hilang.
 	app.Stateless(foundation.StatelessOptions{InMaintenance: true}, func(g *router.Router) {
@@ -37,6 +37,10 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Post("/api/webhook/ipaymu", api.WebhookIpaymu).Name("webhook.ipaymu")
 		g.Post("/api/webhook/midtrans", api.WebhookMidtrans).Name("webhook.midtrans")
 		g.Post("/api/webhook/tripay", api.WebhookTripay).Name("webhook.tripay")
+		g.Post("/api/webhook/aidipay", api.WebhookAidiPay).Name("webhook.aidipay")
+		for _, p := range []string{"transfer-va/payment", "qr/qr-mpm-notify", "emoney/notify"} {
+			g.Post("/api/webhook/aidipay/v1.0/"+p, api.WebhookAidiPay)
+		}
 		g.Post("/api/webhook/vipreseller", api.WebhookVIP).Name("webhook.vipreseller")
 	})
 
@@ -70,6 +74,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 			s.Use(strict)
 			s.Post("/inquiry", api.Inquiry).Name("api.inquiry")
 			s.Post("/inquiry-pln", api.InquiryPLNAPI).Name("api.inquiry-pln")
+			s.Post("/tagihan", api.Tagihan).Name("api.tagihan")
 			s.Post("/create-transaction", api.CreateTransaction).Name("api.create-transaction")
 			s.Post("/vouchers/validate", api.ValidateVoucher).Name("api.vouchers.validate")
 		})

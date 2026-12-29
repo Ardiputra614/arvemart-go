@@ -166,7 +166,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	// permintaan admin (Force Retry mengisi next_retry_at, perbaiki data
 	// mengosongkan kodenya). Callback pembayaran yang berulang tidak boleh
 	// memesan lagi.
-	if code := deref(t.LastErrorCode); (code == "VIP_FAILED" || code == "VIP_ERR") && t.NextRetryAt == nil {
+	if code := deref(t.LastErrorCode); (code == "VIP_FAILED" || code == "VIP_ERR" || code == codeAPFailed) && t.NextRetryAt == nil {
 		return nil
 	}
 	// Jawaban VIP belum diketahui: tunggu admin (lihat CodeVIPCheck).
@@ -181,7 +181,11 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	}
 
 	if t.ProductID != nil {
-		if p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID); err == nil {
+		p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID)
+		if err == nil && p.BuyerSKUCode != t.BuyerSKUCode {
+			p, err = database.For[models.Product](s.DB).Where("buyer_sku_code", t.BuyerSKUCode).First(ctx)
+		}
+		if err == nil {
 			now := s.Now().In(s.Loc)
 			if InCutoff(p.StartCutOff, p.EndCutOff, now) {
 				return s.delayForCutoff(ctx, t, p, now)
@@ -189,10 +193,19 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		}
 	}
 
+	if t.Provider == ProviderAidiPay {
+		return s.topupAidiPay(ctx, t)
+	}
+
 	if t.SaldoDebitedAt == nil {
 		if err := s.debitSaldo(ctx, t); err != nil {
 			var re *retryErr
 			if errors.As(err, &re) {
+				if re.code == "INSUFF" {
+					if ok, ferr := s.pindahCadangan(ctx, id, re.msg, false); ok || ferr != nil {
+						return ferr
+					}
+				}
 				return s.handleError(ctx, id, re.code, re.msg)
 			}
 			return err
@@ -237,6 +250,9 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		if msg == "" {
 			msg = "Pesanan ditolak VipReseller"
 		}
+		if ok, err := s.pindahCadangan(ctx, id, msg, false); ok || err != nil {
+			return err
+		}
 		return s.handleFailed(ctx, id, "VIP_FAILED", msg)
 	}
 	s.Log.Info("[JOB] pesanan diterima VIP", "order", t.OrderID, "trxid", data.TrxID, "status", data.Status)
@@ -254,6 +270,9 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	case "error":
 		if msg == "" {
 			msg = "Terjadi kesalahan saat diproses"
+		}
+		if ok, err := s.pindahCadangan(ctx, id, msg, true); ok || err != nil {
+			return err
 		}
 		return s.handleFailed(ctx, id, "VIP_ERR", msg)
 	}
@@ -355,7 +374,7 @@ func (s *Service) refundSaldo(ctx context.Context, t models.Transaction) error {
 func (s *Service) markSuccess(ctx context.Context, id int64, sn, trxID string) error {
 	vals := map[string]any{
 		"digiflazz_status": "success", "payment_status": "settlement",
-		"status_message": "Transaksi berhasil (VIP-Reseller)", "serial_number": nullable(sn),
+		"status_message": "Transaksi berhasil", "serial_number": nullable(sn),
 		"retry_count": 0, "last_error_code": nil, "next_retry_at": nil,
 	}
 	if trxID != "" {
@@ -450,6 +469,9 @@ func (s *Service) notifyAdmin(t models.Transaction, rc, msg, tg string) {
 // yang tidak dikenal. Hasilnya ditunggu lewat callback atau cek status, sama
 // seperti pesanan pending; admin diberi tahu.
 func (s *Service) handleUnknown(ctx context.Context, id int64, msg string) error {
+	if err := s.tandaiRagu(ctx, id); err != nil {
+		return err
+	}
 	if t, err := s.Load(ctx, id); err == nil {
 		s.notifyAdmin(t, "VIP_UNKNOWN", msg, "RC VIP_UNKNOWN (tidak dikenal): "+msg)
 	}
@@ -459,6 +481,9 @@ func (s *Service) handleUnknown(ctx context.Context, id int64, msg string) error
 // handleCheck: tidak diketahui apakah VIP menerima pesanan. Saldo tetap
 // terpotong, tidak ada pengiriman ulang otomatis, dan admin diminta mengecek.
 func (s *Service) handleCheck(ctx context.Context, id int64, why string) error {
+	if err := s.tandaiRagu(ctx, id); err != nil {
+		return err
+	}
 	if err := s.set(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": msgCheck,
 		"last_error_code": CodeVIPCheck, "next_retry_at": nil,
@@ -470,7 +495,11 @@ func (s *Service) handleCheck(ctx context.Context, id int64, why string) error {
 		return err
 	}
 	s.Log.Error("[JOB] hasil pesanan VIP tidak diketahui, perlu dicek admin", "order", t.OrderID, "sebab", samarkan(t, why))
-	msg := "Cek riwayat di VIP-Reseller dulu. Kalau pesanan belum masuk, tekan retry di monitor. Kalau sudah masuk, ubah statusnya di halaman transaksi. (" + why + ")"
+	nama := "VIP-Reseller"
+	if t.Provider == ProviderAidiPay {
+		nama = "AidiPay"
+	}
+	msg := "Cek riwayat di " + nama + " dulu. Kalau pesanan belum masuk, tekan retry di monitor. Kalau sudah masuk, ubah statusnya di halaman transaksi. (" + why + ")"
 	s.notifyAdmin(t, CodeVIPCheck, msg, "RC "+CodeVIPCheck+": "+msg)
 	s.PublishID(ctx, id)
 	return nil
@@ -515,7 +544,7 @@ func (s *Service) handleError(ctx context.Context, id int64, code, msg string) e
 		s.Log.Warn("[JOB] batas retry tercapai", "order", t.OrderID)
 		return s.handleFailed(ctx, id, code, fmt.Sprintf("Gagal setelah %dx retry: %s", MaxRetries, msg))
 	}
-	s.Log.Warn("[JOB] pengiriman ke VIP diulang", "order", t.OrderID, "percobaan", fmt.Sprintf("%d/%d", retry+1, MaxRetries),
+	s.Log.Warn("[JOB] pengiriman ke provider diulang", "order", t.OrderID, "percobaan", fmt.Sprintf("%d/%d", retry+1, MaxRetries),
 		"kode", code, "alasan", samarkan(t, msg), "jeda_detik", wait)
 	s.Dispatch(ctx, id, time.Duration(wait)*time.Second)
 	s.PublishID(ctx, id)
@@ -574,6 +603,9 @@ func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction,
 		if note == "" {
 			note = "Terjadi kesalahan saat diproses"
 		}
+		if ok, err := s.pindahCadangan(ctx, t.ID, note, true); ok || err != nil {
+			return err
+		}
 		return s.handleFailed(ctx, t.ID, "VIP_ERR", note)
 	}
 	return nil
@@ -602,9 +634,6 @@ func (s *Service) CheckPendingStatus(ctx context.Context) error {
 		return err
 	}
 	client := s.VIP()
-	if !client.Configured() {
-		return nil
-	}
 	now := s.Now().UTC()
 	rows, err := s.Transactions().WhereIn("digiflazz_status", "pending", "processing").
 		Where("payment_status", "settlement").Where("last_error_code", CodeVIPPending).WhereNotNull("provider_trx_id").
@@ -614,6 +643,17 @@ func (s *Service) CheckPendingStatus(ctx context.Context) error {
 		return err
 	}
 	for _, t := range rows {
+		if t.Provider == ProviderAidiPay {
+			if _, err := s.checkAidiPay(ctx, t); err != nil {
+				s.Log.Warn("[JOB] cek status AidiPay gagal", "order", t.OrderID, "error", err)
+				continue
+			}
+			_ = s.set(ctx, t.ID, map[string]any{"updated_at": s.Now().UTC()})
+			continue
+		}
+		if !client.Configured() {
+			continue
+		}
 		res, err := client.Status(ctx, deref(t.ProductType), deref(t.ProviderTrxID))
 		if err != nil || !res.Result {
 			continue
@@ -679,6 +719,26 @@ func (s *Service) ExpireOverdue(ctx context.Context) error {
 			if st != "pending" {
 				continue
 			}
+		}
+		if _, err := s.ExpireOrder(ctx, t.OrderID); err != nil {
+			return err
+		}
+	}
+	ap, err := s.Transactions().Where("payment_status", "pending").WhereNotNull("aidipay_expiry").
+		Where("aidipay_expiry", "<", now).Limit(100).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range ap {
+		st, err := s.AidiPayVerify(ctx, t)
+		if err != nil {
+			s.Log.Warn("cek AidiPay sebelum kedaluwarsa gagal", "order", t.OrderID, "error", err)
+			// Sehari lewat batas bayar: ditutup walau statusnya tak terbaca.
+			if t.AidiPayExpiry != nil && now.Sub(*t.AidiPayExpiry) < 24*time.Hour {
+				continue
+			}
+		} else if st != "pending" {
+			continue
 		}
 		if _, err := s.ExpireOrder(ctx, t.OrderID); err != nil {
 			return err

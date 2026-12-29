@@ -356,6 +356,7 @@ func (h KontenAPIController) Profil(c *web.Context) error {
 	}
 	delete(data, "saldo")
 	delete(data, "saldo_vip")
+	delete(data, "saldo_aidipay")
 	delete(data, "batas_harga_modal")
 	return c.JSON(200, web.Map{"code": 200, "data": data})
 }

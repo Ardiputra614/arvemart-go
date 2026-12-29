@@ -70,6 +70,10 @@ func (s *Service) cekSaldo(ctx context.Context, db *database.DB, butuh float64) 
 // Baris profil dikunci dulu (update tanpa perubahan), jadi pesanan yang datang
 // bersamaan antre dan melihat tahanan satu sama lain.
 func (s *Service) simpanDenganTahanan(ctx context.Context, t *models.Transaction, until time.Time) error {
+	// Pesanan AidiPay memakai saldo di AidiPay, bukan saldo VIP.
+	if t.Provider == ProviderAidiPay {
+		return database.For[models.Transaction](s.DB).Create(ctx, t)
+	}
 	u := until.UTC()
 	t.SaldoHoldUntil = &u
 	return s.DB.Transaction(ctx, func(tx *database.DB) error {
@@ -85,7 +89,7 @@ func (s *Service) simpanDenganTahanan(ctx context.Context, t *models.Transaction
 
 // batasTahan adalah akhir tahanan pesanan yang menunggu pembayaran.
 func (s *Service) batasTahan(t models.Transaction) time.Time {
-	for _, e := range []*time.Time{t.TripayExpiry, t.MidtransExpiry, t.IpaymuExpiry} {
+	for _, e := range []*time.Time{t.AidiPayExpiry, t.TripayExpiry, t.MidtransExpiry, t.IpaymuExpiry} {
 		if e != nil {
 			return e.Add(holdGrace)
 		}

@@ -10,9 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 )
 
 // Gateway pembayaran untuk pesanan baru (PAYMENT_GATEWAY). Pesanan lama tetap
@@ -22,6 +21,7 @@ const (
 	GatewayIPaymu   = "ipaymu"
 	GatewayMidtrans = "midtrans"
 	GatewayTripay   = "tripay"
+	GatewayAidiPay  = "aidipay"
 )
 
 var (
@@ -40,12 +40,12 @@ var (
 const TypeCardIntl = "kartu_internasional"
 
 // ActiveGateway adalah gateway untuk pesanan baru. PAYMENT_GATEWAY yang
-// diisi (tripay, midtrans, ipaymu) selalu dipakai. Bila kosong: Tripay bila
+// diisi (tripay, midtrans, ipaymu, aidipay) selalu dipakai. Bila kosong: Tripay bila
 // kuncinya lengkap, lalu Midtrans bila server key ada, selain itu iPaymu,
 // supaya server yang belum punya kunci Tripay tetap bisa menerima bayaran.
 func (s *Service) ActiveGateway() string {
 	switch g := strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_GATEWAY"))); g {
-	case GatewayMidtrans, GatewayTripay, GatewayIPaymu:
+	case GatewayMidtrans, GatewayTripay, GatewayIPaymu, GatewayAidiPay:
 		return g
 	}
 	switch {
@@ -80,6 +80,9 @@ func IsMidtrans(t models.Transaction) bool { return deref(t.MidtransOrderID) != 
 
 // PayVA adalah nomor VA (atau kode bayar gerai Midtrans/Tripay) pesanan.
 func PayVA(t models.Transaction) string {
+	if IsAidiPay(t) {
+		return deref(t.AidiPayPayCode)
+	}
 	if IsTripay(t) {
 		return deref(t.TripayPayCode)
 	}
@@ -91,6 +94,9 @@ func PayVA(t models.Transaction) string {
 
 // PayURL adalah halaman bayar (checkout Tripay, Snap atau iPaymu redirect).
 func PayURL(t models.Transaction) string {
+	if IsAidiPay(t) {
+		return deref(t.AidiPayPaymentURL)
+	}
 	if IsTripay(t) {
 		return deref(t.TripayPaymentURL)
 	}
@@ -102,6 +108,9 @@ func PayURL(t models.Transaction) string {
 
 // PayExpiry adalah batas waktu bayar yang tercatat di kolom gateway.
 func PayExpiry(t models.Transaction) *time.Time {
+	if IsAidiPay(t) {
+		return t.AidiPayExpiry
+	}
 	if IsTripay(t) {
 		return t.TripayExpiry
 	}

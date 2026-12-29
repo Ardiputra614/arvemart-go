@@ -164,12 +164,16 @@ func (a *Admin) PaymentMethodsPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
-	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu, Midtrans atau Tripay, lihat PAYMENT_GATEWAY) dan biaya per metode",
+	l := List{Title: "Payment Method", Subtitle: "Metode pembayaran (iPaymu, Midtrans, Tripay atau AidiPay, lihat PAYMENT_GATEWAY) dan biaya per metode",
 		Buttons: []Action{{Label: "+ Tambah Metode", URL: "/admin/payment-method/new", Tone: "dark"}},
 		Heads:   []string{"Metode", "Tipe", "Biaya", "Urutan", "Status", "Aksi"}}
 	if a.Svc.ActiveGateway() == toko.GatewayTripay {
 		l.Buttons = append([]Action{{Label: "Samakan dengan Tripay", URL: "/admin/payment-method/sync-tripay", Post: true, Tone: "warn",
 			Confirm: "Ambil channel dan biaya dari Tripay? Metode yang tidak ada di akun Tripay akan dinonaktifkan."}}, l.Buttons...)
+	}
+	if a.Svc.ActiveGateway() == toko.GatewayAidiPay {
+		l.Buttons = append([]Action{{Label: "Samakan dengan AidiPay", URL: "/admin/payment-method/sync-aidipay", Post: true, Tone: "warn",
+			Confirm: "Ambil channel dan biaya dari AidiPay? Metode yang tidak ada di project AidiPay akan dinonaktifkan."}}, l.Buttons...)
 	}
 	for _, m := range rows {
 		st := yesNo(m.IsActive, "Aktif", "Nonaktif")

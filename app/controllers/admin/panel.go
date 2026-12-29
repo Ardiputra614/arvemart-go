@@ -154,13 +154,15 @@ func (a *Admin) panelProvider(p *panel.Panel, n NavItem) {
 	panel.Add(p, panel.Resource[models.Provider]{
 		Slug: slugOf(n), Label: "Provider", Icon: "package", OrderBy: []string{"id"},
 		Table: []*panel.Column{panel.Text("display_name").Label("Provider").Searchable(), panel.Text("name").Label("Kode"),
+			panel.Text("priority").Label("Urutan"),
 			panel.Text("api_url").Label("API URL"), panel.Bool("is_active").Label("Aktif")},
 		Form: []*panel.Field{
 			panel.Select("name", providerNames...).Label("Kode provider").Required().Unique(),
 			panel.TextInput("display_name").Label("Nama tampilan").Required().Max(255),
 			panel.URLInput("api_url").Label("API URL").Required().Max(255),
 			panel.Textarea("config").Label("Config (JSON)").Default("{}").Rows(5).Help("Kunci API tetap di .env, bukan di sini.").Rule(jsonObject),
-			panel.Toggle("is_active").Label("Aktif").Default("1").Help("Sync otomatis hanya untuk provider yang aktif."),
+			panel.NumberInput("priority").Label("Urutan").Default("0").Help("1 = utama, 2 = cadangan. Berlaku untuk produk yang punya Provider cadangan. 0 = bawaan (AidiPay dulu, lalu VIP)."),
+			panel.Toggle("is_active").Label("Aktif").Default("1").Help("Sync otomatis hanya untuk provider yang aktif. Yang tidak aktif juga tidak dipakai bila produk punya provider lain."),
 		},
 		Check: func(_ context.Context, it *models.Provider) (validate.Errors, error) {
 			if it.Config == nil {

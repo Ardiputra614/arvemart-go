@@ -9,7 +9,7 @@ import (
 )
 
 // Tanda tangan gateway dihitung sendiri dari dokumentasinya, tidak memakai
-// paket payment, supaya rumus yang berubah di sana ketahuan di sini.
+// app/services/payment, supaya rumus yang berubah di sana ketahuan di sini.
 
 func hmac256(key, s string) string {
 	m := hmac.New(sha256.New, []byte(key))

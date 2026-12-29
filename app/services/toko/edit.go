@@ -65,6 +65,10 @@ func (s *Service) RetryWithNumber(ctx context.Context, t models.Transaction, cus
 	if provider == "" || provider == "digiflazz" {
 		provider = "vipreseller"
 	}
+	// Kode produk AidiPay hanya dikenal AidiPay.
+	if t.Provider == ProviderAidiPay {
+		provider = ProviderAidiPay
+	}
 	fresh, err := s.replaceNumber(ctx, t.ID, strings.TrimSpace(customerNo), provider)
 	if err != nil {
 		return fresh, err
@@ -153,6 +157,13 @@ func (s *Service) scheduleRetry(ctx context.Context, id int64) (models.Transacti
 // yang dikirim ulang.
 func (s *Service) askProvider(ctx context.Context, t models.Transaction) error {
 	const kept = "Pesanan sudah diterima VIP-Reseller, jadi tidak dikirim ulang. "
+	if t.Provider == ProviderAidiPay {
+		st, err := s.checkAidiPay(ctx, t)
+		if err != nil {
+			return conflict("Pesanan sudah diterima AidiPay, statusnya belum bisa diambil.")
+		}
+		return conflict("Pesanan sudah diterima AidiPay. Status sekarang: " + st + ".")
+	}
 	client := s.VIP()
 	if t.ProviderTrxID == nil || !client.Configured() {
 		return conflict(kept + "Tunggu hasilnya.")

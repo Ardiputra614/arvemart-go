@@ -45,7 +45,7 @@ func manualForm(t models.Transaction) ManualForm {
 	f.Status = f.Reason == ""
 	f.Refund = toko.RefundBlock(t) == ""
 	f.Recheck = t.PaymentStatus != "settlement" && !strings.EqualFold(deref(t.PaymentType), "cash")
-	if f.Recheck && !toko.IsTripay(t) && !toko.IsMidtrans(t) {
+	if f.Recheck && !toko.IsTripay(t) && !toko.IsAidiPay(t) && !toko.IsMidtrans(t) {
 		f.IPaymu, f.TrxID = true, deref(t.IpaymuReference)
 	}
 	return f

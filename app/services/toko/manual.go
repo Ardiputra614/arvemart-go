@@ -4,9 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 )
 
 // Ubah status oleh admin. Status pembayaran tidak pernah diketik: hanya bisa
@@ -125,6 +124,8 @@ func (s *Service) RecheckPayment(ctx context.Context, t models.Transaction, ipay
 		return "settlement", nil
 	case t.PaymentType != nil && *t.PaymentType == "cash":
 		return "", bad("Pesanan tunai tidak lewat gateway")
+	case IsAidiPay(t):
+		return s.AidiPayVerify(ctx, t)
 	case IsTripay(t):
 		return s.TripayVerify(ctx, t)
 	case IsMidtrans(t):

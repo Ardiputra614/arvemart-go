@@ -1,0 +1,406 @@
+package toko
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Ardiputra614/arves-go/database"
+
+	"arvemart-go/app/models"
+	"arvemart-go/app/services/aidipay"
+)
+
+// PPOB AidiPay: pulsa, paket data, token PLN prabayar, tagihan PDAM dan BPJS,
+// serta produk game. VIP Reseller tetap bisa dipakai untuk game; sosmed hanya
+// lewat VIP. Saldo ada di AidiPay, jadi
+// saldo VIP di toko tidak dipotong atau ditahan untuk pesanan ini.
+
+const (
+	// ProviderAidiPay adalah nilai kolom provider produk dan transaksi.
+	ProviderAidiPay = "aidipay"
+	// aidipaySKU membedakan kode produk AidiPay dari kode VIP yang sama.
+	aidipaySKU = "AP-"
+	// Kode kegagalan, paling banyak 10 karakter seperti kolomnya.
+	codeAPFailed = "AP_FAILED"
+	codeAPError  = "AP_ERROR"
+)
+
+// AidiPayPPOB adalah klien PPOB dengan kunci AidiPay.
+func (s *Service) AidiPayPPOB() aidipay.Client { return aidipay.Client{AidiPay: s.AidiPay()} }
+
+var aidipayCategories = map[string]string{"PULSA": "Pulsa", "DATA": "Data", "PLN_PRA": "PLN", "GAME": "Game"}
+
+// billCategory mengembalikan kategori toko untuk tagihan yang dijual: PDAM
+// atau BPJS. Tagihan lain (PLN pasca, Telkom, dan seterusnya) belum dijual.
+func billCategory(r aidipay.Product) string {
+	if !strings.EqualFold(r.Billing, "charge") && !strings.EqualFold(r.Billing, "potongan") {
+		return ""
+	}
+	if strings.EqualFold(r.Category, "PDAM") {
+		return "PDAM"
+	}
+	if strings.EqualFold(r.Category, "PPOB") && strings.Contains(strings.ToUpper(r.Code+" "+r.Operator+" "+r.Name), "BPJS") {
+		return "BPJS"
+	}
+	return ""
+}
+
+// IsBill: tagihan pascabayar AidiPay. Nominalnya baru diketahui saat dicek,
+// jadi produknya tidak punya harga tetap.
+func IsBill(p models.Product) bool {
+	return p.Provider == ProviderAidiPay && p.ProductType == SyncPostpaid
+}
+
+// CekTagihan menanyakan tagihan ke AidiPay. Pesan error-nya untuk pembeli.
+func (s *Service) CekTagihan(ctx context.Context, p models.Product, customerNo string) (aidipay.Bill, error) {
+	client := s.AidiPayPPOB()
+	if !client.Configured() {
+		return aidipay.Bill{}, &CheckoutError{Status: 500, Message: "Pembayaran tagihan belum tersedia"}
+	}
+	b, err := client.Inquiry(ctx, strings.TrimPrefix(p.BuyerSKUCode, aidipaySKU), customerNo)
+	var ae *aidipay.Error
+	switch {
+	case aidipay.Rejected(err) && errors.As(err, &ae) && ae.Message != "":
+		return b, &CheckoutError{Status: 400, Message: ae.Message}
+	case err != nil:
+		s.Log.Warn("[TAGIHAN] cek tagihan AidiPay gagal", "sku", p.BuyerSKUCode, "error", err)
+		return b, &CheckoutError{Status: 502, Message: "Tagihan belum bisa dicek, coba lagi"}
+	}
+	return b, nil
+}
+
+func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bool, string) SyncResult, started time.Time) SyncResult {
+	client := s.AidiPayPPOB()
+	if !client.Configured() {
+		return done(false, "AidiPay belum dikonfigurasi (AIDIPAY_API_KEY / AIDIPAY_PROJECT_ID kosong)")
+	}
+	remote, err := client.Products(ctx)
+	if err != nil {
+		return done(false, "Gagal mengambil data provider: "+err.Error())
+	}
+	if len(remote) == 0 {
+		return done(true, "Tidak ada produk dari provider")
+	}
+	rules, err := LoadMarginRules(ctx, s.DB, ProviderAidiPay)
+	if err == nil && rules.Empty() {
+		// Tanpa aturan sendiri, pakai margin VIP supaya tidak dijual seharga modal.
+		rules, err = LoadMarginRules(ctx, s.DB, "vipreseller")
+	}
+	if err != nil {
+		return done(false, "Gagal menyimpan produk: "+err.Error())
+	}
+	res.Data.Total = len(remote)
+	var fresh, bills, games []models.Product
+	counts := map[string]int{}
+	seen := map[string]bool{}
+	for _, r := range remote {
+		cat := aidipayCategories[strings.ToUpper(r.Category)]
+		name := clip255(strings.TrimSpace(r.Name))
+		bill := billCategory(r)
+		if bill != "" {
+			cat = bill
+		} else if r.Price <= 0 || (r.Billing != "" && r.Billing != "markup" &&
+			!(cat == "PLN" && r.Billing == "charge" && r.Nominal > 0)) {
+			cat = ""
+		}
+		if cat == "" || r.Code == "" || name == "" || seen[r.Code] {
+			res.Data.Skipped++
+			continue
+		}
+		seen[r.Code] = true
+		brand := strings.ToUpper(strings.TrimSpace(r.Operator))
+		if brand == "" {
+			brand = "-"
+		}
+		price := int64(math.Round(r.Price))
+		slug := Slug(name)
+		if slug == "" {
+			slug = Slug(r.Code)
+		}
+		active := r.Active && (r.Status == "" || strings.EqualFold(r.Status, "normal"))
+		p := models.Product{
+			ProductName: name, Slug: clip255(slug), Category: cat, Brand: clip255(brand), Type: "Umum",
+			ProductType: SyncPrepaid, SellerName: "AidiPay", Price: price, SellingPrice: rules.Price(float64(price), cat, slug),
+			BuyerSKUCode: aidipaySKU + r.Code, BuyerProductStatus: active, SellerProductStatus: active,
+			StartCutOff: "00:00", EndCutOff: "00:00", Provider: ProviderAidiPay, UnlimitedStock: true,
+			MinQuantity: 1, MaxQuantity: 1, IsActive: true, Stock: "0", MaxRetry: 3, RetryInterval: 5,
+		}
+		counts[cat]++
+		if bill != "" {
+			// Tanpa modal dan harga jual: keduanya dari cek tagihan.
+			p.ProductType, p.Price, p.SellingPrice = SyncPostpaid, 0, 0
+			bills = append(bills, p)
+			continue
+		}
+		if cat == "Game" {
+			// Format nomor tujuan game belum dipastikan: masuk nonaktif,
+			// diaktifkan admin setelah dicoba. Pilihan admin tidak ditimpa.
+			p.ProductType, p.IsActive = SyncGameFeature, false
+			games = append(games, p)
+			continue
+		}
+		fresh = append(fresh, p)
+	}
+	for c := range counts {
+		res.Data.Categories = append(res.Data.Categories, c)
+		if !rules.HasCategory(c) && c != "PDAM" && c != "BPJS" {
+			res.Data.CategoriesWithoutMargin = append(res.Data.CategoriesWithoutMargin, c)
+		}
+	}
+	sort.Strings(res.Data.Categories)
+	sort.Strings(res.Data.CategoriesWithoutMargin)
+	if err := s.saveProducts(ctx, SyncPrepaid, fresh, rules, &res.Data); err != nil {
+		return done(false, fmt.Sprintf("Gagal menyimpan produk: %v", err))
+	}
+	for t, list := range map[string][]models.Product{SyncPostpaid: bills, SyncGameFeature: games} {
+		if len(list) == 0 {
+			continue
+		}
+		var d SyncData
+		if err := s.saveProducts(ctx, t, list, rules, &d); err != nil {
+			return done(false, fmt.Sprintf("Gagal menyimpan produk %s: %v", t, err))
+		}
+		res.Data.Inserted += d.Inserted
+		res.Data.Updated += d.Updated
+	}
+	if err := s.RefreshProviderCategories(ctx, ProviderAidiPay, counts); err != nil {
+		s.Log.Warn("[SYNC] gagal update provider_categories", "error", err)
+	}
+	msg := fmt.Sprintf("Sync PPOB aidipay selesai: %d produk baru, %d diperbarui, %d dilewati (%dms)",
+		res.Data.Inserted, res.Data.Updated, res.Data.Skipped, time.Since(started).Milliseconds())
+	return done(true, msg)
+}
+
+// apRequest disimpan di digiflazz_request: attempt naik setiap AidiPay
+// menjawab gagal, karena external_id yang sama akan mengembalikan transaksi
+// gagal yang lama.
+type apRequest struct {
+	Attempt    int    `json:"attempt"`
+	ExternalID string `json:"external_id,omitempty"`
+	// Khusus tagihan: nominal yang dibayar pembeli, periodenya, dan
+	// inquiry_ref (untuk nomor No) dari permintaan yang sudah dikirim.
+	BillAmount int64  `json:"bill_amount,omitempty"`
+	Period     string `json:"period,omitempty"`
+	Ref        string `json:"inquiry_ref,omitempty"`
+	No         string `json:"inquiry_no,omitempty"`
+}
+
+func apState(t models.Transaction) apRequest {
+	var r apRequest
+	if t.DigiflazzRequest != nil {
+		_ = json.Unmarshal([]byte(*t.DigiflazzRequest), &r)
+	}
+	return r
+}
+
+func apExternalID(orderID string, attempt int) string {
+	if attempt == 0 {
+		return orderID
+	}
+	return orderID + "-" + strconv.Itoa(attempt)
+}
+
+func (s *Service) apSend(ctx context.Context, t models.Transaction, r apRequest) (aidipay.Transaction, error) {
+	code := strings.TrimPrefix(t.BuyerSKUCode, aidipaySKU)
+	// Game dengan server/zona: ID dan zona disambung.
+	no, zone := SplitZone(deref(t.ProductType), t.CustomerNo)
+	return s.AidiPayPPOB().TopUp(ctx, code, no+zone, r.ExternalID, r.Ref, r.BillAmount)
+}
+
+// isPLNToken: token PLN prabayar, yang bisa mewajibkan bill_amount.
+func (s *Service) isPLNToken(ctx context.Context, t models.Transaction) bool {
+	if deref(t.ProductType) != SyncPrepaid {
+		return false
+	}
+	p, err := database.For[models.Product](s.DB).Where("buyer_sku_code", t.BuyerSKUCode).First(ctx)
+	return err == nil && p.Category == "PLN"
+}
+
+func (s *Service) apSave(ctx context.Context, id int64, r apRequest) error {
+	raw, _ := json.Marshal(r)
+	return s.set(ctx, id, map[string]any{"digiflazz_request": string(raw)})
+}
+
+// topupAidiPay mengirim pesanan PPOB ke AidiPay. Dipanggil ProcessTopup.
+func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error {
+	id := t.ID
+	if !s.AidiPayPPOB().Configured() {
+		return s.handleError(ctx, id, codeAPError, "AidiPay belum dikonfigurasi")
+	}
+	r := apState(t)
+	ext := apExternalID(t.OrderID, r.Attempt)
+	if strings.EqualFold(deref(t.ProductType), SyncPostpaid) && (r.Ref == "" || r.ExternalID != ext || r.No != t.CustomerNo) {
+		// Belum ada permintaan yang dikirim: minta inquiry_ref baru (yang lama
+		// hanya berlaku sebentar) dan pastikan tagihannya masih sama.
+		bill, err := s.AidiPayPPOB().Inquiry(ctx, strings.TrimPrefix(t.BuyerSKUCode, aidipaySKU), t.CustomerNo)
+		switch {
+		case aidipay.Rejected(err):
+			return s.handleFailed(ctx, id, codeAPFailed, err.Error())
+		case err != nil:
+			return s.handleError(ctx, id, codeAPError, err.Error())
+		case r.BillAmount <= 0 || int64(math.Round(bill.Amount)) != r.BillAmount:
+			return s.handleFailed(ctx, id, codeAPFailed, fmt.Sprintf("Tagihan berubah: dibayar Rp%d, sekarang Rp%.0f. Perlu dicek admin.", r.BillAmount, bill.Amount))
+		case math.Round(bill.Final) > t.SellingPrice:
+			return s.handleFailed(ctx, id, codeAPFailed, "Biaya tagihan naik dari yang dibayar pembeli. Perlu dicek admin.")
+		}
+		r.Ref, r.No = bill.Ref, t.CustomerNo
+	}
+	if r.BillAmount == 0 && s.isPLNToken(ctx, t) {
+		amount, err := s.AidiPayPPOB().PLNBillAmount(ctx, strings.TrimPrefix(t.BuyerSKUCode, aidipaySKU))
+		if err != nil {
+			return s.handleError(ctx, id, codeAPError, err.Error())
+		}
+		r.BillAmount = amount
+	}
+	r.ExternalID = ext
+	raw, _ := json.Marshal(r)
+	if err := s.set(ctx, id, map[string]any{"provider": ProviderAidiPay, "provider_name": "AidiPay",
+		"last_error_code": CodeVIPCheck, "status_message": msgSending, "next_retry_at": nil,
+		"digiflazz_request": string(raw), "digiflazz_sent_at": s.Now().UTC()}); err != nil {
+		return err
+	}
+	res, err := s.apSend(ctx, t, r)
+	ctx = context.WithoutCancel(ctx)
+	// AidiPay pasti tidak membuat transaksi: inquiry_ref tidak dipakai lagi.
+	if r.Ref != "" && (aidipay.Rejected(err) || aidipay.NoBalance(err)) {
+		r.Ref = ""
+		if err := s.apSave(ctx, id, r); err != nil {
+			return err
+		}
+	}
+	// Callback bisa mendahului jawaban ini dan sudah mengalihkan pesanan.
+	if now, lerr := s.Load(ctx, id); lerr != nil || now.Provider != ProviderAidiPay {
+		return lerr
+	}
+	switch {
+	case aidipay.Rejected(err) || aidipay.NoBalance(err):
+		why := err.Error()
+		if aidipay.NoBalance(err) {
+			why = "Saldo AidiPay tidak cukup"
+		}
+		if ok, ferr := s.pindahCadangan(ctx, id, why, false); ok || ferr != nil {
+			return ferr
+		}
+		if aidipay.NoBalance(err) {
+			return s.handleError(ctx, id, "INSUFF", why)
+		}
+		return s.handleFailed(ctx, id, codeAPFailed, why)
+	case err != nil:
+		if err := s.tandaiRagu(ctx, id); err != nil {
+			return err
+		}
+		// Hasil tidak diketahui: aman dikirim ulang dengan external_id yang
+		// sama. Bila terus gagal, admin yang mengecek; jangan dianggap gagal.
+		if t.RetryCount+1 >= MaxRetries {
+			return s.handleCheck(ctx, id, err.Error())
+		}
+		return s.handleError(ctx, id, codeAPError, err.Error())
+	}
+	return s.applyAidiPay(ctx, id, res)
+}
+
+// applyAidiPay menerapkan status dari AidiPay (jawaban TopUp atau callback).
+func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transaction) error {
+	t, err := s.Load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if t.Provider != ProviderAidiPay {
+		return nil // sudah dialihkan ke provider lain
+	}
+	status := strings.ToUpper(res.Status)
+	// Sudah selesai (misalnya callback mendahului jawaban TopUp): tidak diubah.
+	if t.DigiflazzStatus == "success" || (Done(t.DigiflazzStatus) && status != "SUCCESS") {
+		return nil
+	}
+	vals := map[string]any{"digiflazz_response": string(res.Raw)}
+	if res.UUID != "" {
+		vals["provider_trx_id"] = res.UUID
+	}
+	if err := s.set(ctx, id, vals); err != nil {
+		return err
+	}
+	msg := res.Message
+	switch status {
+	case "SUCCESS":
+		return s.markSuccess(ctx, id, res.Serial, res.UUID)
+	case "FAILED", "REFUND":
+		r := apState(t)
+		if res.ExternalID != "" && res.ExternalID != apExternalID(t.OrderID, r.Attempt) {
+			return nil // kabar percobaan sebelumnya
+		}
+		r.Attempt++
+		r.ExternalID, r.Ref = "", ""
+		if err := s.apSave(ctx, id, r); err != nil {
+			return err
+		}
+		if msg == "" {
+			msg = "Pesanan digagalkan AidiPay"
+		}
+		if ok, err := s.pindahCadangan(ctx, id, msg, true); ok || err != nil {
+			return err
+		}
+		return s.handleFailed(ctx, id, codeAPFailed, msg)
+	}
+	if msg == "" {
+		msg = "Menunggu proses provider"
+	}
+	return s.handlePending(ctx, id, msg)
+}
+
+// ErrAidiPayUnknown berarti callback PPOB bukan milik pesanan yang dikenal.
+var ErrAidiPayUnknown = errors.New("AidiPay: transaksi PPOB tidak dikenal")
+
+// AidiPayCallback menerapkan callback PPOB. Pemanggil sudah memeriksa tanda
+// tangannya.
+func (s *Service) AidiPayCallback(ctx context.Context, raw []byte) error {
+	var cb aidipay.Transaction
+	if err := json.Unmarshal(raw, &cb); err != nil || cb.UUID == "" {
+		return ErrAidiPayUnknown
+	}
+	cb.Raw = raw
+	t, err := s.Transactions().Where("provider", ProviderAidiPay).Where("provider_trx_id", cb.UUID).First(ctx)
+	if database.IsNotFound(err) {
+		// Callback bisa mendahului jawaban TopUp: cari lewat external_id.
+		order := cb.ExternalID
+		t, err = s.LoadOrder(ctx, order)
+		if i := strings.LastIndexByte(order, '-'); database.IsNotFound(err) && i > 0 {
+			t, err = s.LoadOrder(ctx, order[:i])
+		}
+		if err == nil && (t.Provider != ProviderAidiPay || apState(t).ExternalID != cb.ExternalID) {
+			return ErrAidiPayUnknown
+		}
+	}
+	if database.IsNotFound(err) {
+		return ErrAidiPayUnknown
+	}
+	if err != nil {
+		return err
+	}
+	_, _ = s.Transactions().Where("id", t.ID).Update(ctx, map[string]any{"digiflazz_callback": string(raw)})
+	return s.applyAidiPay(ctx, t.ID, cb)
+}
+
+// checkAidiPay menanyakan status pesanan yang sudah diterima AidiPay dengan
+// external_id yang sama (mengembalikan transaksi yang sudah ada).
+func (s *Service) checkAidiPay(ctx context.Context, t models.Transaction) (string, error) {
+	r := apState(t)
+	if r.ExternalID == "" {
+		return "", errors.New("external_id tidak tercatat")
+	}
+	if strings.EqualFold(deref(t.ProductType), SyncPostpaid) && r.Ref == "" {
+		return "", errors.New("tagihan belum terkirim ke AidiPay")
+	}
+	res, err := s.apSend(ctx, t, r)
+	if err != nil {
+		return "", err
+	}
+	return res.Status, s.applyAidiPay(ctx, t.ID, res)
+}

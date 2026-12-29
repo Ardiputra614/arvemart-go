@@ -75,6 +75,7 @@ func (s *Service) tulisSaldoVIP(ctx context.Context, profilID int64, saldo float
 			WhereIn("digiflazz_status", "pending", "processing").
 			Where("created_at", ">", s.Now().UTC().Add(-holdPaid)).
 			WhereRaw("last_error_code IS NULL OR last_error_code NOT IN (?, ?)", CodeVIPPending, CodeVIPCheck).
+			Where("provider", "!=", ProviderAidiPay).
 			Sum(ctx, "purchase_price")
 		if err != nil {
 			return err
@@ -84,10 +85,26 @@ func (s *Service) tulisSaldoVIP(ctx context.Context, profilID int64, saldo float
 	})
 }
 
+// SyncSaldoAidiPay menyimpan saldo merchant AidiPay ke kolom saldo_aidipay.
+// Hanya untuk ditampilkan: AidiPay sendiri yang menolak bila saldonya kurang.
+func (s *Service) SyncSaldoAidiPay(ctx context.Context) (float64, error) {
+	saldo, err := s.AidiPayPPOB().Balance(ctx)
+	if err != nil {
+		return 0, err
+	}
+	_, err = database.For[models.ProfilAplikasi](s.DB).Where("id", ">", 0).Update(ctx, map[string]any{"saldo_aidipay": saldo})
+	return saldo, err
+}
+
 // SyncSaldoOtomatis dijalankan jadwal. Gagal menghubungi VIP: angka lama
 // dipertahankan. Bila ada pesanan yang sedang dikirim, dilewati dulu karena
 // belum pasti apakah saldo VIP sudah terpotong.
 func (s *Service) SyncSaldoOtomatis(ctx context.Context) error {
+	if ProviderActive(ctx, s.DB, ProviderAidiPay) && s.AidiPayPPOB().Configured() {
+		if _, err := s.SyncSaldoAidiPay(ctx); err != nil {
+			s.Log.Warn("[SALDO] sinkron saldo AidiPay gagal, angka lama dipakai", "error", err)
+		}
+	}
 	if !ProviderActive(ctx, s.DB, "vipreseller") || !s.VIP().Configured() {
 		return nil
 	}

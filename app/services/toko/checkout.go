@@ -13,9 +13,10 @@ import (
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
-	"github.com/Ardiputra614/arves-go/packages/payment"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/aidipay"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/wa"
 )
 
@@ -99,6 +100,25 @@ type Quote struct {
 	Gross        float64
 	VoucherCode  string
 	voucherFound *models.Voucher
+	Bill         *aidipay.Bill // hanya tagihan AidiPay
+	Rute         *rute         // provider yang dipakai
+}
+
+// hargaTagihan mengisi harga tagihan AidiPay dari cek tagihan saat itu juga;
+// harga dari browser tidak dipercaya.
+func (s *Service) hargaTagihan(ctx context.Context, q *Quote, b Body) error {
+	if !IsBill(q.Product) {
+		return nil
+	}
+	if b.Str("voucher_code") != "" && b.Num("voucher_discount") > 0 {
+		return bad("Voucher tidak berlaku untuk bayar tagihan")
+	}
+	bill, err := s.CekTagihan(ctx, q.Product, NomorHP(q.Product, b.Str("customer_no")))
+	if err != nil {
+		return err
+	}
+	q.Bill, q.Selling, q.Purchase = &bill, bill.Price(), math.Round(bill.Final)
+	return nil
 }
 
 // ApplicationFee membaca biaya layanan dari profil aplikasi (teks di DB).
@@ -192,6 +212,9 @@ func (s *Service) Quote(ctx context.Context, b Body) (Quote, error) {
 	}
 	q.Selling = float64(p.SellingPrice) * float64(q.Quantity)
 	q.Purchase = float64(p.Price) * float64(q.Quantity)
+	if err := s.hargaTagihan(ctx, &q, b); err != nil {
+		return q, err
+	}
 	q.Fee = math.Round(PaymentFee(m, q.Selling)*100) / 100
 	q.AppFee = ApplicationFee(models.Profil(ctx))
 	q.Gross = q.Selling + q.Fee + q.AppFee
@@ -246,8 +269,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	}
 	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
 	// lagi, terkunci, saat transaksi disimpan.
-	if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
-		return Order{}, err
+	s.pilihRute(ctx, &q)
+	if q.provider() != ProviderAidiPay {
+		if err := s.cekSaldo(ctx, s.DB, q.Purchase); err != nil {
+			return Order{}, err
+		}
 	}
 	cardIntl := q.Method.Type == TypeCardIntl
 	gateway := s.ActiveGateway()
@@ -257,11 +283,17 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	client := s.IPaymu()
 	var mt *payment.Midtrans
 	var tp *payment.Tripay
+	var ap *payment.AidiPay
 	switch gateway {
 	case GatewayMidtrans:
 		mt = s.Midtrans()
 		if !mt.Configured() {
 			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayMidtrans]}
+		}
+	case GatewayAidiPay:
+		ap = s.AidiPay()
+		if !ap.Configured() {
+			return Order{}, &CheckoutError{Status: 500, Message: belumDiatur[GatewayAidiPay]}
 		}
 	case GatewayTripay:
 		tp = s.Tripay()
@@ -289,7 +321,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	orderID := NewOrderID(s.Now())
 	var pay bayar
 	var tpay tripayPayment
+	var apay payment.Payment
 	switch {
+	case ap != nil:
+		apay, err = s.createAidiPayPayment(ctx, ap, q, b, orderID, baseURL)
+		pay = bayar{url: apay.URL, expiry: s.batasBayar(apay, 24*time.Hour)}
 	case tp != nil:
 		tpay, err = s.createTripayPayment(ctx, tp, q, b, orderID, baseURL)
 		pay = bayar{url: tpay.pay.URL, expiry: tpay.expiry}
@@ -320,6 +356,8 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	t.PaymentMethodName = strPtr(q.Method.Name)
 	t.PaymentMethodCode = strPtr(q.Method.Code)
 	switch {
+	case ap != nil:
+		fillAidiPay(&t, apay)
 	case tp != nil:
 		tpay.fill(&t)
 	case mt != nil:
@@ -378,6 +416,10 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	}
 	q.Selling = float64(p.SellingPrice) * float64(q.Quantity)
 	q.Purchase = float64(p.Price) * float64(q.Quantity)
+	if err := s.hargaTagihan(ctx, &q, b); err != nil {
+		return models.Transaction{}, err
+	}
+	s.pilihRute(ctx, &q)
 	q.Fee = math.Max(0, b.Num("fee"))
 	q.AppFee = math.Max(0, b.Num("application_fee"))
 	q.Gross = q.Selling + q.Fee + q.AppFee
@@ -422,8 +464,19 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 		GrossAmount: q.Gross, SellingPrice: q.Selling, PurchasePrice: q.Purchase,
 		DigiflazzStatus: "pending", WaPembeli: b.Str("wa_pembeli"), Email: strPtr(b.Str("email")),
 		CustomerName: strPtr(b.Str("customer_name")), Fee: q.Fee, MerchantFee: q.Fee, ApplicationFee: q.AppFee,
-		ProviderName: strPtr("VIPayment"), Provider: "vipreseller", Profit: &profit,
+		Profit:      &profit,
 		VoucherCode: strPtr(q.VoucherCode), VoucherDiscount: q.Discount,
+	}
+	t.Provider, t.ProviderName = q.provider(), strPtr(namaProvider(q.provider()))
+	if q.Rute != nil {
+		t.BuyerSKUCode, t.ProductType = q.Rute.SKU, strPtr(q.Rute.ProductType)
+	}
+	if q.Bill != nil {
+		if q.Bill.Name != "" {
+			t.CustomerName = strPtr(q.Bill.Name)
+		}
+		raw, _ := json.Marshal(apRequest{BillAmount: int64(math.Round(q.Bill.Amount)), Period: q.Bill.PeriodText()})
+		t.DigiflazzRequest = strPtr(string(raw))
 	}
 	if userID > 0 {
 		t.UserID = &userID
@@ -520,6 +573,9 @@ func fit255(v string) *string {
 // atau midtrans_qr_string, atau dari jawaban gateway bila terlalu panjang
 // untuk kolom itu.
 func QRString(t models.Transaction) string {
+	if IsAidiPay(t) {
+		return deref(t.AidiPayQRString)
+	}
 	if IsTripay(t) {
 		return deref(t.TripayQRString)
 	}

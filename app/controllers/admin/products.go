@@ -369,8 +369,11 @@ func (a *Admin) productCategories(c *web.Context) []string {
 }
 
 func provLabel(p string) (string, string) {
-	if p == "vipreseller" {
+	switch p {
+	case "vipreseller":
 		return "VIP", "amber"
+	case toko.ProviderAidiPay:
+		return "AidiPay", "green"
 	}
 	return "Digiflazz", "blue"
 }
@@ -398,7 +401,7 @@ func (a *Admin) ProductsPage(c *web.Context) error {
 			{Name: "search", Label: "Search...", Value: c.Query("search")},
 			{Name: "product_type", Label: "Product Type", Type: "select", Value: c.Query("product_type"), Options: []Opt{{"prepaid", "Prepaid"}, {"postpaid", "Postpaid"}, {"socialmedia", "Sosmed"}, {"gamefeature", "Game & Streaming"}}},
 			{Name: "category", Label: "Semua Kategori", Type: "select", Value: c.Query("category"), Options: cats},
-			{Name: "provider", Label: "Semua Provider", Type: "select", Value: c.Query("provider"), Options: []Opt{{"digiflazz", "Digiflazz"}, {"vipreseller", "VIP-Reseller"}}},
+			{Name: "provider", Label: "Semua Provider", Type: "select", Value: c.Query("provider"), Options: []Opt{{"digiflazz", "Digiflazz"}, {"vipreseller", "VIP-Reseller"}, {"aidipay", "AidiPay"}}},
 			{Name: "buyer_product_status", Label: "Buyer Status", Type: "select", Value: c.Query("buyer_product_status"), Options: status},
 			{Name: "seller_product_status", Label: "Seller Status", Type: "select", Value: c.Query("seller_product_status"), Options: status},
 			{Name: "gangguan", Label: "Status Gangguan", Type: "select", Value: c.Query("gangguan"), Options: []Opt{{"true", "Gangguan"}, {"false", "Normal"}}},
@@ -415,6 +418,9 @@ func (a *Admin) ProductsPage(c *web.Context) error {
 		Action{Label: "Sync Sosmed VIP", URL: "/admin/products/sync", Post: true, Tone: "warn", Fields: map[string]string{"type": "socialmedia", "provider": "vipreseller"}},
 		Action{Label: "Sync Game & Streaming VIP", URL: "/admin/products/sync", Post: true, Tone: "warn", Fields: map[string]string{"type": "gamefeature", "provider": "vipreseller"}},
 		Action{Label: "+ Add Product", URL: "/admin/products/new", Tone: "dark"})
+	if a.Svc.AidiPay().Configured() {
+		l.Buttons = append([]Action{{Label: "Sync PPOB AidiPay", URL: "/admin/products/sync", Post: true, Tone: "warn", Fields: map[string]string{"type": "prepaid", "provider": toko.ProviderAidiPay}}}, l.Buttons...)
+	}
 	back := url.QueryEscape(c.Request.URL.RequestURI())
 	for _, p := range rows {
 		prov, tone := provLabel(p.Provider)
@@ -463,7 +469,7 @@ func (a *Admin) ProductsPage(c *web.Context) error {
 
 func (a *Admin) productForm(c *web.Context) (Form, error) {
 	types := []Opt{{"prepaid", "Prepaid"}, {"postpaid", "Postpaid"}, {"socialmedia", "Sosmed"}, {"gamefeature", "Game & Streaming"}}
-	provs := []Opt{{"vipreseller", "VIP-Reseller"}, {"digiflazz", "Digiflazz"}}
+	provs := []Opt{{"vipreseller", "VIP-Reseller"}, {"digiflazz", "Digiflazz"}, {"aidipay", "AidiPay"}}
 	altProvs := append([]Opt{{"", "Tidak ada"}}, provs...)
 	f := Form{Title: "Create Product", Action: "/admin/products", Back: backParam(c, "/admin/products"), Fields: []Field{
 		{Name: "product_name", Label: "Product Name", Type: "text", Required: true},
@@ -484,8 +490,8 @@ func (a *Admin) productForm(c *web.Context) (Form, error) {
 		{Name: "max_retry", Label: "Max Retry", Type: "number", Value: "3"},
 		{Name: "retry_interval", Label: "Retry Interval", Type: "number", Value: "5"},
 		{Name: "alt_provider", Label: "Provider cadangan", Type: "select", Options: altProvs},
-		{Name: "alt_sku_code", Label: "SKU cadangan", Type: "text"},
-		{Name: "priority_provider", Label: "Prioritas provider", Type: "select", Options: append([]Opt{{"", "Provider utama"}}, provs...)},
+		{Name: "alt_sku_code", Label: "SKU cadangan", Type: "text", Help: "Kode produk yang sama di provider cadangan, persis seperti di daftar produk (AidiPay diawali AP-)"},
+		{Name: "priority_provider", Label: "Prioritas provider", Type: "select", Options: append([]Opt{{"", "Ikuti menu Provider"}}, provs...), Help: "Dipakai bila Provider cadangan diisi"},
 		{Name: "desc", Label: "Description", Type: "textarea", Rows: 3},
 		{Name: "gangguan_reason", Label: "Alasan gangguan", Type: "textarea", Rows: 2, Placeholder: "Isi alasan gangguan (contoh: Seller product tidak tersedia)"},
 		{Name: "buyer_product_status", Label: "Buyer Active", Type: "checkbox", Checked: true},

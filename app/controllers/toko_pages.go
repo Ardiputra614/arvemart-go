@@ -48,6 +48,7 @@ type ProductView struct {
 	Kind      string // jenis dari provider: pulsa-reguler, paket-internet, Umum
 	Min, Max  int
 	Available bool
+	Bill      bool // tagihan: harganya dari cek tagihan
 	// CutStart dan CutEnd diisi bila produk punya jam cut off (HH:MM).
 	CutStart, CutEnd string
 	// Note adalah keterangan produk dari katalog, kosong bila tidak ada.
@@ -226,7 +227,7 @@ func groupProducts(ps []models.Product) []ProductGroup {
 		}
 		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce, Note: toko.ProductNote(p.Description, p.ProductName),
 			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
-			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p),
+			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p), Bill: toko.IsBill(p),
 		})
 	}
 	return out
@@ -352,7 +353,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	return page(c, "toko/service", meta, web.Map{
 		"NickCheck": nick && !pasca && (!nickZone || dual), "NickZone": nickZone, "TZ": h.Svc.Loc.String(),
 		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
-		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "MethodGroups": groupMethods(methods),
+		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "HasBill": slices.ContainsFunc(products, toko.IsBill), "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Icon": deref(svc.Icon), "Banner": deref(svc.Banner), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),

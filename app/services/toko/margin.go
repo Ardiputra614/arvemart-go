@@ -221,7 +221,7 @@ func RecalcPrices(ctx context.Context, db *database.DB, provider, category strin
 	if category = strings.TrimSpace(category); category != "" {
 		q = q.Where("category", category)
 	}
-	products, err := q.Select("id", "category", "slug", "price", "selling_price").Get(ctx)
+	products, err := q.Select("id", "category", "slug", "price", "selling_price", "provider", "product_type").Get(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -229,6 +229,9 @@ func RecalcPrices(ctx context.Context, db *database.DB, provider, category strin
 	seen := map[string]bool{}
 	changes := map[int64]map[string]any{}
 	for _, p := range products {
+		if IsBill(p) {
+			continue // harganya dari cek tagihan
+		}
 		if rules.storeRule(p.Slug) == nil {
 			seen[p.Category] = true
 		}
@@ -267,7 +270,7 @@ func RepriceStore(ctx context.Context, db *database.DB, filter func(*database.Qu
 		return err
 	}
 	q := database.For[models.Product](db).Where("provider", "vipreseller")
-	products, err := filter(q).Select("id", "category", "slug", "price", "selling_price").Get(ctx)
+	products, err := filter(q).Select("id", "category", "slug", "price", "selling_price", "provider", "product_type").Get(ctx)
 	if err != nil {
 		return err
 	}

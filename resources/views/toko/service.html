@@ -153,6 +153,12 @@
             {{else}}
             <div class="text-center text-gray-400">Tidak ada produk</div>
             {{end}}
+            {{if .HasBill}}
+            <div class="mt-4" data-bill-box hidden>
+              <button type="button" class="grad w-full cursor-pointer rounded-xl border-0 py-3 font-bold disabled:opacity-50" data-bill-check>Cek Tagihan</button>
+              <div class="mt-3 rounded-xl border border-gray-700 bg-gray-800 p-4 text-sm text-gray-200" data-bill-result role="status" hidden></div>
+            </div>
+            {{end}}
           </section>
 
           <section class="panel" id="pembayaran">
@@ -252,7 +258,7 @@
               </div>
               <div data-summary>
                 {{if not .IsPasca}}
-                <div class="mb-4 rounded-lg bg-panel2 p-3">
+                <div class="mb-4 rounded-lg bg-panel2 p-3" data-voucher-box>
                   <label for="voucher_code" class="mb-2 block text-xs text-gray-400">Kode Voucher</label>
                   <div class="flex gap-2">
                     <input type="text" id="voucher_code" name="voucher_code" value="{{old . "voucher_code"}}" maxlength="50" placeholder="Masukkan kode" autocomplete="off"

@@ -13,6 +13,7 @@ type ProfilAplikasi struct {
 	ApplicationFee  string  `db:"application_fee" json:"application_fee"`
 	Saldo           float64 `db:"saldo" json:"saldo"`
 	SaldoVip        float64 `db:"saldo_vip" json:"saldo_vip"`
+	SaldoAidiPay    float64 `db:"saldo_aidipay" json:"saldo_aidipay"`
 	TermsCondition  string  `db:"terms_condition" json:"terms_condition"`
 	PrivacyPolicy   string  `db:"privacy_policy" json:"privacy_policy"`
 	RefundPolicy    string  `db:"refund_policy" json:"refund_policy"`
