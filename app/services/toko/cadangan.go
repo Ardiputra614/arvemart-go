@@ -2,6 +2,7 @@ package toko
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -198,17 +199,9 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan str
 			return false, err
 		}
 	}
-	modal := float64(r.Price) * float64(max(t.Quantity, 1))
 	n, err := s.Transactions().Where("id", id).Where("provider", t.Provider).
 		WhereRaw("provider_fallback IS NULL OR provider_fallback = ?", fallbackUnsure).
-		Update(ctx, map[string]any{
-			"provider": r.Provider, "provider_name": namaProvider(r.Provider), "buyer_sku_code": r.SKU,
-			"product_type": r.ProductType, "purchase_price": modal, "profit": math.Round(t.SellingPrice - modal - t.Fee),
-			"provider_fallback": t.Provider, "provider_trx_id": nil, "digiflazz_request": nil, "digiflazz_sent_at": nil,
-			"saldo_hold_until": nil, "last_error_code": nil, "retry_count": 0, "digiflazz_status": "pending",
-			"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
-			"status_message": "Dialihkan ke provider cadangan",
-		})
+		Update(ctx, s.nilaiPindah(t, r, "Dialihkan ke provider cadangan"))
 	if err != nil {
 		return false, err
 	}
@@ -220,4 +213,24 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan str
 	s.Dispatch(ctx, id, time.Second)
 	s.PublishID(ctx, id)
 	return true, nil
+}
+
+// nilaiPindah adalah perubahan kolom saat pesanan dipindah ke provider rute r.
+// Kiriman lama dilupakan supaya kabarnya tidak mengubah kiriman baru, kecuali
+// nomor percobaan AidiPay: external_id yang sama berarti transaksi yang sama.
+func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[string]any {
+	modal := float64(r.Price) * float64(max(t.Quantity, 1))
+	vals := map[string]any{
+		"provider": r.Provider, "provider_name": namaProvider(r.Provider), "buyer_sku_code": r.SKU,
+		"product_type": r.ProductType, "purchase_price": modal, "profit": math.Round(t.SellingPrice - modal - t.Fee),
+		"provider_fallback": providerDari(t), "provider_trx_id": nil, "digiflazz_request": nil, "digiflazz_sent_at": nil,
+		"saldo_hold_until": nil, "last_error_code": nil, "retry_count": 0, "digiflazz_status": "pending",
+		"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
+		"status_message": pesan,
+	}
+	if a := apState(t).Attempt; a > 0 {
+		raw, _ := json.Marshal(apRequest{Attempt: a})
+		vals["digiflazz_request"] = string(raw)
+	}
+	return vals
 }

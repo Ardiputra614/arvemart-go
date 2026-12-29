@@ -249,7 +249,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	}
 	data := res.Order()
 	now := s.Now().UTC()
-	vals := map[string]any{"digiflazz_request": nil, "digiflazz_response": string(res.Raw), "digiflazz_sent_at": now}
+	vals := map[string]any{"digiflazz_response": string(res.Raw), "digiflazz_sent_at": now}
 	if data.TrxID != "" {
 		vals["provider_trx_id"] = data.TrxID
 	} else {

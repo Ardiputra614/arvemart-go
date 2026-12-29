@@ -19,6 +19,7 @@ import (
 	"github.com/Ardiputra614/arves-go/secure"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/toko"
 )
 
@@ -43,13 +44,16 @@ const (
 // Settings adalah satu baris pengaturan Firebase.
 type Settings struct {
 	database.Model
-	ProjectID    string    `db:"project_id"`
-	ClientConfig string    `db:"client_config"`
-	Credentials  string    `db:"credentials"`
-	SaldoMin     int64     `db:"saldo_min"`
-	LastSaldo    float64   `db:"last_saldo"`
-	LowSent      bool      `db:"low_sent"`
-	EnabledAt    time.Time `db:"enabled_at"`
+	ProjectID    string  `db:"project_id"`
+	ClientConfig string  `db:"client_config"`
+	Credentials  string  `db:"credentials"`
+	SaldoMin     int64   `db:"saldo_min"`
+	LastSaldo    float64 `db:"last_saldo"`
+	LowSent      bool    `db:"low_sent"`
+	// AidiPay: nil berarti saldonya belum pernah dilihat.
+	LastSaldoAidiPay *float64  `db:"last_saldo_aidipay"`
+	LowSentAidiPay   bool      `db:"low_sent_aidipay"`
+	EnabledAt        time.Time `db:"enabled_at"`
 }
 
 // TableName tabel pengaturan.
@@ -196,14 +200,15 @@ func (s *Service) Save(ctx context.Context, googleServices, credentials []byte, 
 		}
 	}
 	_, err = s.settingsQuery().Where("id", old.ID).Update(ctx, map[string]any{"project_id": row.ProjectID, "client_config": row.ClientConfig,
-		"credentials": sealed, "saldo_min": saldoMin, "last_saldo": saldo, "low_sent": false, "enabled_at": now})
+		"credentials": sealed, "saldo_min": saldoMin, "last_saldo": saldo, "low_sent": false, "enabled_at": now,
+		"last_saldo_aidipay": nil, "low_sent_aidipay": false})
 	row.ID = old.ID
 	return row, err
 }
 
 // SetSaldoMin mengubah batas "saldo menipis" (0 = mati).
 func (s *Service) SetSaldoMin(ctx context.Context, st Settings, min int64) error {
-	_, err := s.settingsQuery().Where("id", st.ID).Update(ctx, map[string]any{"saldo_min": min, "low_sent": false})
+	_, err := s.settingsQuery().Where("id", st.ID).Update(ctx, map[string]any{"saldo_min": min, "low_sent": false, "low_sent_aidipay": false})
 	return err
 }
 
@@ -390,6 +395,23 @@ func (s *Service) Run(ctx context.Context) error {
 		if saldo != st.LastSaldo || low != st.LowSent {
 			if _, err := s.settingsQuery().Where("id", st.ID).Update(ctx, map[string]any{"last_saldo": saldo, "low_sent": low}); err != nil {
 				return err
+			}
+		}
+		// Saldo AidiPay hanya dipantau selama provider-nya dipakai.
+		if toko.ProviderActive(ctx, s.DB, toko.ProviderAidiPay) && payment.AidiPayFromEnv().Configured() {
+			saldo, low := profil.SaldoAidiPay, st.SaldoMin > 0 && profil.SaldoAidiPay < float64(st.SaldoMin)
+			if st.LastSaldoAidiPay != nil && saldo >= *st.LastSaldoAidiPay+minTopup {
+				keys = append(keys, fmt.Sprintf("saldo-ap-naik:%d", now))
+				notes = append(notes, Note{Kind: KindSaldo, Title: "Saldo AidiPay bertambah", Body: "Sekarang " + rupiah(saldo)})
+			}
+			if low && !st.LowSentAidiPay {
+				keys = append(keys, fmt.Sprintf("saldo-ap-tipis:%d", now))
+				notes = append(notes, Note{Kind: KindSaldo, Title: "Saldo AidiPay menipis", Body: "Tinggal " + rupiah(saldo) + ", isi sebelum pesanan gagal."})
+			}
+			if st.LastSaldoAidiPay == nil || saldo != *st.LastSaldoAidiPay || low != st.LowSentAidiPay {
+				if _, err := s.settingsQuery().Where("id", st.ID).Update(ctx, map[string]any{"last_saldo_aidipay": saldo, "low_sent_aidipay": low}); err != nil {
+					return err
+				}
 			}
 		}
 	} else if !database.IsNotFound(err) {
