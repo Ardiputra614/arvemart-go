@@ -171,7 +171,7 @@ func RegisterSitemap(src SitemapSource) {
 func init() { RegisterSitemap(serviceSitemap) }
 
 // serviceSitemap berisi halaman layanan aktif (/{slug} atau
-// /{slug}/pascabayar) dan /cek-transaksi.
+// /{slug}/pascabayar), /cek-transaksi dan /daftar-harga.
 func serviceSitemap(ctx context.Context, base string) ([]seo.URL, error) {
 	rows, err := activeServices().OrderBy("id").Get(ctx)
 	if err != nil {
@@ -181,7 +181,8 @@ func serviceSitemap(ctx context.Context, base string) ([]seo.URL, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []seo.URL{{Loc: base + "/cek-transaksi", ChangeFreq: "daily", Priority: "0.5"}}
+	out := []seo.URL{{Loc: base + "/cek-transaksi", ChangeFreq: "daily", Priority: "0.5"},
+		{Loc: base + "/daftar-harga", ChangeFreq: "daily", Priority: "0.5"}}
 	for _, s := range rows {
 		cat, ok := cats[s.CategoryID]
 		if ok && !cat.IsActive {

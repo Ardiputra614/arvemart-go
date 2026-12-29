@@ -107,6 +107,19 @@ func TestCatalogAPIShapes(t *testing.T) {
 	}
 }
 
+func TestPriceListPage(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	if _, err := database.For[models.Product](e.app.DB).Where("id", s.diamond2.ID).Update(ctx, map[string]any{"gangguan": true}); err != nil {
+		t.Fatal(err)
+	}
+	e.c.Get("/daftar-harga").AssertOK().AssertSee("Mobile Legends", "86 Diamonds", "Rp 20.000", "Token PLN",
+		"Rp 15 / item", ">Tersedia<", ">Gangguan<", ">Tidak tersedia<", `href="/mobile-legends"`, `name="q"`).
+		AssertDontSee("Layanan Mati", "VIPayment", "ML86", "19.000", `href="/daftar-harga"`)
+	e.c.Get("/daftar-harga?q=diamonds").AssertOK().AssertSee(`value="diamonds"`, "86 Diamonds")
+}
+
 func TestServicePageSEOAndSitemap(t *testing.T) {
 	e := setupToko(t)
 	e.seed(t)
@@ -124,7 +137,7 @@ func TestServicePageSEOAndSitemap(t *testing.T) {
 	c.Get("/tidak-ada").AssertStatus(404).AssertSee("Service tidak ditemukan", "noindex")
 	c.Get("/").AssertOK().AssertSee("Populer Sekarang", "Mobile Legends", "Games", "Cek Transaksi", "BCA VA")
 	c.Get("/?q=legend").AssertOK().AssertSee("Hasil pencarian")
-	c.Get("/sitemap.xml").AssertOK().AssertSee("http://localhost:8080/mobile-legends</loc>", "/token-pln</loc>", "/cek-transaksi</loc>").AssertDontSee("layanan-mati")
+	c.Get("/sitemap.xml").AssertOK().AssertSee("http://localhost:8080/mobile-legends</loc>", "/token-pln</loc>", "/cek-transaksi</loc>", "/daftar-harga</loc>").AssertDontSee("layanan-mati")
 }
 
 // Pulsa dan kuota dalam satu layanan dikelompokkan menurut jenis produk.

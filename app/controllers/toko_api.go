@@ -220,8 +220,12 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 	if err != nil {
 		return nil, err
 	}
-	batas := models.Profil(ctx).BatasHargaModal
-	seen := map[string]bool{}
+	return produkUnik(rows, models.Profil(ctx).BatasHargaModal, map[string]bool{}), nil
+}
+
+// produkUnik membuang produk di atas batas harga modal dan nama kembar (yang
+// pertama menang). seen mencatat nama yang sudah diambil.
+func produkUnik(rows []models.Product, batas int64, seen map[string]bool) []models.Product {
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
 		// Disaring sebelum nama kembar dibuang, supaya kembaran yang masih
@@ -242,7 +246,7 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 		seen[key] = true
 		out = append(out, p)
 	}
-	return out, nil
+	return out
 }
 
 // Products: GET /api/products/{slug}.

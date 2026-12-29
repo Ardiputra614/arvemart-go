@@ -74,6 +74,35 @@
     });
   });
 
+  // ---- daftar harga: saring langsung di halaman ----
+  function setupHarga(page) {
+    var form = $("[data-harga-form]", page), input = $("[data-harga-cari]", page), kosong = $("[data-harga-kosong]", page);
+    if (!form || !input) return;
+    var kartu = $$("[data-harga-kartu]", page);
+    // Buka-tutup sebelum mencari, dikembalikan saat kotak cari dikosongkan.
+    var semula = input.value.trim() ? kartu.map(function () { return false; }) : null;
+    function saring() {
+      var kata = input.value.toLowerCase().split(/\s+/).filter(Boolean), ada = false;
+      if (kata.length && !semula) semula = kartu.map(function (k) { return k.open; });
+      kartu.forEach(function (k, i) {
+        var cocok = 0;
+        $$("[data-harga-baris]", k).forEach(function (b) {
+          var teks = (k.dataset.nama + " " + $("[data-harga-produk]", b).textContent).toLowerCase();
+          b.hidden = !kata.every(function (w) { return teks.indexOf(w) >= 0; });
+          if (!b.hidden) cocok++;
+        });
+        k.hidden = !cocok;
+        if (cocok) ada = true;
+        if (kata.length) k.open = cocok > 0;
+        else if (semula) k.open = semula[i];
+      });
+      if (!kata.length) semula = null;
+      kosong.hidden = ada;
+    }
+    input.addEventListener("input", saring);
+    form.addEventListener("submit", function (e) { e.preventDefault(); input.blur(); });
+  }
+
   // ---- carousel banner ----
   function setupCarousel(el) {
     var slides = $$("[data-slide]", el), dots = $$("[data-dot]", el), i = 0;
@@ -667,6 +696,7 @@
     $$("[data-search]").forEach(setupSearch);
     $$("[data-carousel]").forEach(setupCarousel);
     $$("[data-service]").forEach(setupService);
+    $$("[data-harga]").forEach(setupHarga);
     var d = $("#order-detail");
     if (d) setupDetail(d);
     var r = $("[data-recent]");
