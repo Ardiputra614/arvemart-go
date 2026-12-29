@@ -27,7 +27,7 @@ VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO 
 
 Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesanan lama tetap selesai lewat gateway yang membuatnya.
 
-## PPOB (pulsa, paket data, token PLN)
+## PPOB (pulsa, paket data, token PLN, PDAM, BPJS, game)
 
 1. Admin > Provider > tambah provider `aidipay`, aktifkan.
 2. Admin > Product > **Sync PPOB AidiPay** (lalu otomatis tiap 10 menit). Kode produk diberi awalan `AP-`.
@@ -36,14 +36,29 @@ Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesa
 
 Harga jual memakai aturan margin provider `aidipay`; kalau belum ada, memakai margin VIP.
 
+### Tagihan PDAM dan BPJS
+
+Ikut tersinkron dengan kategori `PDAM` dan `BPJS`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih produk, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar. Harga yang dibayar adalah tagihan + admin dari AidiPay; keuntungan toko adalah bagian merchant dari AidiPay (margin tidak ditambahkan, voucher tidak berlaku).
+
+Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). Kalau nominalnya sudah berubah atau sudah dibayar orang lain, pesanan **tidak** dikirim dan berstatus `AP_FAILED`: admin memeriksa lalu mengembalikan uang pembeli atau memproses ulang.
+
+### Game
+
+Produk kategori `GAME` tersinkron sebagai **nonaktif**. Dokumentasi AidiPay menyebutnya voucher game dengan format `user_id / kode game` tanpa menjelaskan server/zona, jadi belum pasti produk mana yang top up langsung. Untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk dulu di sandbox atau dengan nominal kecil, baru aktifkan di Admin > Product. Game VIP Reseller tetap jalan.
+
 Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesanan sebelum dibayar kalau saldo itu habis: pesanan dicoba ulang, dan admin diberi tahu setelah batas retry.
 
 ## Belum didukung
 
-- Top up game dan sosmed: AidiPay tidak punya katalognya, tetap lewat VIP Reseller.
-- Tagihan pascabayar dan transfer e-wallet lewat PPOB AidiPay.
+- Sosmed: tetap lewat VIP Reseller.
+- Cek nickname game lewat AidiPay (cek nickname toko tetap seperti biasa).
+- Tagihan PLN pascabayar, Telkom, dan tagihan lain selain PDAM dan BPJS; transfer e-wallet lewat PPOB AidiPay.
 - Gerai retail dan kartu kredit lewat AidiPay (kartu internasional tetap lewat Midtrans).
 
 ## Belum diuji ke AidiPay asli
 
-Integrasi ditulis dari dokumentasi dan diuji dengan server tiruan. Coba dulu di sandbox (simulator: https://member.aidipay.com/demo): bayar VA, QRIS dan e-wallet, lalu satu pulsa. Yang paling perlu dicek: jawaban cek status e-wallet dan kode statusnya, serta format kode VA.
+Integrasi ditulis dari dokumentasi dan diuji dengan server tiruan. Coba dulu di sandbox (simulator: https://member.aidipay.com/demo): bayar VA, QRIS dan e-wallet, satu pulsa, satu cek tagihan PDAM/BPJS, dan satu game. Yang paling perlu dicek:
+
+- bentuk callback (dokumentasi menulis dua bentuk, keduanya diterima) dan tanda tangan callback PPOB (dua cara diterima);
+- cek status QRIS dan e-wallet;
+- format nomor tujuan game.

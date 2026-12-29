@@ -74,6 +74,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 			s.Use(strict)
 			s.Post("/inquiry", api.Inquiry).Name("api.inquiry")
 			s.Post("/inquiry-pln", api.InquiryPLNAPI).Name("api.inquiry-pln")
+			s.Post("/tagihan", api.Tagihan).Name("api.tagihan")
 			s.Post("/create-transaction", api.CreateTransaction).Name("api.create-transaction")
 			s.Post("/vouchers/validate", api.ValidateVoucher).Name("api.vouchers.validate")
 		})

@@ -16,6 +16,7 @@ import (
 	"github.com/Ardiputra614/arves-go/packages/payment"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/aidipay"
 	"arvemart-go/app/services/wa"
 )
 
@@ -99,6 +100,24 @@ type Quote struct {
 	Gross        float64
 	VoucherCode  string
 	voucherFound *models.Voucher
+	Bill         *aidipay.Bill // hanya tagihan AidiPay
+}
+
+// hargaTagihan mengisi harga tagihan AidiPay dari cek tagihan saat itu juga;
+// harga dari browser tidak dipercaya.
+func (s *Service) hargaTagihan(ctx context.Context, q *Quote, b Body) error {
+	if !IsBill(q.Product) {
+		return nil
+	}
+	if b.Str("voucher_code") != "" && b.Num("voucher_discount") > 0 {
+		return bad("Voucher tidak berlaku untuk bayar tagihan")
+	}
+	bill, err := s.CekTagihan(ctx, q.Product, NomorHP(q.Product, b.Str("customer_no")))
+	if err != nil {
+		return err
+	}
+	q.Bill, q.Selling, q.Purchase = &bill, bill.Price(), math.Round(bill.Final)
+	return nil
 }
 
 // ApplicationFee membaca biaya layanan dari profil aplikasi (teks di DB).
@@ -192,6 +211,9 @@ func (s *Service) Quote(ctx context.Context, b Body) (Quote, error) {
 	}
 	q.Selling = float64(p.SellingPrice) * float64(q.Quantity)
 	q.Purchase = float64(p.Price) * float64(q.Quantity)
+	if err := s.hargaTagihan(ctx, &q, b); err != nil {
+		return q, err
+	}
 	q.Fee = math.Round(PaymentFee(m, q.Selling)*100) / 100
 	q.AppFee = ApplicationFee(models.Profil(ctx))
 	q.Gross = q.Selling + q.Fee + q.AppFee
@@ -392,6 +414,9 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	}
 	q.Selling = float64(p.SellingPrice) * float64(q.Quantity)
 	q.Purchase = float64(p.Price) * float64(q.Quantity)
+	if err := s.hargaTagihan(ctx, &q, b); err != nil {
+		return models.Transaction{}, err
+	}
 	q.Fee = math.Max(0, b.Num("fee"))
 	q.AppFee = math.Max(0, b.Num("application_fee"))
 	q.Gross = q.Selling + q.Fee + q.AppFee
@@ -441,6 +466,13 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 	}
 	if p.Provider == ProviderAidiPay {
 		t.Provider, t.ProviderName = ProviderAidiPay, strPtr("AidiPay")
+	}
+	if q.Bill != nil {
+		if q.Bill.Name != "" {
+			t.CustomerName = strPtr(q.Bill.Name)
+		}
+		raw, _ := json.Marshal(apRequest{BillAmount: int64(math.Round(q.Bill.Amount)), Period: q.Bill.PeriodText()})
+		t.DigiflazzRequest = strPtr(string(raw))
 	}
 	if userID > 0 {
 		t.UserID = &userID

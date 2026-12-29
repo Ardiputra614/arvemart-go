@@ -174,6 +174,30 @@ func (h TokoAPI) Inquiry(c *web.Context) error {
 	return c.JSON(200, web.Map{"success": true, "data": jsonValue(res.Data)})
 }
 
+// Tagihan: POST /api/tagihan {product_id, customer_no}. Cek tagihan PDAM atau
+// BPJS AidiPay. Modal dan inquiry_ref tidak dikirim ke browser.
+func (h TokoAPI) Tagihan(c *web.Context) error {
+	b := readBody(c)
+	no := toko.Compact(b.Str("customer_no"))
+	if no == "" || len(no) > 100 || b.Int("product_id") <= 0 {
+		return c.JSON(400, web.Map{"success": false, "message": "Produk dan nomor pelanggan wajib diisi"})
+	}
+	p, err := database.For[models.Product](h.Svc.DB).Find(c.Context(), b.Int("product_id"))
+	if database.IsNotFound(err) || (err == nil && (!toko.IsBill(p) || !toko.Sellable(p))) {
+		return c.JSON(404, web.Map{"success": false, "message": "Produk tagihan tidak tersedia"})
+	} else if err != nil {
+		return err
+	}
+	bill, err := h.Svc.CekTagihan(c.Context(), p, toko.NomorHP(p, no))
+	if ce, ok := toko.IsCheckoutError(err); ok {
+		return c.JSON(ce.Status, web.Map{"success": false, "message": ce.Message})
+	} else if err != nil {
+		return err
+	}
+	return c.JSON(200, web.Map{"success": true, "name": bill.Name, "period": bill.PeriodText(),
+		"bill": bill.Amount, "admin": bill.Price() - bill.Amount, "total": bill.Price()})
+}
+
 // PLNInquiry adalah hasil cek nama pelanggan PLN.
 type PLNInquiry struct {
 	Success      bool   `json:"success"`

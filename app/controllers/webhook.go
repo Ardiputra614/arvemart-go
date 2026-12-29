@@ -226,15 +226,17 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 		return jawab(400, "4000000", "Invalid body")
 	}
 	client := h.Svc.AidiPay()
-	if err := client.Verify(c.Request, raw); err != nil {
-		c.Logger().Warn("AidiPay callback: tanda tangan salah")
-		return jawab(401, "4010000", "Invalid signature")
-	}
 	ctx := c.Context()
 	var ev struct {
 		Type string `json:"event_type"`
+		UUID string `json:"transaction_uuid"` // hanya callback format AidiPay
 	}
 	_ = json.Unmarshal(raw, &ev)
+	if err := client.Verify(c.Request, raw); err != nil &&
+		!(ev.Type == aidipay.Event && h.Svc.AidiPayPPOB().VerifyPPOB(c.Request.Header.Get("X-AidiPay-Signature"), raw)) {
+		c.Logger().Warn("AidiPay callback: tanda tangan salah")
+		return jawab(401, "4010000", "Invalid signature")
+	}
 	if ev.Type == aidipay.Event {
 		err := h.Svc.AidiPayCallback(ctx, raw)
 		if errors.Is(err, toko.ErrAidiPayUnknown) {
@@ -255,7 +257,9 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 		c.Logger().Info("AidiPay callback: pesanan AidiPay tidak ditemukan", "order", ref.OrderID)
 		return ok()
 	}
-	if !toko.SameAidiPayPayment(deref(t.AidiPayReference), ref.ID) {
+	// Callback format AidiPay tidak selalu membawa reference yang sama; status
+	// tetap dicek ulang dengan reference milik pesanan.
+	if ev.UUID == "" && !toko.SameAidiPayPayment(deref(t.AidiPayReference), ref.ID) {
 		c.Logger().Warn("AidiPay callback: reference bukan milik pesanan ini", "order", ref.OrderID)
 		return jawab(400, "4000000", "Reference mismatch")
 	}

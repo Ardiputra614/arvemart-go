@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Ardiputra614/arves-go v0.0.0-20261227042352-54bfa605a454
 	github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261227042352-54bfa605a454
-	github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261229014914-72ae294648d0
+	github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261229021934-922838a96e6c
 	github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261227042352-54bfa605a454
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jackc/pgx/v5 v5.13.0

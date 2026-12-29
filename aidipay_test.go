@@ -18,13 +18,14 @@ import (
 	"github.com/Ardiputra614/arves-go/arvestest"
 	"github.com/Ardiputra614/arves-go/database"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 )
 
 const apSecret = "whsec-aidipay"
 
-// fakeAidiPay meniru API AidiPay: VA, channel dan PPOB.
+// fakeAidiPay meniru API AidiPay: VA, channel, PPOB dan cek tagihan.
 type fakeAidiPay struct {
 	mu     sync.Mutex
 	srv    *httptest.Server
@@ -33,10 +34,13 @@ type fakeAidiPay struct {
 	topups []map[string]any
 	answer string // status jawaban topup
 	code   int    // kode HTTP topup
+	bill   float64
+
+	inquiries int
 }
 
 func newFakeAidiPay(t *testing.T) *fakeAidiPay {
-	f := &fakeAidiPay{paid: map[string]bool{}, amount: map[string]string{}, answer: "PENDING", code: 200}
+	f := &fakeAidiPay{paid: map[string]bool{}, amount: map[string]string{}, answer: "PENDING", code: 200, bill: 120000}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -70,7 +74,22 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 			out(map[string]any{"status": "success", "data": []map[string]any{
 				{"provider_code": "TSEL10", "category": "PULSA", "operator": "TELKOMSEL", "name": "Telkomsel Pulsa 10.000", "billing_mode": "markup", "harga_jual": 10250, "status": "normal", "is_active": true},
 				{"provider_code": "PLN", "category": "PLN_PASCA", "name": "PLN Pascabayar", "billing_mode": "charge", "harga_jual": 0, "is_active": true},
+				{"provider_code": "PLN20", "category": "PLN_PRA", "operator": "PLN", "name": "Token PLN 20.000", "billing_mode": "charge", "nominal": 20000, "harga_jual": 21050, "status": "normal", "is_active": true},
+				{"provider_code": "ML86", "category": "GAME", "operator": "MOBILE LEGENDS", "name": "Mobile Legends 86 Diamonds", "billing_mode": "markup", "harga_jual": 20000, "status": "normal", "is_active": true},
+				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
+				{"provider_code": "BPJSKES", "category": "PPOB", "operator": "BPJS", "name": "BPJS Kesehatan", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 			}})
+		case "/v1.0/ppob/pln-token":
+			out(map[string]any{"status": "success", "data": map[string]any{"items": []map[string]any{{"product_code": "PLN20", "bill_amount": 20000}}}})
+		case "/v1.0/ppob/inquiry":
+			if in["customer_no"] == "404" {
+				w.WriteHeader(400)
+				out(map[string]any{"status": "error", "message": "Tagihan sudah terbayar"})
+				return
+			}
+			f.inquiries++
+			out(map[string]any{"status": "success", "data": map[string]any{"inquiry_ref": "INQ-" + strconv.Itoa(f.inquiries), "customer_name": "Parjinah",
+				"bill_amount": f.bill, "admin_fee": 2500, "final_price": f.bill + 1700, "period": "SEP 26"}})
 		case "/v1.0/ppob/topup":
 			f.topups = append(f.topups, in)
 			if f.code != 200 {
@@ -164,12 +183,17 @@ func TestAidiPayPPOB(t *testing.T) {
 	ctx := context.Background()
 	db := e.app.DB
 
-	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK || r.Data.Inserted != 1 || r.Data.Skipped != 1 {
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK || r.Data.Inserted != 5 || r.Data.Skipped != 1 {
 		t.Fatalf("sync: %+v", r)
 	}
 	p, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-TSEL10").First(ctx)
 	if err != nil || p.Provider != "aidipay" || p.Price != 10250 || p.Category != "Pulsa" || p.Brand != "TELKOMSEL" {
 		t.Fatalf("produk: %+v %v", p, err)
+	}
+	// Game masuk nonaktif sampai admin mencobanya.
+	g, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-ML86").First(ctx)
+	if err != nil || g.ProductType != "gamefeature" || g.IsActive || g.Category != "Game" {
+		t.Fatalf("game: %+v %v", g, err)
 	}
 	// Saldo VIP kosong tidak menghalangi: saldonya di AidiPay.
 	e.setSaldo(t, 0)
@@ -221,6 +245,34 @@ func TestAidiPayPPOB(t *testing.T) {
 		t.Fatalf("external_id baru: %d %q", n, ext)
 	}
 
+	// Callback format AidiPay dan tanda tangan PPOB atas isi saja.
+	token, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-PLN20").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tid, _ := e.mtOrder(t, c, token.ID, s.va.ID, "12345678901")
+	ap.mu.Lock()
+	ap.paid[deref(e.tx(t, tid).AidiPayPayCode)] = true
+	ap.mu.Unlock()
+	e.apCallback(t, "/v1.0/transfer-va/payment", map[string]any{"transaction_uuid": "u1", "external_id": tid,
+		"status": "PAID", "payment_method": "VIRTUAL_ACCOUNT"}, apSecret).AssertOK()
+	ap.mu.Lock()
+	sent := ap.topups[len(ap.topups)-1]
+	ap.mu.Unlock()
+	if sent["external_id"] != tid || sent["bill_amount"] != float64(20000) || sent["inquiry_ref"] != nil {
+		t.Fatalf("token PLN: %v", sent)
+	}
+	body, _ := json.Marshal(map[string]any{"event_type": "ppob.transaction.updated", "tx_uuid": "tx-" + tid,
+		"external_id": tid, "status": "SUCCESS", "serial_number": "1111"})
+	m := hmac.New(sha256.New, []byte(apSecret))
+	m.Write(body)
+	req := httptest.NewRequest("POST", "/api/webhook/aidipay", strings.NewReader(string(body)))
+	req.Header.Set("X-AidiPay-Signature", hex.EncodeToString(m.Sum(nil)))
+	arvestest.New(t, routesHandler(e.app)).Do(req).AssertOK()
+	if tr = e.tx(t, tid); tr.DigiflazzStatus != "success" || deref(tr.SerialNumber) != "1111" {
+		t.Fatalf("callback isi saja: %+v", tr)
+	}
+
 	// Saldo AidiPay kurang: dijadwalkan ulang, bukan digagalkan.
 	ap.mu.Lock()
 	ap.code = 402
@@ -228,6 +280,78 @@ func TestAidiPayPPOB(t *testing.T) {
 	id, tr = order()
 	if deref(tr.LastErrorCode) != "INSUFF" || tr.NextRetryAt == nil || tr.DigiflazzStatus != "pending" {
 		t.Fatalf("saldo kurang: %+v", tr)
+	}
+}
+
+func TestAidiPayTagihan(t *testing.T) {
+	e, ap := setupAidiPayToko(t)
+	s := e.seed(t)
+	c := pembeli(t, e)
+	ctx := context.Background()
+	db := e.app.DB
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK {
+		t.Fatalf("sync: %+v", r)
+	}
+	find := func(sku string) models.Product {
+		p, err := database.For[models.Product](db).Where("buyer_sku_code", sku).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	pdam := find("AP-PDAMSBY")
+	if !toko.IsBill(pdam) || pdam.SellingPrice != 0 || pdam.Category != "PDAM" || find("AP-BPJSKES").Category != "BPJS" {
+		t.Fatalf("produk tagihan: %+v", pdam)
+	}
+	// Margin tidak memberi harga pada tagihan.
+	if _, err := toko.RecalcPrices(ctx, db, "aidipay", ""); err == nil && find("AP-PDAMSBY").SellingPrice != 0 {
+		t.Fatal("tagihan tidak boleh diberi harga")
+	}
+
+	// Halaman layanan menampilkan tombol cek tagihan, bukan harga Rp0.
+	if _, err := database.For[models.Product](db).Where("id", pdam.ID).Update(ctx, map[string]any{"slug": s.diamond.Slug}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan")
+
+	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().
+		AssertSee("Parjinah", `"total":122500`, "SEP 26").AssertDontSee("INQ-", "121700")
+	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "404"}).AssertStatus(400).AssertSee("Tagihan sudah terbayar")
+
+	order := func() (string, models.Transaction) {
+		id, _ := e.mtOrder(t, c, pdam.ID, s.va.ID, "12345678")
+		return id, e.tx(t, id)
+	}
+	pay := func(id string, tr models.Transaction) models.Transaction {
+		ap.mu.Lock()
+		ap.paid[deref(tr.AidiPayPayCode)] = true
+		ap.mu.Unlock()
+		e.apCallback(t, "/v1.0/transfer-va/payment", vaNotice(tr, id), apSecret).AssertOK()
+		return e.tx(t, id)
+	}
+
+	id, tr := order()
+	if tr.SellingPrice != 122500 || tr.PurchasePrice != 121700 || deref(tr.CustomerName) != "Parjinah" {
+		t.Fatalf("harga dari cek tagihan: %+v", tr)
+	}
+	before := ap.inquiries
+	tr = pay(id, tr)
+	n, ext := ap.last()
+	sent := ap.topups[0]
+	if n != 1 || ext != id || sent["product_code"] != "PDAMSBY" || sent["inquiry_ref"] != "INQ-"+strconv.Itoa(before+1) ||
+		sent["bill_amount"] != float64(120000) || tr.DigiflazzStatus != "pending" {
+		t.Fatalf("bayar tagihan: %d %v %+v", n, sent, tr)
+	}
+
+	// Tagihan berubah setelah dibayar pembeli: tidak dikirim.
+	id, tr = order()
+	ap.mu.Lock()
+	ap.bill = 150000
+	ap.mu.Unlock()
+	tr = pay(id, tr)
+	if n, _ := ap.last(); n != 1 || deref(tr.LastErrorCode) != "AP_FAILED" || tr.NextRetryAt != nil {
+		t.Fatalf("tagihan berubah: %d %+v", n, tr)
 	}
 }
 

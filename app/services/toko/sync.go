@@ -358,7 +358,7 @@ func (s *Service) SyncProducts(ctx context.Context, t, provider string) SyncResu
 		return done(false, fmt.Sprintf("Provider %q belum didukung untuk sinkronisasi produk", provider))
 	}
 	if provider == ProviderAidiPay && t != SyncPrepaid {
-		return done(false, "AidiPay hanya untuk produk prabayar (pulsa, data, PLN)")
+		return done(false, "Untuk AidiPay pakai Sync PPOB AidiPay (pulsa, data, PLN, PDAM, BPJS)")
 	}
 	if !s.syncing.CompareAndSwap(false, true) {
 		return done(false, "Sinkronisasi sedang berjalan, coba lagi nanti")
@@ -486,7 +486,9 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		if !ok {
 			if slug := inherit[kelompok(p)]; slug != "" {
 				p.Slug = slug
-				p.SellingPrice = rules.Price(float64(p.Price), p.Category, slug)
+				if !IsBill(p) {
+					p.SellingPrice = rules.Price(float64(p.Price), p.Category, slug)
+				}
 			}
 			inserts = append(inserts, p)
 			continue
@@ -497,7 +499,9 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 			p.StartCutOff, p.EndCutOff = old.StartCutOff, old.EndCutOff
 		}
 		// Slug produk lama tetap dipakai, jadi kategori tokonya juga.
-		p.SellingPrice = rules.Price(float64(p.Price), p.Category, old.Slug)
+		if !IsBill(p) {
+			p.SellingPrice = rules.Price(float64(p.Price), p.Category, old.Slug)
+		}
 		// Keterangan milik admin: diisi dari katalog hanya bila masih kosong.
 		isi := p.Description != nil && (old.Description == nil || strings.TrimSpace(*old.Description) == "")
 		if sameProduct(old, p) && !isi {
