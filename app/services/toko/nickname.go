@@ -27,14 +27,24 @@ func NicknameGame(service string) (code string, zone, ok bool) {
 	return n.code, n.zone, ok
 }
 
-// gopayCodes: kode game di GoPay Games, yang dicek lebih dulu daripada VIP.
-// Hanya kode yang sudah dipastikan; menambah satu baris di sini cukup untuk
-// memakai GoPay (termasuk untuk game yang tidak ada di VIP).
+// gopayCodes: kode game di GoPay Games, yang dicek lebih dulu daripada VIP,
+// menurut daftar pustaka triyatna/php-valid-game (tidak resmi dari GoPay).
+// Game yang tidak ada di sini (Honkai Star Rail, Point Blank) hanya lewat VIP.
 var gopayCodes = map[string]struct {
 	code string
 	zone bool
 }{
-	"mobile-legends": {"MOBILE_LEGENDS", true},
+	"mobile-legends":      {"MOBILE_LEGENDS", true},
+	"magic-chess":         {"MAGIC_CHESS_GO_GO", true},
+	"genshin-impact":      {"GENSHIN_IMPACT", true},
+	"free-fire":           {"FREEFIRE", false},
+	"pubg-mobile":         {"PUBG_ID", false},
+	"valorant":            {"VALORANT", false},
+	"arena-of-valor":      {"AOV", false},
+	"call-of-duty":        {"CALL_OF_DUTY", false},
+	"honor-of-kings":      {"HOK", false},
+	"fc-mobile":           {"FC_MOBILE", false},
+	"ea-sports-fc-mobile": {"FC_MOBILE", false},
 }
 
 // GoPayGame memberi kode cek nickname GoPay Games untuk nama layanan.

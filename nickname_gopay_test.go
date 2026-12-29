@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"arvemart-go/app/services/toko"
 )
 
 // Cek nickname: GoPay Games dulu, VIP cadangan bila GoPay gagal.
@@ -39,5 +41,26 @@ func TestNicknameGoPayLaluVIP(t *testing.T) {
 	c.JSON("POST", "/api/cek-nickname", cek("77002")).AssertOK().AssertSee(`"success":true`, "Itacimo")
 	if len(calls) != 2 {
 		t.Fatalf("panggilan GoPay: %v", calls)
+	}
+}
+
+// Semua game GoPay punya tombol cek; yang hanya ada di VIP tetap lewat VIP.
+func TestCekNamaGameGoPayDanVIP(t *testing.T) {
+	for name, want := range map[string]string{
+		"Mobile Legends": "MOBILE_LEGENDS", "Magic Chess Go Go": "MAGIC_CHESS_GO_GO", "Genshin Impact": "GENSHIN_IMPACT",
+		"Free Fire MAX": "FREEFIRE", "PUBG Mobile (Global)": "PUBG_ID", "Valorant": "VALORANT", "Arena of Valor": "AOV",
+		"Call of Duty Mobile": "CALL_OF_DUTY", "Honor of Kings": "HOK", "FC Mobile": "FC_MOBILE",
+		"Honkai Star Rail": "", "Point Blank": "", "Mobile Legends Adventure": "", "Telkomsel": "",
+	} {
+		code, _, _ := toko.GoPayGame(name)
+		if code != want {
+			t.Errorf("GoPayGame(%q) = %q, mau %q", name, code, want)
+		}
+		if _, ok := toko.CekNamaGame(name); want != "" && !ok {
+			t.Errorf("%s harus punya tombol cek", name)
+		}
+	}
+	if _, ok := toko.CekNamaGame("Point Blank"); !ok {
+		t.Error("Point Blank tetap dicek lewat VIP")
 	}
 }

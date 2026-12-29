@@ -46,6 +46,8 @@ var games = []gameSpec{
 	{slug: "arena-of-valor", field1: "Player ID", hint1: "Masukkan Player ID"},
 	{slug: "higgs-domino", field1: "User ID", hint1: "Masukkan User ID"},
 	{slug: "point-blank", field1: "Zepetto ID", hint1: "Masukkan Zepetto ID"},
+	{slug: "fc-mobile", field1: "User ID", hint1: "Masukkan User ID"},
+	{slug: "ea-sports-fc-mobile", field1: "User ID", hint1: "Masukkan User ID"},
 	{slug: "stumble-guys", field1: "User ID", hint1: "Masukkan User ID"},
 	{slug: "sausage-man", field1: "User ID", hint1: "Masukkan User ID"},
 	{slug: "super-sus", field1: "User ID", hint1: "Masukkan User ID"},
