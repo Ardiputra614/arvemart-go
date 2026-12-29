@@ -277,7 +277,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	msg := res.Message
 	switch data.Status {
 	case "success":
-		return s.markSuccess(ctx, id, data.Data, data.TrxID)
+		return s.markSuccess(ctx, id, serialVIP(t, data), data.TrxID)
 	case "waiting", "pending", "processing":
 		// "waiting" adalah status normal setelah pesanan dibuat.
 		s.recordPartial(ctx, id, data.Status, data.Count, data.Remain)
@@ -621,7 +621,11 @@ func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction,
 	}
 	switch d.Status {
 	case "success":
-		return s.markSuccess(ctx, t.ID, d.Data, "")
+		sn := serialVIP(t, d)
+		if sn == "" {
+			sn = s.serialDariStatus(ctx, t)
+		}
+		return s.markSuccess(ctx, t.ID, sn, "")
 	case "waiting", "pending", "processing":
 		s.recordPartial(ctx, t.ID, d.Status, d.Count, d.Remain)
 		s.PublishID(ctx, t.ID)

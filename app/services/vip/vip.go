@@ -130,6 +130,7 @@ func (r Response) Order() OrderData {
 	if json.Unmarshal(raw, &loose) == nil {
 		d.TrxID = Str(loose["trxid"])
 		d.Data = Str(loose["data"])
+		d.Note = Str(loose["note"])
 		d.Count = intPtr(loose["count"])
 		d.Remain = intPtr(loose["remain"])
 	}
@@ -267,7 +268,9 @@ func (c *Client) Order(ctx context.Context, productType, sku, customerNo, zone s
 		if quantity < 1 {
 			quantity = 1
 		}
-		return c.Post(ctx, "/social-media", map[string]string{"type": "order", "service": sku, "data_no": customerNo, "quantity": strconv.Itoa(quantity)})
+		// Dokumentasi VIP meminta "data" untuk Sosmed; "data_no" (dipakai
+		// aplikasi lama) tetap dikirim karena belum dipastikan mana yang dibaca VIP.
+		return c.Post(ctx, "/social-media", map[string]string{"type": "order", "service": sku, "data": customerNo, "data_no": customerNo, "quantity": strconv.Itoa(quantity)})
 	case "gamefeature":
 		f := map[string]string{"type": "order", "service": sku, "data_no": customerNo}
 		if zone != "" {
