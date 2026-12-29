@@ -66,6 +66,22 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 			}
 			out(map[string]any{"responseCode": "2002600", "virtualAccountData": map[string]any{"virtualAccountNo": no,
 				"totalAmount": map[string]any{"value": f.amount[no]}, "paidAmount": map[string]any{"value": f.amount[no]}, "paymentFlagStatus": flag}})
+		case "/v1.0/emoney/payment-host-to-host":
+			w.WriteHeader(502)
+			_, _ = w.Write([]byte("<html>bad gateway</html>"))
+		case "/v1.0/qr/qr-mpm-generate":
+			no := "QR-" + strconv.Itoa(len(f.amount)+1)
+			f.amount[no] = in["amount"].(map[string]any)["value"].(string)
+			out(map[string]any{"responseCode": "2004700", "referenceNo": no, "qrContent": "000201"})
+		case "/v1.0/qr/qr-mpm-query":
+			// Seperti yang terlihat di produksi: nomor pesanan bisa tidak tercatat.
+			no := in["originalReferenceNo"].(string)
+			code := "01"
+			if f.paid[no] {
+				code = "00"
+			}
+			out(map[string]any{"responseCode": "2005100", "originalReferenceNo": no, "latestTransactionStatus": code,
+				"amount": map[string]any{"value": f.amount[no]}})
 		case "/v1.0/payment/channels":
 			out(map[string]any{"status": "success", "data": []map[string]any{
 				{"code": "BANK_BCA", "name": "BCA Virtual Account", "fee_admin": 4000, "fee_type": "amount", "health": 1, "master_active": 1, "project_active": 1},
@@ -422,4 +438,70 @@ func TestAidiPayCallbackSelaluDiterima(t *testing.T) {
 		e.apCallback(t, path, body, apSecret).AssertOK()
 		e.apCallback(t, path, body, "salah").AssertStatus(401)
 	}
+}
+
+// Callback QRIS dari produksi: format AidiPay tanpa nomor pesanan.
+func TestAidiPayQRISTanpaNomorPesanan(t *testing.T) {
+	for _, queryTahu := range []bool{true, false} {
+		e, ap := setupAidiPayToko(t)
+		s := e.seed(t)
+		orderID, _ := e.mtOrder(t, pembeli(t, e), s.diamond.ID, s.qris.ID, "111")
+		tr := e.tx(t, orderID)
+		ref := deref(tr.AidiPayReference)
+		ref = ref[strings.LastIndexByte(ref, '|')+1:]
+		if !strings.HasPrefix(ref, "QR-") {
+			t.Fatalf("referensi %q", deref(tr.AidiPayReference))
+		}
+		notice := func(reference string, amount float64) map[string]any {
+			return map[string]any{"transaction_uuid": "u-1", "reference_no": reference, "external_id": "", "merchant_ref": "",
+				"payment_method": "QRIS", "channel": "QRIS_MPM", "amount": amount, "status": "PAID",
+				"additional_data": map[string]any{"partner_reference_no": ""}}
+		}
+		path := "/v1.0/qr/qr-mpm-notify"
+		e.apCallback(t, path, notice(ref, tr.GrossAmount), "salah").AssertStatus(401)
+		e.apCallback(t, path, notice("QR-999", tr.GrossAmount), apSecret).AssertOK()
+		e.apCallback(t, path, notice(ref, tr.GrossAmount-100), apSecret).AssertOK()
+		if e.tx(t, orderID).PaymentStatus != "pending" || e.vip.orderCount() != 0 {
+			t.Fatal("referensi atau nominal lain tidak boleh melunasi")
+		}
+		// Sudah terlanjur ditutup sebagai kedaluwarsa: callback PAID membukanya lagi.
+		if !queryTahu {
+			if _, err := e.svc.ExpireOrder(context.Background(), orderID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if queryTahu {
+			ap.mu.Lock()
+			ap.paid[ref] = true
+			ap.mu.Unlock()
+		}
+		for range 2 {
+			e.apCallback(t, path, notice(ref, tr.GrossAmount), apSecret).AssertOK()
+		}
+		if tr = e.tx(t, orderID); tr.PaymentStatus != "settlement" || e.vip.orderCount() != 1 {
+			t.Fatalf("query tahu=%v: %s, %d order", queryTahu, tr.PaymentStatus, e.vip.orderCount())
+		}
+	}
+}
+
+// AidiPay menjawab 502 untuk e-wallet: pembeli dapat pesan yang jelas.
+func TestAidiPayGangguanGateway(t *testing.T) {
+	e, _ := setupAidiPayToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	dana, err := database.For[models.PaymentMethod](e.app.DB).Where("code", "dana").First(ctx)
+	if database.IsNotFound(err) {
+		dana = s.qris
+		dana.ID, dana.Code, dana.Name, dana.Type = 0, "dana", "DANA", "ewallet"
+		err = database.For[models.PaymentMethod](e.app.DB).Create(ctx, &dana)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.For[models.PaymentMethod](e.app.DB).Where("id", dana.ID).Update(ctx, map[string]any{"is_active": true}); err != nil {
+		t.Fatal(err)
+	}
+	pembeli(t, e).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
+		"customer_no": "111", "payment_method_name": "DANA", "payment_method_id": dana.ID, "wa_pembeli": "081234567890"}).
+		AssertStatus(502).AssertSee("sedang gangguan")
 }

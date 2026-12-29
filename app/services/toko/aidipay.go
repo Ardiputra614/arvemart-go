@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +46,14 @@ func (s *Service) createAidiPayPayment(ctx context.Context, c *payment.AidiPay, 
 	p, err := c.Create(ctx, o)
 	if errors.Is(err, payment.ErrMethod) {
 		return p, bad("Metode pembayaran tidak tersedia")
+	}
+	var refused *payment.Refused
+	if errors.As(err, &refused) {
+		s.Log.Warn("AidiPay menolak pembayaran", "order", orderID, "metode", o.Method,
+			"http", refused.Status, "jawaban", refused.Body)
+		if refused.Status >= 500 {
+			return p, &CheckoutError{Status: 502, Message: "Metode pembayaran ini sedang gangguan. Pilih QRIS atau metode lain."}
+		}
 	}
 	return p, err
 }
@@ -117,6 +126,43 @@ func (s *Service) AidiPayVerify(ctx context.Context, t models.Transaction) (stri
 		vals["paid_at"] = *tx.PaidAt
 	}
 	return s.applyStatus(ctx, t, status, vals, tx.ID)
+}
+
+// AidiPayOrder mencari pesanan dari nomor referensi (atau nomor VA) AidiPay,
+// untuk callback yang tidak menyebut nomor pesanan.
+func (s *Service) AidiPayOrder(ctx context.Context, references ...string) (models.Transaction, bool) {
+	for _, r := range references {
+		if r = strings.TrimSpace(r); r == "" || strings.ContainsAny(r, "%|") {
+			continue
+		}
+		t, err := s.Transactions().Where("aidipay_reference", "like", "%|"+r).OrderBy("id", "desc").First(ctx)
+		if err == nil && SameAidiPayPayment(deref(t.AidiPayReference), r) {
+			return t, true
+		}
+	}
+	return models.Transaction{}, false
+}
+
+// AidiPaySettleNotice melunasi pesanan dari callback PAID bertanda tangan
+// benar ketika cek status AidiPay belum bisa membenarkannya. Nomor referensi
+// dan nominalnya harus persis milik pesanan itu. Pemanggil sudah memeriksa
+// tanda tangannya.
+func (s *Service) AidiPaySettleNotice(ctx context.Context, t models.Transaction, amount int64, raw []byte, references ...string) (bool, error) {
+	t, err := s.Load(ctx, t.ID)
+	if err != nil {
+		return false, err
+	}
+	ref := deref(t.AidiPayReference)
+	same := slices.ContainsFunc(references, func(r string) bool { return SameAidiPayPayment(ref, r) })
+	if !same || amount != int64(math.Round(t.GrossAmount)) {
+		return false, nil
+	}
+	if t.PaymentStatus == "settlement" {
+		return true, nil
+	}
+	_, err = s.applyStatus(ctx, t, "settlement", map[string]any{"payment_status": "settlement",
+		"aidipay_response": mergeTripay(t.AidiPayResponse, raw)}, ref)
+	return err == nil, err
 }
 
 // ReconcileAidiPay: cadangan bila callback AidiPay terlambat atau hilang.
