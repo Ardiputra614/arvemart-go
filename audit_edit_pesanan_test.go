@@ -65,7 +65,7 @@ func TestPerbaikiDataPesananDitolak(t *testing.T) {
 	// Ketukan kedua: sudah diterima VIP, tidak dikirim lagi.
 	c.Post(path+"/retry-with-number", arvestest.Form{"field1": "456", "field2": "2001"}).AssertRedirect(path)
 	c.Get(path).AssertSee("sudah diterima VIP-Reseller", "Cek status di VIP").AssertDontSee("Perbaiki data tujuan lalu")
-	if _, err := e.svc.RetryWithNumber(ctx, got, "789", ""); err == nil {
+	if _, err := e.svc.RetryWithNumber(ctx, got, "789"); err == nil {
 		t.Fatal("pesanan yang menunggu VIP boleh diubah")
 	}
 	if e.vip.orderCount() != before+1 {
@@ -84,7 +84,7 @@ func TestProsesUlangMemotongSaldoLagi(t *testing.T) {
 		t.Fatalf("gagal: %+v, saldo %v", got, e.saldo(t))
 	}
 	e.vipAnswers(vipTerima)
-	if _, err := e.svc.RetryWithNumber(context.Background(), tr, "08999", ""); err != nil {
+	if _, err := e.svc.RetryWithNumber(context.Background(), tr, "08999"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.tx(t, tr.OrderID); got.SaldoDebitedAt == nil || e.saldo(t) != 100000-got.PurchasePrice {
@@ -115,7 +115,7 @@ func TestPerbaikiDataDitolakBilaHasilBelumPasti(t *testing.T) {
 	} {
 		e.setTx(t, tr.ID, base)
 		e.setTx(t, tr.ID, vals)
-		if _, err := e.svc.RetryWithNumber(ctx, tr, "08999", ""); err == nil {
+		if _, err := e.svc.RetryWithNumber(ctx, tr, "08999"); err == nil {
 			t.Errorf("%s: boleh diubah", name)
 		}
 	}
@@ -138,13 +138,13 @@ func TestTidakAdaKirimGandaSelagiDiproses(t *testing.T) {
 	e.vip.mu.Lock()
 	e.vip.onOrder = func() {
 		once.Do(func() {
-			_, err := e.svc.RetryWithNumber(ctx, tr, "08777", "")
+			_, err := e.svc.RetryWithNumber(ctx, tr, "08777")
 			_, _, err2 := e.svc.ForceRetry(ctx, tr.ID)
 			errs = append(errs, err, err2)
 		})
 	}
 	e.vip.mu.Unlock()
-	if _, err := e.svc.RetryWithNumber(ctx, tr, "08999", ""); err != nil {
+	if _, err := e.svc.RetryWithNumber(ctx, tr, "08999"); err != nil {
 		t.Fatal(err)
 	}
 	if len(errs) != 2 || !errors.Is(errs[0], toko.ErrBusy) || !errors.Is(errs[1], toko.ErrBusy) {
@@ -167,7 +167,7 @@ func TestKetukanGandaBersamaan(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = e.svc.RetryWithNumber(context.Background(), tr, "08999", "")
+			_, _ = e.svc.RetryWithNumber(context.Background(), tr, "08999")
 		}()
 	}
 	wg.Wait()

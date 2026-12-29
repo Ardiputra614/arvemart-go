@@ -25,6 +25,7 @@ const (
 	AuditTxStatus  = "transaction.set_status"
 	AuditTxRecheck = "transaction.recheck_payment"
 	AuditTxRefund  = "transaction.mark_refunded"
+	AuditTxSwitch  = "transaction.switch_provider"
 )
 
 // ManualForm adalah pilihan ubah status untuk satu transaksi.
@@ -38,6 +39,11 @@ type ManualForm struct {
 	// AskBuyer: WA cek nomor bisa dikirim; AskedAt: sudah pernah dikirim.
 	AskBuyer bool       `json:"ask_buyer"`
 	AskedAt  *time.Time `json:"asked_at"`
+	// Ganti provider untuk pesanan gagal. SwitchWarn harus ditegaskan
+	// (yakin=1 dan password); SwitchBlock: kenapa tidak bisa dipindah.
+	SwitchTo    string `json:"switch_to"`
+	SwitchWarn  string `json:"switch_warn"`
+	SwitchBlock string `json:"switch_block"`
 }
 
 func manualForm(t models.Transaction) ManualForm {
@@ -54,6 +60,8 @@ func manualForm(t models.Transaction) ManualForm {
 // txForm melengkapi manualForm dengan status WA cek nomor.
 func (a *Admin) txForm(ctx context.Context, t models.Transaction) ManualForm {
 	f := manualForm(t)
+	al := a.Svc.PilihanAlihan(ctx, t)
+	f.SwitchTo, f.SwitchWarn, f.SwitchBlock = al.Tujuan, al.Ingat, al.Halang
 	asked, err := a.Svc.BuyerAsked(ctx, t.OrderID)
 	if err != nil {
 		a.log().Warn("[ADMIN] status WA cek nomor gagal dibaca", "order", t.OrderID, "error", err)
@@ -152,6 +160,34 @@ func (a *Admin) markRefunded(c *web.Context, in *Input) (Out, error) {
 	return Out{Message: "Pesanan ditandai sudah direfund", Data: txFull(after)}, nil
 }
 
+// switchProvider memindah pesanan gagal ke provider lain. Kalau belum pasti
+// provider lama menolak, perlu yakin=1 dan password akun.
+func (a *Admin) switchProvider(c *web.Context, in *Input) (Out, error) {
+	t, err := a.findTx(c.Context(), c.Param("id"))
+	if err != nil {
+		return Out{}, err
+	}
+	yakin := false
+	if al := a.Svc.PilihanAlihan(c.Context(), t); al.Ingat != "" {
+		if !in.Truthy("yakin", false) {
+			return Out{}, failOn(http.StatusBadRequest, "yakin", al.Ingat)
+		}
+		if err := a.cekPassword(c, in.Raw("password")); err != nil {
+			return Out{}, err
+		}
+		yakin = true
+	}
+	before, after, err := a.Svc.GantiProvider(context.WithoutCancel(c.Context()), t.ID, yakin)
+	if err != nil {
+		return Out{}, asAdminErr(err)
+	}
+	a.audit(c, AuditTxSwitch, "transaction", t.OrderID,
+		web.Map{"provider": before.Provider, "last_error_code": before.LastErrorCode},
+		web.Map{"provider": after.Provider, "buyer_sku_code": after.BuyerSKUCode},
+		web.Map{"ditegaskan": yakin})
+	return Out{Message: "Pesanan dikirim lewat " + deref(after.ProviderName), Data: txFull(after)}, nil
+}
+
 // recheckPayment mengecek pembayaran ke gateway.
 func (a *Admin) recheckPayment(c *web.Context, in *Input) (Out, error) {
 	t, err := a.findTx(c.Context(), c.Param("id"))
@@ -191,7 +227,7 @@ func jsonInto(s *string, v any) {
 // detail: siapa, kapan, alasannya.
 func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 	rows, err := database.For[models.AuditLog](a.App.DB).Where("target_type", "transaction").Where("target_id", orderID).
-		WhereIn("action", AuditTxStatus, AuditTxRecheck, AuditTxRefund, toko.AuditTxAskBuyer).OrderBy("id", "desc").Limit(20).Get(ctx)
+		WhereIn("action", AuditTxStatus, AuditTxRecheck, AuditTxRefund, AuditTxSwitch, toko.AuditTxAskBuyer).OrderBy("id", "desc").Limit(20).Get(ctx)
 	if err != nil {
 		a.log().Warn("[ADMIN] riwayat ubah status gagal dibaca", "order", orderID, "error", err)
 		return nil
@@ -220,6 +256,13 @@ func (a *Admin) riwayatManual(ctx context.Context, orderID string) []ManualLog {
 			jsonInto(r.NewData, &newData)
 			jsonInto(r.Metadata, &meta)
 			l.Text = "Ditandai " + map[string]string{"success": "berhasil", "failed": "gagal"}[newData.Status] + ": " + meta.Alasan
+		}
+		if r.Action == AuditTxSwitch {
+			var newData struct {
+				Provider string `json:"provider"`
+			}
+			jsonInto(r.NewData, &newData)
+			l.Text = "Dipindah ke provider " + newData.Provider
 		}
 		if r.Action == AuditTxRefund {
 			var meta struct {

@@ -45,6 +45,9 @@ func AidiPayFromEnv() *AidiPay {
 	return a
 }
 
+// Sandbox reports whether the keys point at AidiPay's sandbox.
+func (a *AidiPay) Sandbox() bool { return strings.HasSuffix(a.BaseURL, "/sandbox") }
+
 // Name is "aidipay".
 func (a *AidiPay) Name() string { return "aidipay" }
 

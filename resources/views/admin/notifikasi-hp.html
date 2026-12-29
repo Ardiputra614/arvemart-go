@@ -25,7 +25,7 @@
   <h2>{{if .On}}Ganti berkas atau batas saldo{{else}}Unggah berkas Firebase{{end}}</h2>
   <label class="text-sm">google-services.json <input type="file" name="google_services" accept=".json,application/json" class="adm-input"></label>
   <label class="text-sm">Berkas service account (kunci privat) <input type="file" name="service_account" accept=".json,application/json" class="adm-input"></label>
-  <label class="text-sm">Beri tahu kalau saldo VIP di bawah (Rp, 0 = mati) <input type="number" name="saldo_min" min="0" step="1000" value="{{.SaldoMin}}" class="adm-input"></label>
+  <label class="text-sm">Beri tahu kalau saldo VIP atau AidiPay di bawah (Rp, 0 = mati) <input type="number" name="saldo_min" min="0" step="1000" value="{{.SaldoMin}}" class="adm-input"></label>
   <label class="text-sm">Password akunmu <input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
   <div><button class="adm-btn adm-btn-primary">Simpan</button></div>
 </form>

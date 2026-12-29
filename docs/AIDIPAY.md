@@ -25,7 +25,9 @@ Sandbox dipakai sampai `AIDIPAY_IS_PRODUCTION=true`. Production perlu persetujua
 
 VA dan QRIS tampil di halaman toko; e-wallet diarahkan ke halaman e-wallet. OVO butuh nomor WhatsApp pembeli. Status selalu dicek ulang ke AidiPay sebelum pesanan dianggap lunas.
 
-Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesanan lama tetap selesai lewat gateway yang membuatnya.
+Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesanan lama tetap selesai lewat gateway yang membuatnya, jadi jangan hapus kunci gateway lama selama masih ada pesanannya.
+
+**Sebelum pindah dari sandbox ke produksi**, selesaikan atau gagalkan semua pesanan uji di sandbox. Pesanan uji yang masih tertunda akan dikirim sungguhan memakai kunci produksi.
 
 ## PPOB (pulsa, paket data, token PLN, PDAM, BPJS, game)
 
@@ -36,9 +38,11 @@ Kembali ke Tripay: ganti `PAYMENT_GATEWAY`, lalu **Samakan dengan Tripay**. Pesa
 
 Harga jual memakai aturan margin provider `aidipay`; kalau belum ada, memakai margin VIP.
 
-### Tagihan PDAM dan BPJS
+Selain itu ikut tersinkron: e-wallet (kategori `E-Money`, hanya produk berharga tetap), PLN pascabayar, Telkom dan tagihan lain.
 
-Ikut tersinkron dengan kategori `PDAM` dan `BPJS`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih produk, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar. Harga yang dibayar adalah tagihan + admin dari AidiPay; keuntungan toko adalah bagian merchant dari AidiPay (margin tidak ditambahkan, voucher tidak berlaku).
+### Tagihan (PDAM, BPJS, PLN pascabayar, Telkom, lainnya)
+
+Ikut tersinkron dengan kategori `PDAM`, `BPJS`, `PLN Pascabayar`, `Telkom` dan `Tagihan`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih produk, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar. Harga yang dibayar adalah tagihan + admin dari AidiPay; keuntungan toko adalah bagian merchant dari AidiPay (margin tidak ditambahkan, voucher tidak berlaku).
 
 Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). Kalau nominalnya sudah berubah atau sudah dibayar orang lain, pesanan **tidak** dikirim dan berstatus `AP_FAILED`: admin memeriksa lalu mengembalikan uang pembeli atau memproses ulang.
 
@@ -52,23 +56,37 @@ Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesana
 
 ## Provider utama dan cadangan
 
-Berlaku untuk pulsa, data, token PLN dan game (bukan tagihan dan sosmed).
+Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e-wallet dan game (bukan tagihan dan sosmed).
 
-1. Admin > Provider: isi **Urutan** pada `vipreseller` dan `aidipay` (1 = utama, 2 = cadangan). Selama 0, AidiPay dulu lalu VIP.
-2. Admin > Product: pada produk yang dijual, isi **Provider cadangan** dan **SKU cadangan** (kode produk yang sama di provider lain, lihat daftar produk; AidiPay diawali `AP-`). Cukup di salah satu dari dua produk, yaitu yang tampil di toko; hubungkan hanya satu ke layanan.
-3. **Prioritas provider** di produk mengalahkan urutan menu; kosong = ikut menu.
+**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
 
-Pesanan dialihkan paling banyak sekali, dan hanya bila provider pertama pasti menolak (saldo kurang, produk ditolak, status gagal). Kalau hasilnya belum jelas (pending, timeout, error server), pesanan ditunggu dan **tidak pernah** dikirim ke provider lain, supaya pembeli tidak terisi dua kali. Cadangan dilewati bila produknya tidak aktif, provider-nya dimatikan, atau modalnya lebih mahal dari harga jual. Kalau saldo VIP tidak cukup saat memesan dan cadangannya AidiPay, pesanan langsung lewat AidiPay. Produk utama yang sudah ditandai gangguan tetap tampil tidak tersedia di toko.
+**Pasang manual.** Admin > Product: pada produk yang dijual, isi **Provider cadangan** dan **SKU cadangan** (kode produk yang sama di provider lain; AidiPay diawali `AP-`). Cukup di salah satu dari dua produk, yaitu yang tampil di toko; hubungkan hanya satu ke layanan.
+
+**Urutan.** Admin > Provider, angka **Urutan** (1 = utama). Selama 0, AidiPay dulu lalu VIP. **Prioritas provider** di produk mengalahkan urutan menu. Untuk tetap memakai VIP dulu, isi VIP = 1 dan AidiPay = 2.
+
+**Pengalihan otomatis** terjadi paling banyak sekali per pesanan, dan hanya bila provider pertama pasti menolak (saldo kurang, produk ditolak, status gagal). Kalau hasilnya belum jelas (pending, timeout, error server), pesanan ditunggu dan **tidak pernah** dikirim otomatis ke provider lain, supaya pembeli tidak terisi dua kali. Cadangan dilewati bila produknya tidak aktif, provider-nya dimatikan, modalnya lebih mahal dari harga jual, atau AidiPay masih sandbox. Kalau saldo VIP tidak cukup saat memesan dan cadangannya AidiPay, pesanan langsung lewat AidiPay.
+
+**Kabar terlambat.** Callback atau cek status dari provider yang sudah ditinggalkan tidak mengubah pesanan. Kalau AidiPay melaporkan sukses untuk pesanan yang sudah dipindah, admin diberi tahu (`RC GANDA`) supaya riwayat kedua provider dicek.
+
+### Ganti provider manual
+
+Di detail transaksi (web `/admin/transaction/{order}` dan aplikasi admin), pesanan yang gagal punya tombol **Ganti provider**: pesanan dikirim lewat pasangannya di provider lain dengan nomor tujuan yang sama. Bisa dipakai bolak-balik.
+
+- Langsung bisa bila provider lama pasti menolak atau pesanan belum terkirim.
+- Butuh centang penegasan dan password akun bila jawaban provider lama belum diketahui (`VIP_CHECK`, pernah tak terjawab) atau pesanan ditandai gagal manual. Cek riwayat provider lama dulu.
+- Tidak bisa untuk pesanan yang sedang dikirim atau sudah diterima provider (ubah statusnya jadi Gagal dulu kalau memang gagal), sukses, sudah direfund, terisi sebagian, tagihan pascabayar, sosmed, atau tanpa pasangan.
+
+Tercatat di audit log dan riwayat transaksi (`app/services/toko/alihkan.go`).
 
 ## Saldo
 
-Admin > Profil Aplikasi menampilkan **Saldo VIP-Reseller** dan **Saldo AidiPay** terpisah, masing-masing dengan tombol sinkron, dan disamakan otomatis tiap 10 menit. API aplikasi admin mengirim `saldo_aidipay`. Notifikasi HP "saldo menipis" masih untuk saldo VIP saja. Bentuk jawaban cek saldo AidiPay tidak ada di dokumentasinya, jadi perlu dicek di sandbox.
+Admin > Profil Aplikasi dan aplikasi admin menampilkan **Saldo VIP-Reseller** dan **Saldo AidiPay** terpisah, disamakan otomatis tiap 10 menit. Notifikasi HP "saldo menipis" dan "saldo bertambah" berlaku untuk keduanya (batas yang sama, di `/admin/notifikasi-hp`); untuk AidiPay hanya selama provider-nya aktif. Bentuk jawaban cek saldo AidiPay tidak ada di dokumentasinya, jadi perlu dicek di sandbox.
 
 ## Belum didukung
 
 - Sosmed: tetap lewat VIP Reseller.
-- Cek nickname game lewat AidiPay (cek nickname toko tetap seperti biasa).
-- Tagihan PLN pascabayar, Telkom, dan tagihan lain selain PDAM dan BPJS; transfer e-wallet lewat PPOB AidiPay.
+- Cek nickname game lewat AidiPay (cek nickname toko tetap lewat VIP).
+- Transfer e-wallet nominal bebas lewat PPOB AidiPay (dokumentasinya tidak menjelaskan cara mengirim nominalnya).
 - Gerai retail dan kartu kredit lewat AidiPay (kartu internasional tetap lewat Midtrans).
 
 ## Belum diuji ke AidiPay asli

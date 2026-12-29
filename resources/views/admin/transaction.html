@@ -73,6 +73,21 @@
     {{else if $root.ShowReason}}
     <p class="mt-4 mb-0 text-xs text-gray-500">Data tujuan belum bisa diubah: {{$root.Edit.Reason}}</p>
     {{end}}
+    {{if $root.Manual.SwitchTo}}
+    <form method="post" action="/admin/transaction/{{.OrderID}}/ganti-provider" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4" data-confirm="Kirim {{.OrderID}} lewat {{$root.Manual.SwitchTo}}?">
+      {{csrf_field $root}}
+      <h3 class="m-0 mb-1 text-sm font-semibold text-amber-800">Ganti provider ke {{$root.Manual.SwitchTo}}</h3>
+      <p class="mt-0 mb-2 text-xs text-gray-600">Pesanan dikirim lewat {{$root.Manual.SwitchTo}} dengan nomor tujuan yang sama.</p>
+      {{if $root.Manual.SwitchWarn}}
+      <p class="mt-0 mb-2 text-xs font-semibold text-red-700">{{$root.Manual.SwitchWarn}}</p>
+      <label class="mb-2 flex items-start gap-2 text-xs text-gray-700"><input type="checkbox" name="yakin" value="1" required> Sudah saya cek, kirim tetap</label>
+      <label class="mb-2 block text-xs text-gray-600">Password akun kamu<input type="password" name="password" class="adm-input" required autocomplete="current-password"></label>
+      {{end}}
+      <button class="adm-btn adm-btn-warn">Kirim lewat {{$root.Manual.SwitchTo}}</button>
+    </form>
+    {{else if $root.Manual.SwitchBlock}}
+    <p class="mt-4 mb-0 text-xs text-gray-500">Belum bisa ganti provider: {{$root.Manual.SwitchBlock}}</p>
+    {{end}}
     {{if $root.Manual.AskBuyer}}
     <form method="post" action="/admin/transaction/{{.OrderID}}/wa-cek-nomor" class="mt-4">
       {{csrf_field $root}}

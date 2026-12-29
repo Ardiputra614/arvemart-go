@@ -220,17 +220,30 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 	if err != nil {
 		return nil, err
 	}
-	return produkUnik(rows, models.Profil(ctx).BatasHargaModal, map[string]bool{}), nil
+	batas := models.Profil(ctx).BatasHargaModal
+	return produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas)), nil
 }
 
-// produkUnik membuang produk di atas batas harga modal dan nama kembar (yang
-// pertama menang). seen mencatat nama yang sudah diambil.
-func produkUnik(rows []models.Product, batas int64, seen map[string]bool) []models.Product {
+// cadanganKembar adalah SKU AidiPay yang sudah jadi cadangan produk lain di
+// rows, supaya barang yang sama tidak ditampilkan dua kali.
+func cadanganKembar(rows []models.Product, batas int64) map[string]bool {
+	kembar := map[string]bool{}
+	for _, p := range rows {
+		if p.Provider != toko.ProviderAidiPay && p.AltSKUCode != nil && toko.DalamBatasModal(p, batas) {
+			kembar[*p.AltSKUCode] = true
+		}
+	}
+	return kembar
+}
+
+// produkUnik membuang produk di atas batas harga modal, cadangan kembar dan
+// nama kembar (yang pertama menang). seen mencatat nama yang sudah diambil.
+func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool) []models.Product {
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
 		// Disaring sebelum nama kembar dibuang, supaya kembaran yang masih
 		// di bawah batas tetap dijual.
-		if !toko.DalamBatasModal(p, batas) {
+		if !toko.DalamBatasModal(p, batas) || (p.Provider == toko.ProviderAidiPay && kembar[p.BuyerSKUCode]) {
 			continue
 		}
 		key := ""

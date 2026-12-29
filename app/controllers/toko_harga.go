@@ -55,7 +55,7 @@ func loadPriceList(ctx context.Context) ([]PriceCard, error) {
 	}
 	products, err := database.For[models.Product](database.Default()).
 		Select("id", "slug", "product_name", "price", "selling_price", "product_type", "provider", "normalized_name",
-			"buyer_sku_code", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
+			"buyer_sku_code", "alt_sku_code", "buyer_product_status", "seller_product_status", "is_active", "gangguan").
 		Where("is_active", true).OrderBy("selling_price").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,18 @@ func loadPriceList(ctx context.Context) ([]PriceCard, error) {
 		}
 		// Yang hidup didahulukan, supaya kembaran yang mati tidak menutupinya.
 		seen := map[string]bool{}
-		ps := append(produkUnik(hidup, batas, seen), produkUnik(mati, batas, seen)...)
+		kembar := cadanganKembar(hidup, batas)
+		ps := produkUnik(hidup, batas, seen, kembar)
+		tampil := map[string]bool{}
+		for _, p := range ps {
+			tampil[p.BuyerSKUCode] = true
+		}
+		// Yang mati tetapi barangnya masih dijual lewat pasangannya tidak
+		// diulang sebagai "Tidak tersedia".
+		mati = slices.DeleteFunc(mati, func(p models.Product) bool {
+			return kembar[p.BuyerSKUCode] || p.AltSKUCode != nil && tampil[*p.AltSKUCode]
+		})
+		ps = append(ps, produkUnik(mati, batas, seen, cadanganKembar(mati, batas))...)
 		slices.SortStableFunc(ps, func(a, b models.Product) int { return cmp.Compare(a.SellingPrice, b.SellingPrice) })
 
 		card := PriceCard{Name: s.Name, Category: cat.Name, Href: cardFor(s, cat.Name).Href}

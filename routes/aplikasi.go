@@ -60,6 +60,7 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Post("/transaksi/{id}/cek-bayar", j(a.Op("recheckPayment")))
 	g.Post("/transaksi/{id}/refund", j(a.Op("markRefunded")))
 	g.Post("/transaksi/{id}/wa-cek-nomor", j(a.Op("askBuyer")))
+	g.Post("/transaksi/{id}/ganti-provider", j(a.Op("switchProvider")))
 	g.Get("/monitor/antrean", a.API("listPendingJobs"))
 	g.Get("/monitor/retry", a.API("listRetryJobs"))
 	g.Post("/monitor/{orderId}/proses-ulang", j(a.Op("forceRetry")))
@@ -68,6 +69,7 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Post("/produk/sync", j(a.Op("syncProducts")))
 	g.Post("/produk/{id}/aktif", j(a.Op("appToggleProduct")))
 	g.Post("/saldo/sync", j(a.Op("syncSaldoVIP")))
+	g.Post("/saldo/sync-aidipay", j(a.Op("syncSaldoAidiPay")))
 
 	// Blog: baca, setujui (status), tulis, ubah dan hapus artikel dan cerita.
 	g.Get("/blog/kategori", a.API("listBlogCats"))

@@ -145,6 +145,31 @@ func TestPushNotifikasiHP(t *testing.T) {
 	web.Post("/admin/notifikasi-hp/tes", nil).AssertRedirect("/admin/notifikasi-hp")
 	web.Get("/admin/notifikasi-hp").AssertSee("Terkirim ke 1 HP")
 
+	// Saldo AidiPay dipantau hanya selama provider-nya dipakai.
+	setSaldoAP := func(v float64) {
+		t.Helper()
+		if _, err := database.For[models.ProfilAplikasi](e.app.DB).Where("id", ">", 0).Update(ctx, map[string]any{"saldo_aidipay": v}); err != nil {
+			t.Fatal(err)
+		}
+		run()
+		run()
+	}
+	setSaldoAP(1000)
+	if got := titles(*sent); strings.Contains(got, "AidiPay") {
+		t.Fatal(got)
+	}
+	t.Setenv("AIDIPAY_API_KEY", "apkey")
+	t.Setenv("AIDIPAY_PROJECT_ID", "MC-1")
+	if err := database.For[models.Provider](e.app.DB).Create(ctx, &models.Provider{Name: "aidipay", DisplayName: "AidiPay", ApiURL: "https://x.example", IsActive: true}); err != nil {
+		t.Fatal(err)
+	}
+	setSaldoAP(1000)
+	setSaldoAP(800000)
+	all = titles(*sent)
+	if strings.Count(all, "Saldo AidiPay menipis") != 1 || strings.Count(all, "Saldo AidiPay bertambah") != 1 {
+		t.Fatal(all)
+	}
+
 	// Token aplikasi dicabut: HP tidak dikirimi lagi.
 	c.JSON("POST", "/api/app/logout", map[string]any{}).AssertOK()
 	if count, err := svc.Count(ctx); err != nil || count != 0 {

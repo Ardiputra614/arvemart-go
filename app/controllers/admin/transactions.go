@@ -205,7 +205,7 @@ func (a *Admin) retryWithNumber(c *web.Context, in *Input) (Out, error) {
 	if len(no) > 100 {
 		return Out{}, failOn(http.StatusBadRequest, "customer_no", "Data tujuan terlalu panjang")
 	}
-	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no, in.Str("provider"))
+	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no)
 	if err != nil {
 		return Out{}, asAdminErr(err)
 	}
@@ -221,7 +221,7 @@ func asAdminErr(err error) error {
 	return err
 }
 
-// confirmProvider mencatat nomor transaksi VIP untuk pesanan yang jawaban
+// confirmProvider mencatat nomor transaksi provider untuk pesanan yang jawaban
 // provider-nya tidak pernah diterima (kode VIP_CHECK).
 func (a *Admin) confirmProvider(c *web.Context, in *Input) (Out, error) {
 	t, err := a.findTx(c.Context(), c.Param("id"))
@@ -230,7 +230,7 @@ func (a *Admin) confirmProvider(c *web.Context, in *Input) (Out, error) {
 	}
 	trx := in.Str("provider_trx_id")
 	if trx == "" || len(trx) > 100 {
-		return Out{}, failOn(http.StatusBadRequest, "provider_trx_id", "Isi nomor transaksi dari VIP-Reseller")
+		return Out{}, failOn(http.StatusBadRequest, "provider_trx_id", "Isi nomor transaksi dari provider")
 	}
 	ok, err := a.Svc.ConfirmProvider(c.Context(), t.ID, trx)
 	if err != nil {

@@ -183,7 +183,7 @@ func TestAidiPayPPOB(t *testing.T) {
 	ctx := context.Background()
 	db := e.app.DB
 
-	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK || r.Data.Inserted != 5 || r.Data.Skipped != 1 {
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK || r.Data.Inserted != 6 || r.Data.Skipped != 0 {
 		t.Fatalf("sync: %+v", r)
 	}
 	p, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-TSEL10").First(ctx)
