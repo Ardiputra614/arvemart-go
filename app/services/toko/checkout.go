@@ -283,7 +283,7 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	client := s.IPaymu()
 	var mt *payment.Midtrans
 	var tp *payment.Tripay
-	var ap *payment.AidiPay
+	var ap *aidipay.Gateway
 	switch gateway {
 	case GatewayMidtrans:
 		mt = s.Midtrans()

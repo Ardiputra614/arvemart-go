@@ -1,7 +1,7 @@
 // Package aidipay adalah klien PPOB AidiPay (pulsa, paket data, token PLN,
 // tagihan PDAM dan BPJS, voucher game):
 // https://member.aidipay.com/docs/ppob/overview. Kunci dan tanda tangan
-// callback sama dengan pembayaran, dari paket payment ARVES GO.
+// callback sama dengan pembayaran (Gateway di pembayaran.go).
 package aidipay
 
 import (
@@ -18,12 +18,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"github.com/Ardiputra614/arves-go/packages/payment"
 )
 
 // Client memanggil API PPOB dengan kunci AidiPay.
-type Client struct{ *payment.AidiPay }
+type Client struct{ *Gateway }
 
 // Product adalah satu baris GET /v1.0/ppob/products.
 type Product struct {
@@ -96,7 +94,7 @@ func (c Client) call(ctx context.Context, method, path string, body, out any) ([
 	req.Header.Set("Content-Type", "application/json")
 	client := c.HTTP
 	if client == nil {
-		client = http.DefaultClient
+		client = defaultHTTP
 	}
 	res, err := client.Do(req)
 	if err != nil {

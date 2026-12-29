@@ -4,8 +4,8 @@ github.com/Ardiputra614/arves-go v0.0.0-20261227042352-54bfa605a454 h1:gOnDmR6dg
 github.com/Ardiputra614/arves-go v0.0.0-20261227042352-54bfa605a454/go.mod h1:MQhU2og+jdEFPaQX9TeVCjpy4AHeLAzU+LESSXuC+KM=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261227042352-54bfa605a454 h1:fH+rHbt3DIgoDxfOM9Ybixt46GPB3dbFYcMfK+4KwyQ=
 github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261227042352-54bfa605a454/go.mod h1:0afY4D+mQjbKLOJQJe0a0NxOHtNiaCdQtXUiFwkA6n4=
-github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261229021934-922838a96e6c h1:XHEdx/SybWztZIHROJ2+YcM91PwxKajbSbwGA3iWl7A=
-github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261229021934-922838a96e6c/go.mod h1:o/+H9/hHXrcZlvHaoYxobW0yL/eRrnVHUy78jRWEYP8=
+github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261227042352-54bfa605a454 h1:zH+h1yq456nXbnJMC1TtkYRGag3JFLJrktX32Yom880=
+github.com/Ardiputra614/arves-go/packages/payment v0.0.0-20261227042352-54bfa605a454/go.mod h1:o/+H9/hHXrcZlvHaoYxobW0yL/eRrnVHUy78jRWEYP8=
 github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261227042352-54bfa605a454 h1:CrEuyUhOuEypN3ldeK/L3Dzp9I9UDPZldoxHxu9DXjI=
 github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261227042352-54bfa605a454/go.mod h1:7JM1PoPXnrhF2VLG1VCxKaXwKeB0/2TyJ9a9hAJ01Vw=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
@@ -56,10 +56,10 @@ github.com/shopspring/decimal v1.4.0/go.mod h1:gawqmDU56v4yIKSwfBSFip1HdCCXN8/+D
 github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e h1:MRM5ITcdelLK2j1vwZ3Je0FKVCfqOLp5zO6trqMLYs0=
 github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e/go.mod h1:XV66xRDqSt+GTGFMVlhk3ULuV0y9ZmzeVGR4mloJI3M=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
-github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
-github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
+github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
+github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
 golang.org/x/image v0.49.0 h1:Qtqdy1fMtVp/Lg1555q6Xv/m6KmImY62ehi5b+qsbxI=
