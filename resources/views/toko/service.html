@@ -54,7 +54,7 @@
           <section class="panel">
             <div class="step-head">
               <div class="step">1</div>
-              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">{{if .BillOnly}}Cek Tagihan{{else}}Data {{if .IsPLN}}PLN{{else}}Akun{{end}}{{end}}</h2>
+              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">{{if .BillOnly}}Data Tagihan{{else}}Data {{if .IsPLN}}PLN{{else}}Akun{{end}}{{end}}</h2>
             </div>
             <div class="space-y-4">
               {{if .BillOnly}}
@@ -139,7 +139,7 @@
           <section class="panel" id="nominal">
             <div class="step-head">
               <div class="step">2</div>
-              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">Pilih Nominal</h2>
+              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">{{if .IsPasca}}Pilih Tagihan{{else if .HasBill}}Pilih Produk{{else}}Pilih Nominal{{end}}</h2>
               <div class="mr-3 ml-auto text-xs text-muted">{{.ProductCount}} produk</div>
             </div>
             <small class="err">{{error . "product_id"}}</small>

@@ -318,7 +318,7 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cachedata.Bust()
-	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan").AssertDontSee("Cek tagihan")
+	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan", "Pilih Produk").AssertDontSee("Cek tagihan", "Pilih Nominal")
 
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().
 		AssertSee(`"Pa******"`, `"total":122500`, "SEP 26").AssertDontSee("Parjinah", "INQ-", "121700")
@@ -359,8 +359,8 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cachedata.Bust()
-	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Cek Tagihan").
-		AssertDontSee(`id="nominal"`, "data-preview", "belum dibuka")
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Data Tagihan", "Cek Tagihan").
+		AssertDontSee(`id="nominal"`, "Pilih Nominal", "data-preview", "belum dibuka")
 
 	// Kunci sandbox: boleh cek tagihan, belum boleh membayar.
 	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL+"/sandbox")
