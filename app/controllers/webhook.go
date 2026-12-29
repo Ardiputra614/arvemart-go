@@ -234,7 +234,7 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 	_ = json.Unmarshal(raw, &ev)
 	if err := client.Verify(c.Request, raw); err != nil &&
 		!(ev.Type == aidipay.Event && h.Svc.AidiPayPPOB().VerifyPPOB(c.Request.Header.Get("X-AidiPay-Signature"), raw)) {
-		c.Logger().Warn("AidiPay callback: tanda tangan salah")
+		c.Logger().Warn("AidiPay callback: tanda tangan salah", "webhook_secret_terisi", client.WebhookSecret != "")
 		return jawab(401, "4010000", "Invalid signature")
 	}
 	if ev.Type == aidipay.Event {
@@ -250,7 +250,11 @@ func (h TokoAPI) WebhookAidiPay(c *web.Context) error {
 	}
 	ref, err := client.Notice(c.Request, raw)
 	if err != nil {
-		return jawab(400, "4000000", "Invalid notification")
+		// Tanda tangannya benar tetapi bukan kabar pesanan toko (misalnya isi
+		// saldo). Dijawab 200: diulang pun isinya sama, dan AidiPay mencatat
+		// selain 2xx sebagai callback gagal.
+		c.Logger().Warn("AidiPay callback: tidak memuat nomor pesanan, diabaikan", "event", ev.Type)
+		return ok()
 	}
 	t, err := h.Svc.LoadOrder(ctx, ref.OrderID)
 	if err != nil || !toko.IsAidiPay(t) {

@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -38,7 +39,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 		g.Post("/api/webhook/midtrans", api.WebhookMidtrans).Name("webhook.midtrans")
 		g.Post("/api/webhook/tripay", api.WebhookTripay).Name("webhook.tripay")
 		g.Post("/api/webhook/aidipay", api.WebhookAidiPay).Name("webhook.aidipay")
-		for _, p := range []string{"transfer-va/payment", "qr/qr-mpm-notify", "emoney/notify"} {
+		for _, p := range []string{"transfer-va/payment", "qr/qr-mpm-notify", "emoney/notify", "credit-card/notify"} {
 			g.Post("/api/webhook/aidipay/v1.0/"+p, api.WebhookAidiPay)
 		}
 		g.Post("/api/webhook/vipreseller", api.WebhookVIP).Name("webhook.vipreseller")
@@ -129,7 +130,19 @@ func Bungkus(app *foundation.App) {
 	}
 	// Seperti Next (trailingSlash: false). Admin, API dan folder berkas
 	// memakai aturannya sendiri.
-	app.Wrap(middleware.TrimSlash("/admin", "/api/", "/assets/", "/uploads/"), blogHost)
+	app.Wrap(middleware.TrimSlash("/admin", "/api/", "/assets/", "/uploads/"), webhookRapi, blogHost)
+}
+
+// webhookRapi merapikan alamat webhook. Callback URL yang disimpan dengan
+// garis miring di ujung menghasilkan "/api/webhook/aidipay/" atau "//v1.0/...",
+// yang tanpa ini ditolak (419), sehingga callback gateway dianggap gagal.
+func webhookRapi(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/webhook/") {
+			r.URL.Path, r.URL.RawPath = path.Clean(r.URL.Path), ""
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // blogHost meniru middleware.ts Next: situs yang dibuka lewat subdomain

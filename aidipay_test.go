@@ -21,6 +21,7 @@ import (
 	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
+	"arvemart-go/routes"
 )
 
 const apSecret = "whsec-aidipay"
@@ -402,5 +403,23 @@ func TestAidiPaySyncMethods(t *testing.T) {
 	qris, err := database.For[models.PaymentMethod](e.app.DB).Where("code", "qris").First(ctx)
 	if err != nil || qris.IsActive {
 		t.Fatalf("metode di luar AidiPay harus nonaktif: %+v %v", qris, err)
+	}
+}
+
+// AidiPay menganggap callback gagal bila dijawab selain 2xx. Callback yang
+// bertanda tangan benar harus diterima walau bukan kabar pesanan toko, dan
+// walau Callback URL disimpan dengan garis miring di ujung.
+func TestAidiPayCallbackSelaluDiterima(t *testing.T) {
+	e, _ := setupAidiPayToko(t)
+	routes.Bungkus(e.app)
+	for path, body := range map[string]map[string]any{
+		"":                          {"transaction_uuid": "x", "reference_no": "R", "status": "PAID", "amount": 20000},
+		"/":                         {"external_id": "TOPUP-1", "status": "PAID"},
+		"//v1.0/qr/qr-mpm-notify":   {"external_id": "TOPUP-2", "status": "PAID"},
+		"/v1.0/credit-card/notify":  {"external_id": "TOPUP-3", "status": "PAID"},
+		"/v1.0/transfer-va/payment": {"trxId": "TOPUP-4"},
+	} {
+		e.apCallback(t, path, body, apSecret).AssertOK()
+		e.apCallback(t, path, body, "salah").AssertStatus(401)
 	}
 }

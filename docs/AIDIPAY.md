@@ -89,6 +89,16 @@ Admin > Profil Aplikasi dan aplikasi admin menampilkan **Saldo VIP-Reseller** da
 - Transfer e-wallet nominal bebas lewat PPOB AidiPay (dokumentasinya tidak menjelaskan cara mengirim nominalnya).
 - Gerai retail dan kartu kredit lewat AidiPay (kartu internasional tetap lewat Midtrans).
 
+## Kalau callback tidak masuk
+
+Di dashboard AidiPay, buka detail transaksinya dan lihat riwayat callback:
+
+- **Tidak ada percobaan:** Callback URL project belum diisi atau salah project/mode.
+- **401:** `AIDIPAY_WEBHOOK_SECRET` kosong atau tidak sama dengan Webhook Secret project itu. Di log server: `AidiPay callback: tanda tangan salah`.
+- **404 atau 419:** Callback URL salah. Isinya harus `https://DOMAIN/api/webhook/aidipay`.
+
+Callback bertanda tangan benar selalu dijawab 200, termasuk yang bukan pesanan toko (misalnya isi saldo). Setelah dibetulkan, kirim ulang callback dari dashboard AidiPay.
+
 ## Belum diuji ke AidiPay asli
 
 Integrasi ditulis dari dokumentasi dan diuji dengan server tiruan. Coba dulu di sandbox (simulator: https://member.aidipay.com/demo): bayar VA, QRIS dan e-wallet, satu pulsa, satu cek tagihan PDAM/BPJS, dan satu game. Yang paling perlu dicek:
