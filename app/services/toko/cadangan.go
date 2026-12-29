@@ -59,10 +59,39 @@ func (s *Service) providerSiap(name string) bool {
 	return s.VIP().Configured()
 }
 
+// ProviderMati: provider itu dimatikan di menu Provider.
+func (s *Service) ProviderMati(ctx context.Context, name string) bool {
+	_, off := s.menuProvider(ctx)
+	return off[name]
+}
+
+// Dijual menyaring produk yang masih bisa dikirim lewat provider yang aktif:
+// providernya sendiri, atau pasangannya.
+func (s *Service) Dijual(ctx context.Context, rows []models.Product) []models.Product {
+	if _, off := s.menuProvider(ctx); !off[providerVIP] && !off[ProviderAidiPay] {
+		return rows
+	}
+	out := make([]models.Product, 0, len(rows))
+	for _, p := range rows {
+		if len(s.ruteProduk(ctx, p, 1, float64(p.SellingPrice))) > 0 {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // ruteProduk mengembalikan cara mengirim produk p, yang diutamakan lebih dulu.
 // selling adalah harga yang dibayar pembeli: cadangan yang modalnya lebih
-// mahal dari itu tidak dipakai.
+// mahal dari itu tidak dipakai. Provider yang dimatikan tidak pernah ikut,
+// jadi hasilnya bisa kosong.
 func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, selling float64) []rute {
+	routes := s.semuaRute(ctx, p, qty, selling)
+	_, off := s.menuProvider(ctx)
+	return slices.DeleteFunc(routes, func(r rute) bool { return off[r.Provider] })
+}
+
+// semuaRute adalah ruteProduk sebelum provider yang dimatikan dibuang.
+func (s *Service) semuaRute(ctx context.Context, p models.Product, qty int, selling float64) []rute {
 	utama := rute{providerVIP, p.BuyerSKUCode, p.ProductType, p.Price}
 	if p.Provider == ProviderAidiPay {
 		utama.Provider = ProviderAidiPay
@@ -94,7 +123,7 @@ func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, sel
 	if len(routes) < 2 {
 		return routes
 	}
-	order, off := s.menuProvider(ctx)
+	order, _ := s.menuProvider(ctx)
 	slices.SortStableFunc(routes, func(a, b rute) int {
 		if want := p.PriorityProvider; want == a.Provider || want == b.Provider {
 			if want == a.Provider {
@@ -104,20 +133,19 @@ func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, sel
 		}
 		return order[a.Provider] - order[b.Provider]
 	})
-	// Provider yang dimatikan di menu tidak dipakai selama ada yang lain.
-	if on := slices.DeleteFunc(slices.Clone(routes), func(r rute) bool { return off[r.Provider] }); len(on) > 0 {
-		return on
-	}
-	return routes[:1]
+	return routes
 }
 
 // pilihRute menentukan provider pesanan baru dan harga modalnya. Bila saldo
 // VIP tidak cukup dan cadangannya AidiPay, AidiPay yang dipakai.
-func (s *Service) pilihRute(ctx context.Context, q *Quote) {
+func (s *Service) pilihRute(ctx context.Context, q *Quote) error {
 	if q.Bill != nil {
-		return
+		return nil
 	}
 	routes := s.ruteProduk(ctx, q.Product, q.Quantity, q.Selling)
+	if len(routes) == 0 {
+		return bad("Produk sedang tidak tersedia")
+	}
 	r := routes[0]
 	if len(routes) > 1 && r.Provider == providerVIP && routes[1].Provider == ProviderAidiPay &&
 		s.cekSaldo(ctx, s.DB, float64(r.Price)*float64(q.Quantity)) != nil {
@@ -125,6 +153,7 @@ func (s *Service) pilihRute(ctx context.Context, q *Quote) {
 	}
 	q.Rute = &r
 	q.Purchase = float64(r.Price) * float64(q.Quantity)
+	return nil
 }
 
 // provider pesanan dari Quote.

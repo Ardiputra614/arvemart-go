@@ -51,7 +51,7 @@ func TestLayananBedaEjaanSatu(t *testing.T) {
 		}
 	}
 	tampil := func() string {
-		rows, err := controllers.ServiceProducts(ctx, "shopee-pay")
+		rows, err := controllers.ServiceProducts(ctx, e.svc, "shopee-pay")
 		must(err)
 		var names []string
 		for _, p := range rows {

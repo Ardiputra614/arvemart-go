@@ -91,17 +91,37 @@ func NamaTagihan(name string) string {
 // cash admin tetap bisa, untuk uji coba.
 func (s *Service) TagihanDitutup() bool { return s.AidiPayPPOB().Sandbox() }
 
+// pesanTagihan menerjemahkan penolakan AidiPay, yang kadang berisi pesan
+// mentah seperti "inquiry failed rc=03: ...", menjadi kalimat untuk pembeli.
+func pesanTagihan(msg string) string {
+	const umum = "Tagihan belum bisa dicek, coba lagi nanti"
+	m := strings.ToLower(msg)
+	switch {
+	case strings.Contains(m, "produk") || strings.Contains(m, "product"):
+		return umum
+	case strings.Contains(m, "tidak terdaftar") || strings.Contains(m, "tidak ditemukan"):
+		return "Nomor pelanggan tidak ditemukan. Periksa nomornya, dan pastikan wilayah atau produknya benar."
+	case strings.Contains(m, "rc=") || strings.Contains(m, "failed") || strings.Contains(m, "penyedia"):
+		return umum
+	}
+	return msg
+}
+
 // CekTagihan menanyakan tagihan ke AidiPay. Pesan error-nya untuk pembeli.
 func (s *Service) CekTagihan(ctx context.Context, p models.Product, customerNo string) (aidipay.Bill, error) {
 	client := s.AidiPayPPOB()
 	if !client.Configured() {
 		return aidipay.Bill{}, &CheckoutError{Status: 500, Message: "Pembayaran tagihan belum tersedia"}
 	}
+	if s.ProviderMati(ctx, ProviderAidiPay) {
+		return aidipay.Bill{}, &CheckoutError{Status: 404, Message: "Tagihan ini sedang tidak tersedia"}
+	}
 	b, err := client.Inquiry(ctx, strings.TrimPrefix(p.BuyerSKUCode, aidipaySKU), customerNo)
 	var ae *aidipay.Error
 	switch {
 	case aidipay.Rejected(err) && errors.As(err, &ae) && ae.Message != "":
-		return b, &CheckoutError{Status: 400, Message: ae.Message}
+		s.Log.Warn("[TAGIHAN] cek tagihan ditolak AidiPay", "sku", p.BuyerSKUCode, "error", err)
+		return b, &CheckoutError{Status: 400, Message: pesanTagihan(ae.Message)}
 	case err != nil:
 		s.Log.Warn("[TAGIHAN] cek tagihan AidiPay gagal", "sku", p.BuyerSKUCode, "error", err)
 		return b, &CheckoutError{Status: 502, Message: "Tagihan belum bisa dicek, coba lagi"}
