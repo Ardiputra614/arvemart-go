@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/Ardiputra614/arves-go/arvestest"
-	"github.com/Ardiputra614/arves-go/packages/payment"
 
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/toko"
 )
 

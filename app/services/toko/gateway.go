@@ -7,14 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 )
 
-// Tripay, Midtrans dan iPaymu dipanggil lewat paket payment ARVES GO, AidiPay
-// lewat app/services/aidipay dengan bentuk yang sama. Berkas ini hanya
-// menerjemahkan antara toko dan gateway.
+// Tripay, Midtrans dan iPaymu dipanggil lewat app/services/payment. Berkas
+// ini hanya menerjemahkan antara toko dan paket itu.
 
 // Pesan bila kunci gateway kosong, sama dengan Next.
 var belumDiatur = map[string]string{

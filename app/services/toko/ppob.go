@@ -33,7 +33,7 @@ const (
 )
 
 // AidiPayPPOB adalah klien PPOB dengan kunci AidiPay.
-func (s *Service) AidiPayPPOB() aidipay.Client { return aidipay.Client{Gateway: s.AidiPay()} }
+func (s *Service) AidiPayPPOB() aidipay.Client { return aidipay.Client{AidiPay: s.AidiPay()} }
 
 var aidipayCategories = map[string]string{"PULSA": "Pulsa", "DATA": "Data", "PLN_PRA": "PLN", "GAME": "Game"}
 

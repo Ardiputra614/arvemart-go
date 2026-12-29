@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/Ardiputra614/arves-go/database"
-	"github.com/Ardiputra614/arves-go/packages/payment"
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/aidipay"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/wa"
 )
 
@@ -283,7 +283,7 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	client := s.IPaymu()
 	var mt *payment.Midtrans
 	var tp *payment.Tripay
-	var ap *aidipay.Gateway
+	var ap *payment.AidiPay
 	switch gateway {
 	case GatewayMidtrans:
 		mt = s.Midtrans()

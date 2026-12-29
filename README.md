@@ -78,8 +78,8 @@ python3 scripts/uji-skema-lama.py ../arvemart-nextjs mysql "<dsn>" "<perintah sq
 | `routes/toko.go` | URL toko: halaman layanan, riwayat, cek transaksi, API publik `/api/...`, webhook, `/realtime`; webhook tanpa sesi/CSRF lewat `app.Stateless`; POST API publik (cek tagihan, cek PLN, buat pesanan, cek voucher) wajib token CSRF dari halaman toko; gzip, garis miring akhir dan subdomain blog di `Bungkus` |
 | `app/controllers/` | halaman: beranda, daftar/masuk/verifikasi/reset password, profil, toko (`toko_*.go`, `webhook.go`) |
 | `app/services/toko/` | logika toko yang juga dipakai admin: checkout, voucher, margin, sync produk, sync saldo, proses topup dan retry, realtime |
-| `app/services/toko/gateway.go` | penghubung ke paket `payment` ARVES GO (Tripay, Midtrans, iPaymu) dan ke AidiPay |
-| `app/services/aidipay/` | AidiPay: pembayaran (`pembayaran.go`, bentuknya sama dengan gateway `payment`) dan PPOB; kodenya di aplikasi ini, bukan di framework |
+| `app/services/payment/` | gateway pembayaran Tripay, Midtrans, iPaymu dan AidiPay, semuanya di belakang satu `payment.Gateway` (dulu paket `payment` ARVES GO, sekarang milik aplikasi ini) |
+| `app/services/toko/gateway.go` | penghubung antara toko dan `app/services/payment` |
 | `app/services/vip/`, `wa/` | klien VIP Reseller, isi pesan WhatsApp (dikirim lewat paket `wagateway` ARVES GO) dan Telegram |
 | `public/js/toko.js` | JavaScript kecil tanpa framework (pencarian, form pesanan, status realtime, salin, hitung mundur); dipasang ulang setiap pindah halaman |
 | `app/models/` | model tabel lama (`users`, `email_verifieds`, `password_resets`, `profil_aplikasis`) |

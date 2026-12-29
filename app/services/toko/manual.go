@@ -4,9 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 )
 
 // Ubah status oleh admin. Status pembayaran tidak pernah diketik: hanya bisa

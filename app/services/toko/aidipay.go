@@ -1,7 +1,6 @@
 package toko
 
 import (
-	"arvemart-go/app/services/aidipay"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/vip"
 )
 
@@ -30,18 +28,18 @@ func IsAidiPay(t models.Transaction) bool { return deref(t.AidiPayReference) != 
 
 // aidipayFromEnv membaca kunci AidiPay. Sama seperti VIP, koneksinya hanya
 // lewat IPv4 supaya IP server yang dikenali tidak berubah-ubah.
-func aidipayFromEnv() *aidipay.Gateway {
-	a := aidipay.FromEnv()
+func aidipayFromEnv() *payment.AidiPay {
+	a := payment.AidiPayFromEnv()
 	a.HTTP = &http.Client{Timeout: 30 * time.Second, Transport: vip.Transport()}
 	return a
 }
 
 // createAidiPayPayment membuat VA, QRIS atau pembayaran e-wallet AidiPay
 // sesuai metode pilihan pembeli.
-func (s *Service) createAidiPayPayment(ctx context.Context, c *aidipay.Gateway, q Quote, b Body, orderID, baseURL string) (payment.Payment, error) {
+func (s *Service) createAidiPayPayment(ctx context.Context, c *payment.AidiPay, q Quote, b Body, orderID, baseURL string) (payment.Payment, error) {
 	o := gatewayOrder(q, b, orderID, baseURL, "aidipay")
 	// OVO mengirim notifikasi ke nomor ini, jadi harus nomor pembeli.
-	if aidipay.Code(o.Method) == "ovo" && b.Str("wa_pembeli") == "" {
+	if payment.AidiPayCode(o.Method) == "ovo" && b.Str("wa_pembeli") == "" {
 		return payment.Payment{}, bad("Isi nomor WhatsApp yang terdaftar di OVO")
 	}
 	p, err := c.Create(ctx, o)

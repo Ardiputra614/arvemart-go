@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	"github.com/Ardiputra614/arves-go/middleware"
-	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/aidipay"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
 )

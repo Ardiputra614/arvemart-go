@@ -1,17 +1,16 @@
 package admin
 
 import (
-	"arvemart-go/app/services/aidipay"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/web"
 
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/toko"
 )
 
@@ -80,7 +79,7 @@ func (a *Admin) syncAidiPayMethods(c *web.Context, _ *Input) (Out, error) {
 	if len(channels) == 0 {
 		return Out{}, fail(http.StatusBadGateway, "Belum ada channel aktif di project AidiPay; tidak ada yang diubah")
 	}
-	return a.syncMethods(c, "AidiPay", channels, aidipay.Code)
+	return a.syncMethods(c, "AidiPay", channels, payment.AidiPayCode)
 }
 
 // syncMethods menerapkan channel gateway ke daftar metode bayar. code

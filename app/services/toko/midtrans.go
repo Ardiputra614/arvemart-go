@@ -10,9 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ardiputra614/arves-go/packages/payment"
-
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/payment"
 )
 
 // Gateway pembayaran untuk pesanan baru (PAYMENT_GATEWAY). Pesanan lama tetap

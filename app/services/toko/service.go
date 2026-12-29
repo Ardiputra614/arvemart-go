@@ -6,7 +6,6 @@
 package toko
 
 import (
-	"arvemart-go/app/services/aidipay"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -18,11 +17,11 @@ import (
 
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/foundation"
-	"github.com/Ardiputra614/arves-go/packages/payment"
 	"github.com/Ardiputra614/arves-go/queue"
 	"github.com/Ardiputra614/arves-go/realtime"
 	"github.com/Ardiputra614/arves-go/schedule"
 
+	"arvemart-go/app/services/payment"
 	"arvemart-go/app/services/vip"
 	"arvemart-go/app/services/wa"
 )
@@ -46,7 +45,7 @@ type Service struct {
 	IPaymu   func() *payment.IPaymu
 	Midtrans func() *payment.Midtrans
 	Tripay   func() *payment.Tripay
-	AidiPay  func() *aidipay.Gateway
+	AidiPay  func() *payment.AidiPay
 	Now      func() time.Time
 	// Dispatch menjadwalkan proses transaksi id setelah delay. Bawaannya
 	// lewat app.Queue; tes bisa menggantinya supaya berjalan langsung.
