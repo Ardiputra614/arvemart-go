@@ -101,7 +101,7 @@ Admin > Profil Aplikasi dan aplikasi admin menampilkan **Saldo VIP-Reseller** da
 ## Belum didukung
 
 - Sosmed: tetap lewat VIP Reseller.
-- Cek nickname game lewat AidiPay (cek nickname toko tetap lewat VIP).
+- Cek nickname game lewat AidiPay (cek nickname toko tetap lewat VIP, dan GoPay Games dipakai lebih dulu untuk game yang ada di sana).
 - Transfer e-wallet nominal bebas lewat PPOB AidiPay (dokumentasinya tidak menjelaskan cara mengirim nominalnya).
 - Gerai retail dan kartu kredit lewat AidiPay (kartu internasional tetap lewat Midtrans).
 

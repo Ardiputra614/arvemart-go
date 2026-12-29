@@ -384,7 +384,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		bills, region = pilihanTagihan(products, groups)
 	}
 	hasBill := slices.ContainsFunc(products, toko.IsBill)
-	_, nickZone, nick := toko.NicknameGame(svc.Name)
+	nickZone, nick := toko.CekNamaGame(svc.Name)
 	return page(c, "toko/service", meta, web.Map{
 		"BillOnly": billOnly, "Bills": bills, "OneBill": len(bills) == 1, "Region": region, "RegionSearch": "Cari " + strings.ToLower(region) + "...",
 		"BillClosed": hasBill && h.Svc.TagihanDitutup(),

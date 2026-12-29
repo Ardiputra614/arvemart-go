@@ -18,6 +18,7 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/digiflazz"
+	"arvemart-go/app/services/gopaygames"
 	"arvemart-go/app/services/toko"
 	"arvemart-go/app/services/vip"
 )
@@ -373,7 +374,7 @@ func JenisCek(svc models.Service, cat *models.Category) (jenis string, zona bool
 	if isPLN(cat) {
 		return "pln", false
 	}
-	_, zona, ok := toko.NicknameGame(svc.Name)
+	zona, ok := toko.CekNamaGame(svc.Name)
 	if !ok || zona && svc.CustomerNoFormat != "dua_input" {
 		return "", false
 	}
@@ -406,12 +407,14 @@ func (h TokoAPI) CekAkun(ctx context.Context, svc models.Service, cat *models.Ca
 // hanya menjawab "Fails", jadi pembeli tidak diberi tahu seolah ID-nya salah.
 const nickBelumDicek = "Nama akun belum bisa dicek, pastikan ID benar"
 
+var gopayCek = gopaygames.New()
+
 func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) HasilCek {
 	// Pembeli sering menulis zone seperti di game, "(2001)"; VIP hanya
 	// menerima isinya, sama seperti saat pesanan dikirim.
 	target, zone = strings.TrimSpace(target), strings.TrimSpace(strings.Trim(strings.TrimSpace(zone), "()"))
 	fail := func(status int, msg string) HasilCek { return HasilCek{Message: msg, Status: status} }
-	code, needZone, ok := toko.NicknameGame(service)
+	needZone, ok := toko.CekNamaGame(service)
 	if !ok {
 		return fail(200, "Cek nickname tidak tersedia untuk game ini")
 	}
@@ -420,6 +423,24 @@ func (h TokoAPI) cekNickname(ctx context.Context, service, target, zone string) 
 	}
 	if target == "" || needZone && zone == "" || len(target) > 100 || len(zone) > 50 {
 		return fail(400, "Data akun belum lengkap")
+	}
+	// GoPay Games dulu; VIP cadangannya.
+	if gp, zoned, ok := toko.GoPayGame(service); ok {
+		z := zone
+		if !zoned {
+			z = ""
+		}
+		a, err := gopayCek.Check(ctx, gp, target, z)
+		if err == nil {
+			return HasilCek{Success: true, Name: a.Name, Region: a.Country, Status: 200}
+		}
+		if !errors.Is(err, gopaygames.ErrPaused) {
+			slog.Warn("[Nickname] cek GoPay Games gagal", "code", gp, "error", err)
+		}
+	}
+	code, _, ok := toko.NicknameGame(service)
+	if !ok {
+		return fail(200, nickBelumDicek)
 	}
 	client := h.Svc.VIP()
 	if !client.Configured() {
