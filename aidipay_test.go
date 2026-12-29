@@ -53,7 +53,7 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 			return
 		}
 		out := func(v any) { _ = json.NewEncoder(w).Encode(v) }
-		switch r.URL.Path {
+		switch strings.TrimPrefix(r.URL.Path, "/sandbox") {
 		case "/v1.0/transfer-va/create-va":
 			no := "8800" + strconv.Itoa(len(f.amount)+1)
 			f.amount[no] = in["totalAmount"].(map[string]any)["value"].(string)
@@ -317,7 +317,7 @@ func TestAidiPayTagihan(t *testing.T) {
 	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan")
 
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().
-		AssertSee("Parjinah", `"total":122500`, "SEP 26").AssertDontSee("INQ-", "121700")
+		AssertSee(`"Pa******"`, `"total":122500`, "SEP 26").AssertDontSee("Parjinah", "INQ-", "121700")
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "404"}).AssertStatus(400).AssertSee("Tagihan sudah terbayar")
 
 	order := func() (string, models.Transaction) {
@@ -344,6 +344,28 @@ func TestAidiPayTagihan(t *testing.T) {
 		sent["bill_amount"] != float64(120000) || tr.DigiflazzStatus != "pending" {
 		t.Fatalf("bayar tagihan: %d %v %+v", n, sent, tr)
 	}
+
+	// Layanan yang isinya hanya tagihan: tanpa kartu produk, satu pilihan
+	// langsung terpilih dan kolom carinya disembunyikan.
+	bpjs := models.Service{Name: "BPJS", Slug: "bpjs", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor VA", IsActive: true}
+	if err := database.For[models.Service](db).Create(ctx, &bpjs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-BPJSKES").Update(ctx, map[string]any{"slug": "bpjs"}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Cek Tagihan").
+		AssertDontSee(`id="nominal"`, "data-preview", "belum dibuka")
+
+	// Kunci sandbox: boleh cek tagihan, belum boleh membayar.
+	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL+"/sandbox")
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-closed="1"`, "Pembayaran tagihan belum dibuka")
+	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().AssertSee(`"total":`)
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": pdam.ID, "product_name": "PDAM", "customer_no": "12345678",
+		"payment_method_name": "x", "payment_method_id": s.va.ID, "wa_pembeli": "081234", "customer_name": "Budi"}).
+		AssertStatus(400).AssertSee("Pembayaran tagihan belum dibuka")
+	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL)
 
 	// Tagihan berubah setelah dibayar pembeli: tidak dikirim.
 	id, tr = order()

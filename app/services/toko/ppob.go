@@ -75,6 +75,11 @@ func IsBill(p models.Product) bool {
 	return p.Provider == ProviderAidiPay && p.ProductType == SyncPostpaid
 }
 
+// TagihanDitutup: selama kunci AidiPay masih sandbox, tagihan tidak benar-benar
+// terbayar, jadi pembeli boleh mengecek tetapi belum boleh membayar. Pesanan
+// cash admin tetap bisa, untuk uji coba.
+func (s *Service) TagihanDitutup() bool { return s.AidiPayPPOB().Sandbox() }
+
 // CekTagihan menanyakan tagihan ke AidiPay. Pesan error-nya untuk pembeli.
 func (s *Service) CekTagihan(ctx context.Context, p models.Product, customerNo string) (aidipay.Bill, error) {
 	client := s.AidiPayPPOB()

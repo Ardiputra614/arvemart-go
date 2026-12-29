@@ -174,8 +174,23 @@ func (h TokoAPI) Inquiry(c *web.Context) error {
 	return c.JSON(200, web.Map{"success": true, "data": jsonValue(res.Data)})
 }
 
+// samarkanNama menyisakan dua huruf tiap kata: "Budi Santoso" menjadi
+// "Bu** Sa*****". Cek tagihan terbuka untuk siapa saja yang tahu nomornya.
+func samarkanNama(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		r := []rune(w)
+		keep := 2
+		if len(r) <= 2 {
+			keep = 1
+		}
+		words[i] = string(r[:keep]) + strings.Repeat("*", len(r)-keep)
+	}
+	return strings.Join(words, " ")
+}
+
 // Tagihan: POST /api/tagihan {product_id, customer_no}. Cek tagihan PDAM atau
-// BPJS AidiPay. Modal dan inquiry_ref tidak dikirim ke browser.
+// BPJS AidiPay. Nama disamarkan; modal dan inquiry_ref tidak dikirim ke browser.
 func (h TokoAPI) Tagihan(c *web.Context) error {
 	b := readBody(c)
 	no := toko.Compact(b.Str("customer_no"))
@@ -194,7 +209,7 @@ func (h TokoAPI) Tagihan(c *web.Context) error {
 	} else if err != nil {
 		return err
 	}
-	return c.JSON(200, web.Map{"success": true, "name": bill.Name, "period": bill.PeriodText(),
+	return c.JSON(200, web.Map{"success": true, "name": samarkanNama(bill.Name), "period": bill.PeriodText(),
 		"bill": bill.Amount, "admin": bill.Price() - bill.Amount, "total": bill.Price()})
 }
 

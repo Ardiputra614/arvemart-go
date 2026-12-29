@@ -1,5 +1,5 @@
 {{.JSONLD}}
-<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-tz="{{.TZ}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}">
+<div class="min-h-screen" data-service data-app-fee="{{.AppFee}}" data-tz="{{.TZ}}" data-pasca="{{if .IsPasca}}1{{end}}" data-pln="{{if .IsPLN}}1{{end}}" data-nick="{{if .NickCheck}}{{.Service.Slug}}{{end}}" data-nick-zone="{{if .NickZone}}1{{end}}" data-dual="{{if .DualInput}}1{{end}}" data-bill-only="{{if .BillOnly}}1{{end}}" data-bill-closed="{{if .BillClosed}}1{{end}}">
   {{/* Banner layanan dari admin tampil utuh dan tajam; tanpa banner hanya latar polos. */}}
   {{if .Banner}}
   <div class="md:mx-auto md:max-w-7xl md:overflow-hidden md:rounded-b-2xl">
@@ -54,9 +54,28 @@
           <section class="panel">
             <div class="step-head">
               <div class="step">1</div>
-              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">Data {{if .IsPLN}}PLN{{else}}Akun{{end}}</h2>
+              <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">{{if .BillOnly}}Cek Tagihan{{else}}Data {{if .IsPLN}}PLN{{else}}Akun{{end}}{{end}}</h2>
             </div>
             <div class="space-y-4">
+              {{if .BillOnly}}
+              {{/* Tanpa kartu produk: pilih di kolom cari. Satu pilihan langsung terpilih dan tidak ditampilkan. */}}
+              <div class="space-y-2" data-region{{if .OneBill}} hidden{{end}}>
+                <label for="wilayah" class="block text-sm font-medium text-gray-200">{{.Region}} *</label>
+                <input type="search" id="wilayah" placeholder="{{.RegionSearch}}" autocomplete="off" class="field" data-region-search>
+                <div class="max-h-64 space-y-2 overflow-y-auto" data-region-list>
+                  {{range .Bills}}
+                  <label class="method" data-region-item>
+                    <input type="radio" name="product_id" value="{{.ID}}" class="sr-only" required data-bill="1" data-price="0" data-name="{{.Name}}" data-type="{{.Type}}"{{if .CutStart}} data-cut-start="{{.CutStart}}" data-cut-end="{{.CutEnd}}"{{end}}{{with .Note}} data-note-text="{{.}}"{{end}}{{if not .Available}} disabled{{else}}{{if or $.OneBill (eq (print (old $ "product_id")) (print .ID))}} checked{{end}}{{end}}>
+                    <span class="min-w-0 flex-grow text-sm font-semibold text-gray-100">{{.Name}}{{if not .Available}} (gangguan){{end}}</span>
+                    <span class="tick">✓</span>
+                  </label>
+                  {{end}}
+                </div>
+                <p class="text-xs text-gray-400" data-region-empty hidden>{{.Region}} tidak ditemukan</p>
+              </div>
+              {{if .OneBill}}{{range .Bills}}{{if not .Available}}<p class="alert" role="alert">{{.Name}} sedang gangguan, coba lagi nanti.</p>{{end}}{{end}}{{end}}
+              <small class="err">{{error . "product_id"}}</small>
+              {{end}}
               <div class="space-y-2">
                 <label for="field1" class="block text-sm font-medium text-gray-200">{{if .Service.Field1Label}}{{.Service.Field1Label}}{{else}}ID Pelanggan{{end}} *</label>
                 <div class="flex gap-2">
@@ -100,7 +119,9 @@
 
               {{if .NickCheck}}<div class="rounded-xl border px-4 py-3 text-sm" data-nick-result role="status" hidden></div>{{end}}
 
-              {{if not .IsPLN}}
+              {{if .BillOnly}}{{template "components/cek-tagihan" .BillClosed}}{{end}}
+
+              {{if not (or .IsPLN .BillOnly)}}
               <div class="rounded-xl border border-green-500/40 bg-green-500/10 p-4" data-preview hidden>
                 <div class="flex items-center">
                   <div class="mr-3 flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-white">{{template "components/icon" dict "N" "check" "C" "h-4 w-4"}}</div>
@@ -114,6 +135,7 @@
             </div>
           </section>
 
+          {{if not .BillOnly}}
           <section class="panel" id="nominal">
             <div class="step-head">
               <div class="step">2</div>
@@ -153,17 +175,13 @@
             {{else}}
             <div class="text-center text-gray-400">Tidak ada produk</div>
             {{end}}
-            {{if .HasBill}}
-            <div class="mt-4" data-bill-box hidden>
-              <button type="button" class="grad w-full cursor-pointer rounded-xl border-0 py-3 font-bold disabled:opacity-50" data-bill-check>Cek Tagihan</button>
-              <div class="mt-3 rounded-xl border border-gray-700 bg-gray-800 p-4 text-sm text-gray-200" data-bill-result role="status" hidden></div>
-            </div>
-            {{end}}
+            {{if .HasBill}}{{template "components/cek-tagihan" .BillClosed}}{{end}}
           </section>
+          {{end}}
 
           <section class="panel" id="pembayaran">
             <div class="step-head">
-              <div class="step">3</div>
+              <div class="step">{{if .BillOnly}}2{{else}}3{{end}}</div>
               <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">Metode Pembayaran</h2>
             </div>
             <small class="err">{{error . "payment_method_id"}}</small>
@@ -196,7 +214,7 @@
 
           <section class="panel" id="pembeli">
             <div class="step-head">
-              <div class="step">4</div>
+              <div class="step">{{if .BillOnly}}3{{else}}4{{end}}</div>
               <h2 class="m-0 text-base font-bold text-gray-100 md:text-xl">Data Pembeli</h2>
             </div>
             <div class="space-y-4">
@@ -254,7 +272,7 @@
             <div class="p-4 md:p-6">
               <h2 class="mt-0 mb-4 text-xl font-bold text-gray-100">Konfirmasi Pembayaran</h2>
               <div class="rounded-xl border border-dashed border-panel2 p-6 text-center" data-empty hidden>
-                <p class="m-0 text-gray-400">Pilih produk terlebih dahulu</p>
+                <p class="m-0 text-gray-400">{{if .BillOnly}}Pilih {{.Region}} dulu{{else}}Pilih produk terlebih dahulu{{end}}</p>
               </div>
               <div data-summary>
                 {{if not .IsPasca}}
@@ -273,7 +291,7 @@
                   <div class="border-b border-panel2 bg-panel2 p-4"><h3 class="m-0 font-bold break-words text-gray-100" data-sum-product>-</h3><div class="mt-2" data-note hidden><p class="product-desc" data-desc></p><button type="button" class="desc-toggle" data-desc-toggle aria-expanded="false" hidden>Selengkapnya</button></div></div>
                   <div class="space-y-3 p-4">
                     <div class="border-b border-panel2 pb-3" data-sum-account hidden>
-                      <p class="mb-1 text-xs text-gray-400">{{if .IsPLN}}Pelanggan PLN{{else}}Data Akun{{end}}</p>
+                      <p class="mb-1 text-xs text-gray-400">{{if .IsPLN}}Pelanggan PLN{{else if .BillOnly}}Nomor Pelanggan{{else}}Data Akun{{end}}</p>
                       {{if .IsPLN}}<p class="m-0 text-sm font-semibold text-green-400" data-sum-pln-name></p>{{end}}
                       <p class="m-0 font-mono text-sm font-semibold break-all text-gray-200" data-sum-account-text></p>
                     </div>
