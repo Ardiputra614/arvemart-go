@@ -319,7 +319,7 @@ func (h TokoPages) Retry(c *web.Context) error {
 		c.Session().Flash("error", "Masukkan nomor tujuan baru")
 		return c.Redirect(back)
 	}
-	if _, err := h.Svc.RetryWithNumber(c.Context(), t, no, t.Provider); err != nil {
+	if _, err := h.Svc.RetryWithNumber(c.Context(), t, no); err != nil {
 		ce, ok := toko.IsCheckoutError(err)
 		if !ok {
 			return err

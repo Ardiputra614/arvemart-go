@@ -2,6 +2,7 @@ package toko
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -70,6 +71,10 @@ func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, sel
 	alt, sku := strings.ToLower(strings.TrimSpace(deref(p.AltProvider))), strings.TrimSpace(deref(p.AltSKUCode))
 	if (alt != ProviderAidiPay && alt != providerVIP) || alt == utama.Provider || sku == "" ||
 		(p.ProductType != SyncPrepaid && p.ProductType != SyncGameFeature) {
+		return routes
+	}
+	// Sandbox tidak pernah menggantikan produk asli: isinya tidak terkirim.
+	if alt == ProviderAidiPay && s.AidiPayPPOB().Sandbox() {
 		return routes
 	}
 	if alt == ProviderAidiPay && !strings.HasPrefix(sku, aidipaySKU) {
@@ -148,15 +153,28 @@ func (s *Service) tandaiRagu(ctx context.Context, id int64) error {
 	return err
 }
 
-// pindahCadangan mengalihkan pesanan ke provider lain setelah provider yang
-// sekarang pasti menolaknya, paling banyak sekali per pesanan. final berarti
-// provider sudah memberi status akhir gagal, jadi kiriman yang tadinya ragu
-// sudah terjawab. false: tidak ada cadangan, pemanggil melanjutkan seperti
-// biasa.
-func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, final bool) (bool, error) {
+// providerDari adalah provider pesanan; data lama ("digiflazz" atau kosong)
+// dikirim lewat VIP.
+func providerDari(t models.Transaction) string {
+	if t.Provider == ProviderAidiPay {
+		return ProviderAidiPay
+	}
+	return providerVIP
+}
+
+// pindahCadangan mengalihkan pesanan ke provider lain setelah provider dari
+// pasti menolaknya, paling banyak sekali per pesanan. final berarti provider
+// sudah memberi status akhir gagal, jadi kiriman yang tadinya ragu sudah
+// terjawab. true juga bila pesanan ternyata sudah dialihkan proses lain,
+// sehingga kabar ini tidak boleh mengubahnya. false: tidak ada cadangan,
+// pemanggil melanjutkan seperti biasa.
+func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan string, final bool) (bool, error) {
 	t, err := s.Load(ctx, id)
 	if err != nil {
 		return false, err
+	}
+	if providerDari(t) != dari {
+		return true, nil
 	}
 	used := deref(t.ProviderFallback)
 	if t.PaymentStatus != "settlement" || Done(t.DigiflazzStatus) || t.ProductID == nil ||
@@ -171,7 +189,7 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, f
 		return false, err
 	}
 	routes := s.ruteProduk(ctx, p, t.Quantity, t.SellingPrice)
-	i := slices.IndexFunc(routes, func(r rute) bool { return r.Provider != t.Provider })
+	i := slices.IndexFunc(routes, func(r rute) bool { return r.Provider != dari })
 	if i < 0 {
 		return false, nil
 	}
@@ -181,22 +199,38 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, f
 			return false, err
 		}
 	}
-	modal := float64(r.Price) * float64(max(t.Quantity, 1))
 	n, err := s.Transactions().Where("id", id).Where("provider", t.Provider).
 		WhereRaw("provider_fallback IS NULL OR provider_fallback = ?", fallbackUnsure).
-		Update(ctx, map[string]any{
-			"provider": r.Provider, "provider_name": namaProvider(r.Provider), "buyer_sku_code": r.SKU,
-			"product_type": r.ProductType, "purchase_price": modal, "profit": math.Round(t.SellingPrice - modal - t.Fee),
-			"provider_fallback": t.Provider, "provider_trx_id": nil, "digiflazz_request": nil, "digiflazz_sent_at": nil,
-			"saldo_hold_until": nil, "last_error_code": nil, "retry_count": 0, "digiflazz_status": "pending",
-			"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
-			"status_message": "Dialihkan ke provider cadangan",
-		})
-	if err != nil || n == 0 {
+		Update(ctx, s.nilaiPindah(t, r, "Dialihkan ke provider cadangan"))
+	if err != nil {
 		return false, err
+	}
+	if n == 0 {
+		now, err := s.Load(ctx, id)
+		return err == nil && providerDari(now) != dari, err
 	}
 	s.Log.Warn("[CADANGAN] pesanan dialihkan", "order", t.OrderID, "dari", t.Provider, "ke", r.Provider, "alasan", samarkan(t, alasan))
 	s.Dispatch(ctx, id, time.Second)
 	s.PublishID(ctx, id)
 	return true, nil
+}
+
+// nilaiPindah adalah perubahan kolom saat pesanan dipindah ke provider rute r.
+// Kiriman lama dilupakan supaya kabarnya tidak mengubah kiriman baru, kecuali
+// nomor percobaan AidiPay: external_id yang sama berarti transaksi yang sama.
+func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[string]any {
+	modal := float64(r.Price) * float64(max(t.Quantity, 1))
+	vals := map[string]any{
+		"provider": r.Provider, "provider_name": namaProvider(r.Provider), "buyer_sku_code": r.SKU,
+		"product_type": r.ProductType, "purchase_price": modal, "profit": math.Round(t.SellingPrice - modal - t.Fee),
+		"provider_fallback": providerDari(t), "provider_trx_id": nil, "digiflazz_request": nil, "digiflazz_sent_at": nil,
+		"saldo_hold_until": nil, "last_error_code": nil, "retry_count": 0, "digiflazz_status": "pending",
+		"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
+		"status_message": pesan,
+	}
+	if a := apState(t).Attempt; a > 0 {
+		raw, _ := json.Marshal(apRequest{Attempt: a})
+		vals["digiflazz_request"] = string(raw)
+	}
+	return vals
 }

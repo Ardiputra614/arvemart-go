@@ -235,8 +235,9 @@ func (a *Admin) AppSummary(c *web.Context) error {
 	}
 	return c.JSON(http.StatusOK, web.Map{
 		"app_name": p.ApplicationName, "saldo_vip": p.SaldoVip, "saldo_aidipay": p.SaldoAidiPay, "two_factor_on": on,
-		"today": web.Map{"orders": orders[6], "revenue": revenue[6], "profit": profit, "success": success, "failed": failed},
-		"week":  days, "processing": jobs, "problems": briefs(bad), "recent": briefs(recent),
+		"aidipay_aktif": toko.ProviderActive(ctx, a.App.DB, toko.ProviderAidiPay) && a.Svc.AidiPayPPOB().Configured(),
+		"today":         web.Map{"orders": orders[6], "revenue": revenue[6], "profit": profit, "success": success, "failed": failed},
+		"week":          days, "processing": jobs, "problems": briefs(bad), "recent": briefs(recent),
 	})
 }
 

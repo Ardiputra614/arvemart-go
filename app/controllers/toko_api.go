@@ -221,12 +221,20 @@ func serviceProducts(ctx context.Context, slug string) ([]models.Product, error)
 		return nil, err
 	}
 	batas := models.Profil(ctx).BatasHargaModal
+	// Kembaran AidiPay yang sudah jadi cadangan produk di daftar ini tidak
+	// ditampilkan dua kali.
+	kembar := map[string]bool{}
+	for _, p := range rows {
+		if p.Provider != toko.ProviderAidiPay && p.AltSKUCode != nil && toko.DalamBatasModal(p, batas) {
+			kembar[*p.AltSKUCode] = true
+		}
+	}
 	seen := map[string]bool{}
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
 		// Disaring sebelum nama kembar dibuang, supaya kembaran yang masih
 		// di bawah batas tetap dijual.
-		if !toko.DalamBatasModal(p, batas) {
+		if !toko.DalamBatasModal(p, batas) || (p.Provider == toko.ProviderAidiPay && kembar[p.BuyerSKUCode]) {
 			continue
 		}
 		key := ""

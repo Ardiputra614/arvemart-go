@@ -178,6 +178,10 @@ func serviceName(p models.Product) string {
 	if g, ok := findGame(name); ok && g.name != "" {
 		return g.name
 	}
+	// Tagihan tidak dicampur dengan isi ulang merek yang sama.
+	if IsBill(p) && p.Category != billPDAM && p.Category != billBPJS {
+		return "Tagihan " + tidyName(name)
+	}
 	return tidyName(name)
 }
 
