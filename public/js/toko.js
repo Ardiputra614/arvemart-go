@@ -435,7 +435,8 @@
 
     var cutTimer = setInterval(update, 60000);
     saatPergi(function () { clearInterval(cutTimer); });
-    var scrolled = false;
+    // Jangan menggulir halaman saat pembeli mengetik: kolomnya jadi tertutup
+    // navbar.
     [f1, f2].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("input", function () {
@@ -444,7 +445,6 @@
         bill = null; renderBill(null);
         checkNick();
         update();
-        if (!isPLN && !page.dataset.nick && accountOk() && !scrolled) { scrolled = true; setTimeout(function () { scrollTo($("#nominal")); }, 200); }
       });
     });
     [nameInput, waInput, agree].forEach(function (el) { if (el) el.addEventListener(el === agree ? "change" : "input", update); });
@@ -550,7 +550,7 @@
         bill = null;
         post("/api/tagihan", { product_id: Number(p.value), customer_no: no }).then(function (j) {
           if (product() !== p || customerNo() !== no) return; // pilihan sudah berubah
-          if (j.success) { bill = { id: p.value, no: no, total: j.total }; renderBill(j); update(); if (!billClosed) setTimeout(function () { scrollTo($("#pembayaran")); }, 200); }
+          if (j.success) { bill = { id: p.value, no: no, total: j.total }; renderBill(j); update(); if (!billOnly && !billClosed) setTimeout(function () { scrollTo($("#pembayaran")); }, 200); }
           else { update(); renderBill(null, j.message || "Tagihan tidak ditemukan"); }
         }).catch(function () { renderBill(null, "Gagal menghubungi server"); })
           .then(function () { billBtn.disabled = false; billBtn.textContent = "Cek Tagihan"; });
