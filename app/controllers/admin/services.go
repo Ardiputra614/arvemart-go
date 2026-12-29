@@ -26,7 +26,7 @@ var (
 	serviceBanner = imgCols{field: "banner", remove: "remove_banner", folder: "services", url: "banner", pid: "banner_public_id"}
 	// reservedSlugs adalah awal URL milik halaman lain; layanan /{slug}
 	// tidak boleh menutupinya.
-	reservedSlugs = []string{"admin", "api", "login", "register", "logout", "profile", "history", "cek-transaksi", "verify",
+	reservedSlugs = []string{"admin", "api", "login", "register", "logout", "profile", "history", "cek-transaksi", "daftar-harga", "verify",
 		"verify-email", "forgot-password", "reset-password", "transaction", "realtime", "uploads", "assets", "blog",
 		"faq", "sitemap.xml", "robots.txt", "health", "healthz", "livez", "readyz", "metrics", "privacy-policy", "terms-condition", "refund-policy"}
 )

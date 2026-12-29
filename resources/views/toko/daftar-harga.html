@@ -1,0 +1,30 @@
+<div class="mx-auto min-h-[70vh] max-w-5xl px-4 py-8" data-harga>
+  <h1 class="m-0 text-2xl font-bold text-white">Daftar Harga</h1>
+  <p class="mt-1 text-sm text-gray-400">Harga jual dan status semua produk, belum termasuk biaya pembayaran.</p>
+  <form method="get" action="{{route "daftar-harga"}}" class="mt-4" role="search" data-harga-form>
+    <input type="search" name="q" value="{{.Query}}" maxlength="100" autocomplete="off" placeholder="Cari produk atau layanan" aria-label="Cari produk atau layanan" class="field" data-harga-cari>
+  </form>
+  <p class="py-12 text-center text-gray-400" data-harga-kosong {{if .Found}}hidden{{end}}>Tidak ditemukan</p>
+  <div class="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+    {{range .Cards}}
+    <details class="overflow-hidden rounded-2xl border border-line bg-panel" data-harga-kartu data-nama="{{.Name}} {{.Category}}" {{if .Open}}open{{end}} {{if .Hidden}}hidden{{end}}>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 bg-panel2 px-4 py-3">
+        <h2 class="m-0 min-w-0 text-base font-bold break-words text-white">{{.Name}}{{with .Category}} <span class="block text-xs font-normal text-muted">{{.}}</span>{{end}}</h2>
+        {{template "components/icon" dict "N" "chevron-down" "C" "h-4 w-4 shrink-0 text-gray-400"}}
+      </summary>
+      <ul class="m-0 list-none p-0">
+        {{range .Rows}}
+        <li class="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm" data-harga-baris {{if .Hidden}}hidden{{end}}>
+          <span class="min-w-0 break-words text-gray-300" data-harga-produk>{{.Name}}</span>
+          <span class="flex shrink-0 flex-col items-end gap-1">
+            <span class="font-bold whitespace-nowrap text-accent">{{if .Bill}}Cek tagihan{{else}}{{rp .Price}}{{if .Unit}} / item{{end}}{{end}}</span>
+            <span class="badge {{if eq .Status "Tersedia"}}bg-green-500/20 text-green-400{{else if eq .Status "Gangguan"}}bg-yellow-500/20 text-yellow-400{{else}}bg-red-500/20 text-red-400{{end}}">{{.Status}}</span>
+          </span>
+        </li>
+        {{end}}
+      </ul>
+      <a href="{{.Href}}" class="block border-t border-line px-4 py-3 text-center text-sm font-bold no-underline">Pesan {{.Name}}</a>
+    </details>
+    {{end}}
+  </div>
+</div>

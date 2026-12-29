@@ -95,6 +95,7 @@ func Toko(app *foundation.App, r *router.Router, guard *auth.Guard) {
 	r.Group("", func(g *router.Router) {
 		g.Use(middleware.RateLimit(300, time.Minute, nil))
 		g.Get("/cek-transaksi", pages.CekTransaksi).Name("cek-transaksi")
+		g.Get("/daftar-harga", pages.PriceList).Name("daftar-harga")
 		g.Get("/history/{orderid}", pages.Detail).Name("history.show")
 		g.Get("/history/{orderid}/qr.png", pages.QR).Name("history.qr")
 		g.Get("/history/{orderid}/invoice", pages.Invoice).Name("history.invoice")
