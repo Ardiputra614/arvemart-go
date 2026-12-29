@@ -3,6 +3,7 @@ package controllers
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -21,24 +22,6 @@ const (
 	statusGangguan = "Gangguan"
 	statusKosong   = "Tidak tersedia" // dimatikan provider
 )
-
-// PriceRow adalah satu produk di daftar harga. Hanya harga jual: harga modal
-// dan nama provider tidak pernah masuk ke halaman.
-type PriceRow struct {
-	Name   string
-	Price  int64
-	Unit   bool // sosmed: harga per item
-	Bill   bool // tagihan: harganya dari cek tagihan
-	Status string
-	Hidden bool // tidak cocok dengan pencarian
-}
-
-// PriceCard adalah satu layanan beserta produknya.
-type PriceCard struct {
-	Name, Category, Href string
-	Rows                 []PriceRow
-	Open, Hidden         bool
-}
 
 // loadPriceList menyusun semua layanan aktif dengan dua query (layanan dan
 // produk). Aturannya sama dengan halaman layanan (batas harga modal, nama
@@ -95,7 +78,7 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 		ps = append(ps, produkUnik(mati, batas, seen, cadanganKembar(mati, batas))...)
 		slices.SortStableFunc(ps, func(a, b models.Product) int { return cmp.Compare(a.SellingPrice, b.SellingPrice) })
 
-		card := PriceCard{Name: s.Name, Category: cat.Name, Href: cardFor(s, cat.Name).Href}
+		card := PriceCard{Name: s.Name, Slug: s.Slug, Category: cat.Name, Href: cardFor(s, cat.Name).Href}
 		for _, p := range ps {
 			bill := toko.IsBill(p)
 			if !bill && p.SellingPrice <= 0 {
@@ -118,46 +101,37 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 	return out, nil
 }
 
-// filterPriceList menandai produk yang cocok dengan q: semua kata harus ada
-// di nama layanan, kategori atau produk. Kartu yang cocok terbuka. Hasilnya
-// salinan, karena daftar asal ada di cache. found false bila tidak ada satu
-// pun yang cocok.
-func filterPriceList(cards []PriceCard, q string) (out []PriceCard, found bool) {
-	words := strings.Fields(strings.ToLower(q))
-	if len(words) == 0 {
-		return cards, len(cards) > 0
-	}
-	out = slices.Clone(cards)
-	for i := range out {
-		c := &out[i]
-		c.Rows = slices.Clone(c.Rows)
-		n := 0
-		for j := range c.Rows {
-			hay := strings.ToLower(c.Name + " " + c.Category + " " + c.Rows[j].Name)
-			c.Rows[j].Hidden = slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(hay, w) })
-			if !c.Rows[j].Hidden {
-				n++
-			}
-		}
-		c.Open, c.Hidden = n > 0, n == 0
-		found = found || n > 0
-	}
-	return out, found
+// daftarHarga adalah daftar lengkap dari cache (paling lama 1 menit).
+func (h TokoPages) daftarHarga(ctx context.Context) ([]PriceCard, error) {
+	return cachedata.Remember(ctx, "daftar-harga", func() ([]PriceCard, error) { return loadPriceList(ctx, h.Svc) })
 }
 
-// PriceList: GET /daftar-harga?q=, harga jual dan status semua produk per
-// layanan. Halaman ini sengaja tidak ada di menu.
-func (h TokoPages) PriceList(c *web.Context) error {
-	ctx := c.Context()
-	all, err := cachedata.Remember(ctx, "daftar-harga", func() ([]PriceCard, error) { return loadPriceList(ctx, h.Svc) })
-	if err != nil {
-		return err
-	}
+func queryCari(c *web.Context) string {
 	q := strings.TrimSpace(c.Query("q"))
 	if len(q) > 100 {
 		q = q[:100]
 	}
+	return q
+}
+
+// PriceList: GET /daftar-harga, harga jual dan status semua produk per
+// layanan. Halaman ini sengaja tidak ada di menu. Yang dikirim hanya nama
+// layanan; produknya dimuat saat kartu dibuka (PriceProducts). Tanpa
+// JavaScript, ?layanan=slug membuka satu layanan dan ?q= mencari.
+func (h TokoPages) PriceList(c *web.Context) error {
+	ctx := c.Context()
+	all, err := h.daftarHarga(ctx)
+	if err != nil {
+		return err
+	}
+	q := queryCari(c)
 	cards, found := filterPriceList(all, q)
+	if slug := c.Query("layanan"); q == "" && slug != "" {
+		if i := slices.IndexFunc(all, func(k PriceCard) bool { return k.Slug == slug }); i >= 0 {
+			cards = slices.Clone(all)
+			cards[i].Open = true
+		}
+	}
 	profil := profilTampil(ctx)
 	return page(c, "toko/daftar-harga", seo.Meta{
 		Title:       "Daftar Harga",
@@ -165,4 +139,30 @@ func (h TokoPages) PriceList(c *web.Context) error {
 		Canonical:   h.App.Config.URL + "/daftar-harga",
 		Image:       h.App.Config.URL + "/assets/icons/og.jpg",
 	}, web.Map{"Cards": cards, "Query": q, "Found": found})
+}
+
+// PriceProducts: GET /daftar-harga/layanan/{slug}, potongan HTML berisi produk
+// satu layanan.
+func (h TokoPages) PriceProducts(c *web.Context) error {
+	all, err := h.daftarHarga(c.Context())
+	if err != nil {
+		return err
+	}
+	slug := c.Param("slug")
+	i := slices.IndexFunc(all, func(k PriceCard) bool { return k.Slug == slug })
+	if i < 0 {
+		return c.Text(http.StatusNotFound, "Layanan tidak ditemukan")
+	}
+	c.SetHeader("X-Robots-Tag", "noindex") // potongan, bukan halaman
+	return c.View("toko/harga-produk", web.Map{"Card": all[i]})
+}
+
+// PriceSuggest: GET /daftar-harga/saran?q=, potongan HTML berisi saran.
+func (h TokoPages) PriceSuggest(c *web.Context) error {
+	all, err := h.daftarHarga(c.Context())
+	if err != nil {
+		return err
+	}
+	c.SetHeader("X-Robots-Tag", "noindex") // potongan, bukan halaman
+	return c.View("toko/harga-saran", web.Map{"Hits": suggestPrices(all, queryCari(c), 8)})
 }
