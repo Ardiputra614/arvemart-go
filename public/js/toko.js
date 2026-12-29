@@ -122,6 +122,7 @@
     var form = $("[data-order-form]", page);
     if (!form) return;
     var appFee = Number(page.dataset.appFee) || 0, isPasca = page.dataset.pasca === "1", isPLN = page.dataset.pln === "1", dual = page.dataset.dual === "1";
+    var billOnly = page.dataset.billOnly === "1", billClosed = page.dataset.billClosed === "1";
     var f1 = $('[data-field="1"]', form), f2 = $('[data-field="2"]', form);
     var qtyBox = $("[data-quantity]", form), qtyInput = $("[data-qty-input]", form);
     var vInput = $("[data-voucher-input]", form), vApply = $("[data-voucher-apply]", form), vRemove = $("[data-voucher-remove]", form);
@@ -317,7 +318,7 @@
       catatan.forEach(function (tampilkan) { tampilkan(p); });
       $("[data-sum-price]", form).textContent = unchecked ? "Cek tagihan dulu" : rupiah(priceOf(p));
       var billBox = $("[data-bill-box]", form), voucherBox = $("[data-voucher-box]", form);
-      if (billBox) billBox.hidden = !isBill(p);
+      if (billBox) billBox.hidden = !billOnly && !isBill(p);
       if (voucherBox) voucherBox.hidden = isBill(p);
       if (bill && !billOf(p)) { bill = null; renderBill(null); } // hasil lama
       $("[data-sum-fee-row]", form).hidden = !(m && fee > 0);
@@ -338,21 +339,22 @@
       if (prev) { prev.hidden = !accountOk(); $("[data-preview-text]", form).textContent = customerNo(); }
       $$("[data-method-total]", form).forEach(function (el) {
         var mi = el.closest("label").querySelector("input"), base = priceOf(p);
-        el.textContent = "Total Rp" + Math.round(base + feeOf(mi, base)).toLocaleString("id-ID");
+        el.textContent = unchecked || (billOnly && !p) ? "Total setelah cek tagihan" : "Total Rp" + Math.round(base + feeOf(mi, base)).toLocaleString("id-ID");
       });
       // Tombol pesan mati sampai lengkap; tulis apa yang kurang supaya pembeli tidak bingung.
       var miss = [];
       if (!accountOk()) miss.push(isPLN ? "nomor pelanggan" : "data akun");
       else if (isPLN && !plnName) miss.push("cek nomor PLN");
-      if (!p) miss.push("nominal");
+      if (!p) miss.push(billOnly ? "kabupaten/kota atau layanan" : "nominal");
       else if (unchecked) miss.push("cek tagihan");
       if (!m) miss.push("metode pembayaran");
       if (!isPLN && nameInput && !nameInput.value.trim()) miss.push("nama");
       if (!waInput || !waInput.value.trim()) miss.push("nomor WhatsApp");
       if (!agree || !agree.checked) miss.push("centang syarat dan ketentuan");
-      $("[data-submit]", form).disabled = miss.length > 0;
+      var closed = billClosed && isBill(p);
+      $("[data-submit]", form).disabled = closed || miss.length > 0;
       var hint = $("[data-missing]", form);
-      if (hint) { hint.hidden = !miss.length; hint.textContent = miss.length ? "Lengkapi: " + miss.join(", ") : ""; }
+      if (hint) { hint.hidden = !closed && !miss.length; hint.textContent = closed ? "Pembayaran tagihan belum dibuka" : miss.length ? "Lengkapi: " + miss.join(", ") : ""; }
       if (bar) {
         $("[data-bar-product]", bar).textContent = p ? p.dataset.name : "";
         $("[data-bar-method]", bar).textContent = m ? m.dataset.name : "Pilih metode pembayaran";
@@ -364,7 +366,7 @@
     // Bilah pesan di HP: muncul setelah nominal dipilih, hilang saat
     // konfirmasi pembayaran sudah terlihat di layar.
     var bar = $("[data-orderbar]", form), summary = $("#ringkasan", form), summarySeen = false;
-    function showBar() { bar.hidden = !product() || summarySeen; }
+    function showBar() { bar.hidden = !product() || (isBill(product()) && !billOf(product())) || summarySeen; }
     if (bar && summary && window.IntersectionObserver) {
       var io = new IntersectionObserver(function (es) { summarySeen = es[es.length - 1].isIntersecting; showBar(); });
       io.observe(summary);
@@ -391,7 +393,7 @@
     }
 
     $$('input[name="product_id"]', form).forEach(function (r) {
-      r.addEventListener("change", function () { setQtyRange(); if (discount) removeVoucher(); bill = null; renderBill(null); update(); setTimeout(function () { scrollTo($(isBill(r) ? "#nominal" : "#pembayaran")); }, 150); });
+      r.addEventListener("change", function () { setQtyRange(); if (discount) removeVoucher(); bill = null; renderBill(null); update(); if (!billOnly) setTimeout(function () { scrollTo($(isBill(r) ? "#nominal" : "#pembayaran")); }, 150); });
     });
     $$('input[name="payment_method_id"]', form).forEach(function (r) {
       r.addEventListener("change", function () { if (discount) removeVoucher(); update(); setTimeout(function () { scrollTo($("#pembeli")); }, 150); });
@@ -433,7 +435,8 @@
 
     var cutTimer = setInterval(update, 60000);
     saatPergi(function () { clearInterval(cutTimer); });
-    var scrolled = false;
+    // Jangan menggulir halaman saat pembeli mengetik: kolomnya jadi tertutup
+    // navbar.
     [f1, f2].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("input", function () {
@@ -442,7 +445,6 @@
         bill = null; renderBill(null);
         checkNick();
         update();
-        if (!isPLN && !page.dataset.nick && accountOk() && !scrolled) { scrolled = true; setTimeout(function () { scrollTo($("#nominal")); }, 200); }
       });
     });
     [nameInput, waInput, agree].forEach(function (el) { if (el) el.addEventListener(el === agree ? "change" : "input", update); });
@@ -475,6 +477,45 @@
       vInput.addEventListener("input", function () { if (discount) removeVoucher(); });
     }
 
+    // Halaman tagihan: kolom cari kabupaten/kota atau layanan sebagai ganti kartu.
+    var rSearch = $("[data-region-search]", form), rList = $("[data-region-list]", form), rEmpty = $("[data-region-empty]", form);
+    if (rSearch) {
+      var rItems = $$("[data-region-item]", rList);
+      var rFilter = function (q) {
+        var words = q.toLowerCase().split(/\s+/).filter(Boolean), found = 0;
+        rItems.forEach(function (li) {
+          var name = $("input", li).dataset.name.toLowerCase();
+          li.hidden = words.some(function (w) { return name.indexOf(w) < 0; });
+          if (!li.hidden) found++;
+        });
+        rList.hidden = false;
+        rEmpty.hidden = found > 0;
+      };
+      // Sesudah dipilih, namanya tertulis di kolom cari dan daftarnya ditutup.
+      var rPicked = function () {
+        var p = product();
+        if (!p) return;
+        rSearch.value = p.dataset.name;
+        rList.hidden = true;
+        rEmpty.hidden = true;
+      };
+      rSearch.addEventListener("focus", function () { rSearch.select(); rFilter(""); });
+      rSearch.addEventListener("input", function () {
+        var p = product();
+        if (p && p.dataset.name !== rSearch.value) { p.checked = false; bill = null; renderBill(null); update(); }
+        rFilter(rSearch.value);
+      });
+      rSearch.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        var cocok = rItems.filter(function (li) { return !li.hidden && !$("input", li).disabled; });
+        if (cocok.length === 1) $("input", cocok[0]).click();
+      });
+      // click, bukan hanya change: memilih ulang pilihan yang sama juga menutup daftar.
+      rItems.forEach(function (li) { $("input", li).addEventListener("click", function () { rPicked(); f1.focus({ preventScroll: true }); }); });
+      rPicked();
+    }
+
     // cek tagihan PDAM / BPJS
     var billBtn = $("[data-bill-check]", form), billResult = $("[data-bill-result]", form);
     function renderBill(data, err) {
@@ -483,6 +524,10 @@
       billResult.hidden = !data && !err;
       if (err) { billResult.textContent = err; return; }
       if (!data) return;
+      var judul = document.createElement("p");
+      judul.className = "mt-0 mb-2 font-bold text-gray-100";
+      judul.textContent = "Rincian tagihan";
+      billResult.appendChild(judul);
       var rows = [["Nama", data.name], ["Periode", data.period], ["Tagihan", rupiah(data.bill)], ["Admin", rupiah(data.admin)], ["Total", rupiah(data.total)]];
       rows.forEach(function (row) {
         if (!row[1]) return;
@@ -493,15 +538,19 @@
       });
     }
     if (billBtn) {
+      // Enter di kolom nomor langsung mengecek tagihan.
+      if (billOnly) [f1, f2].forEach(function (inp) {
+        if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); billBtn.click(); } });
+      });
       billBtn.addEventListener("click", function () {
         var p = product(), no = customerNo();
-        if (!isBill(p)) return;
+        if (!isBill(p)) { if (billOnly) toast("Pilih dulu dari daftar", "err"); return; }
         if (!accountOk()) { toast("Isi nomor pelanggan dulu", "err"); f1.focus(); return; }
         billBtn.disabled = true; billBtn.textContent = "Cek...";
         bill = null;
         post("/api/tagihan", { product_id: Number(p.value), customer_no: no }).then(function (j) {
           if (product() !== p || customerNo() !== no) return; // pilihan sudah berubah
-          if (j.success) { bill = { id: p.value, no: no, total: j.total }; renderBill(j); update(); setTimeout(function () { scrollTo($("#pembayaran")); }, 200); }
+          if (j.success) { bill = { id: p.value, no: no, total: j.total }; renderBill(j); update(); if (!billOnly && !billClosed) setTimeout(function () { scrollTo($("#pembayaran")); }, 200); }
           else { update(); renderBill(null, j.message || "Tagihan tidak ditemukan"); }
         }).catch(function () { renderBill(null, "Gagal menghubungi server"); })
           .then(function () { billBtn.disabled = false; billBtn.textContent = "Cek Tagihan"; });

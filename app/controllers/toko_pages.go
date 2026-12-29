@@ -225,8 +225,12 @@ func groupProducts(ps []models.Product) []ProductGroup {
 		if p.StartCutOff != p.EndCutOff {
 			cs, ce = p.StartCutOff, p.EndCutOff
 		}
+		label := p.ProductName
+		if toko.IsBill(p) {
+			label = toko.NamaTagihan(label) // produk lama yang belum disinkronkan ulang
+		}
 		out[i].Products = append(out[i].Products, ProductView{CutStart: cs, CutEnd: ce, Note: toko.ProductNote(p.Description, p.ProductName),
-			ID: p.ID, Name: p.ProductName, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
+			ID: p.ID, Name: label, Price: p.SellingPrice, Type: p.ProductType, Kind: p.Type,
 			Min: max(1, p.MinQuantity), Max: max(1, p.MinQuantity, p.MaxQuantity), Available: toko.Sellable(p), Bill: toko.IsBill(p),
 		})
 	}
@@ -281,6 +285,26 @@ func regionGroups(groups []ProductGroup) []ProductGroup {
 // isPLN sama dengan isPlnProduct di Next: kategori layanan bernama "pln".
 func isPLN(cat *models.Category) bool { return cat != nil && strings.EqualFold(cat.Name, "pln") }
 
+// hanyaTagihan: semua produk layanan ini tagihan, jadi halamannya cek tagihan
+// tanpa kartu produk.
+func hanyaTagihan(ps []models.Product) bool {
+	return len(ps) > 0 && !slices.ContainsFunc(ps, func(p models.Product) bool { return !toko.IsBill(p) })
+}
+
+// pilihanTagihan adalah isi kolom cari di halaman tagihan, urut nama. Judulnya
+// "Kabupaten/Kota" untuk PDAM dan "Layanan" untuk tagihan lain.
+func pilihanTagihan(ps []models.Product, groups []ProductGroup) ([]ProductView, string) {
+	var out []ProductView
+	for _, g := range groups {
+		out = append(out, g.Products...)
+	}
+	slices.SortStableFunc(out, func(a, b ProductView) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	if slices.ContainsFunc(ps, func(p models.Product) bool { return !strings.EqualFold(p.Category, "PDAM") }) {
+		return out, "Layanan"
+	}
+	return out, "Kabupaten/Kota"
+}
+
 // servicePage merender halaman layanan (dan versi pascabayar).
 func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	ctx := c.Context()
@@ -312,6 +336,9 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		return err
 	}
 	profil := profilTampil(ctx)
+	billOnly := hanyaTagihan(products)
+	// Halaman tagihan tidak memakai cek nomor PLN: namanya dari cek tagihan.
+	pln := isPLN(cat) && !billOnly
 	path := "/" + svc.Slug
 	if pasca {
 		path += "/pascabayar"
@@ -322,8 +349,10 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	}
 	desc := strings.TrimSpace(deref(svc.Description))
 	if desc == "" {
-		if isPLN(cat) {
+		if pln {
 			desc = "Bayar tagihan listrik"
+		} else if billOnly {
+			desc = "Cek dan bayar tagihan"
 		} else {
 			desc = "Top up cepat & aman"
 		}
@@ -334,7 +363,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		Canonical:   h.App.Config.URL + path,
 		Image:       konten.URLPenuh(h.App.Config.URL, deref(svc.Logo)),
 	}
-	if pasca {
+	if pasca || billOnly {
 		meta.Title = svc.Name + " - Bayar Tagihan"
 		meta.Description = "Bayar tagihan " + svc.Name + " di " + profil.ApplicationName + ". " + desc
 	}
@@ -348,12 +377,20 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 	if user != nil {
 		defName, defWA, defEmail = user.Name, user.NoHp, user.Email
 	}
-	dual := svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !isPLN(cat)
+	dual := svc.CustomerNoFormat == "dua_input" && deref(svc.Field2Label) != "" && !pln
+	var bills []ProductView
+	region := ""
+	if billOnly {
+		bills, region = pilihanTagihan(products, groups)
+	}
+	hasBill := slices.ContainsFunc(products, toko.IsBill)
 	_, nickZone, nick := toko.NicknameGame(svc.Name)
 	return page(c, "toko/service", meta, web.Map{
-		"NickCheck": nick && !pasca && (!nickZone || dual), "NickZone": nickZone, "TZ": h.Svc.Loc.String(),
-		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": isPLN(cat), "IsPasca": pasca,
-		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "HasBill": slices.ContainsFunc(products, toko.IsBill), "MethodGroups": groupMethods(methods),
+		"BillOnly": billOnly, "Bills": bills, "OneBill": len(bills) == 1, "Region": region, "RegionSearch": "Cari " + strings.ToLower(region) + "...",
+		"BillClosed": hasBill && h.Svc.TagihanDitutup(),
+		"NickCheck":  nick && !pasca && !billOnly && (!nickZone || dual), "NickZone": nickZone, "TZ": h.Svc.Loc.String(),
+		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": pln, "IsPasca": pasca,
+		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "HasBill": hasBill, "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Icon": deref(svc.Icon), "Banner": deref(svc.Banner), "Example": deref(svc.ExampleFormat),
 		"Field2Label": deref(svc.Field2Label), "Field2Placeholder": deref(svc.Field2Placeholder),
@@ -438,7 +475,12 @@ func (h TokoPages) Order(c *web.Context) error {
 	field1 := toko.Compact(f.Field1)
 	field2 := toko.Compact(f.Field2)
 	e := validate.Errors{}
-	dual := svc.CustomerNoFormat == "dua_input" && !isPLN(cat) && deref(svc.Field2Label) != ""
+	products, err := ServiceProducts(ctx, svc.Slug)
+	if err != nil {
+		return err
+	}
+	pln := isPLN(cat) && !hanyaTagihan(products)
+	dual := svc.CustomerNoFormat == "dua_input" && !pln && deref(svc.Field2Label) != ""
 	if !dual {
 		field2 = ""
 	} else if field2 == "" {
@@ -463,7 +505,7 @@ func (h TokoPages) Order(c *web.Context) error {
 		e.Add("agreed", "Setujui syarat dan ketentuan")
 	}
 	name := strings.TrimSpace(f.Name)
-	if isPLN(cat) && field1 != "" && len(e) == 0 {
+	if pln && field1 != "" && len(e) == 0 {
 		// Nama pelanggan PLN selalu dari cek nomor ke provider.
 		r := h.API.InquiryPLN(ctx, field1, "", strings.HasSuffix(c.Request.URL.Path, "/pascabayar"))
 		if !r.Success {
@@ -471,7 +513,7 @@ func (h TokoPages) Order(c *web.Context) error {
 		} else if s, ok := r.Name.(string); ok {
 			name = s
 		}
-	} else if !isPLN(cat) && name == "" {
+	} else if !pln && name == "" {
 		e.Add("customer_name", "Nama pelanggan wajib diisi")
 	}
 	if len(e) > 0 {

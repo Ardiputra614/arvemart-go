@@ -53,7 +53,7 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 			return
 		}
 		out := func(v any) { _ = json.NewEncoder(w).Encode(v) }
-		switch r.URL.Path {
+		switch strings.TrimPrefix(r.URL.Path, "/sandbox") {
 		case "/v1.0/transfer-va/create-va":
 			no := "8800" + strconv.Itoa(len(f.amount)+1)
 			f.amount[no] = in["totalAmount"].(map[string]any)["value"].(string)
@@ -93,7 +93,7 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 				{"provider_code": "PLN", "category": "PLN_PASCA", "name": "PLN Pascabayar", "billing_mode": "charge", "harga_jual": 0, "is_active": true},
 				{"provider_code": "PLN20", "category": "PLN_PRA", "operator": "PLN", "name": "Token PLN 20.000", "billing_mode": "charge", "nominal": 20000, "harga_jual": 21050, "status": "normal", "is_active": true},
 				{"provider_code": "ML86", "category": "GAME", "operator": "MOBILE LEGENDS", "name": "Mobile Legends 86 Diamonds", "billing_mode": "markup", "harga_jual": 20000, "status": "normal", "is_active": true},
-				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
+				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "Cek Tagihan PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 				{"provider_code": "BPJSKES", "category": "PPOB", "operator": "BPJS", "name": "BPJS Kesehatan", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 			}})
 		case "/v1.0/ppob/pln-token":
@@ -317,6 +317,10 @@ func TestAidiPayTagihan(t *testing.T) {
 		return p
 	}
 	pdam := find("AP-PDAMSBY")
+	// Tulisan "Cek Tagihan" dari katalog tidak ikut jadi nama produk.
+	if pdam.ProductName != "PDAM Surabaya" || toko.NamaTagihan("BPJS Kesehatan (Cek Tagihan)") != "BPJS Kesehatan" || toko.NamaTagihan("Cek Tagihan") != "Cek Tagihan" {
+		t.Fatalf("nama tagihan: %q", pdam.ProductName)
+	}
 	if !toko.IsBill(pdam) || pdam.SellingPrice != 0 || pdam.Category != "PDAM" || find("AP-BPJSKES").Category != "BPJS" {
 		t.Fatalf("produk tagihan: %+v", pdam)
 	}
@@ -330,10 +334,10 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cachedata.Bust()
-	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan")
+	c.Get("/"+s.diamond.Slug).AssertOK().AssertSee("PDAM Surabaya", `data-bill="1"`, "Cek Tagihan", "Pilih Produk").AssertDontSee("Cek tagihan", "Pilih Nominal")
 
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().
-		AssertSee("Parjinah", `"total":122500`, "SEP 26").AssertDontSee("INQ-", "121700")
+		AssertSee(`"Pa******"`, `"total":122500`, "SEP 26").AssertDontSee("Parjinah", "INQ-", "121700")
 	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "404"}).AssertStatus(400).AssertSee("Tagihan sudah terbayar")
 
 	order := func() (string, models.Transaction) {
@@ -360,6 +364,48 @@ func TestAidiPayTagihan(t *testing.T) {
 		sent["bill_amount"] != float64(120000) || tr.DigiflazzStatus != "pending" {
 		t.Fatalf("bayar tagihan: %d %v %+v", n, sent, tr)
 	}
+
+	// Lebih dari satu pilihan PDAM: ditampilkan dengan kolom cari kabupaten/kota.
+	air := models.Service{Name: "Air", Slug: "air", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor Pelanggan", IsActive: true}
+	if err := database.For[models.Service](db).Create(ctx, &air); err != nil {
+		t.Fatal(err)
+	}
+	kab := models.Product{ProductName: "PDAM Kabupaten Sidoarjo", Slug: "air", Category: "PDAM", Brand: "PDAM", Type: "Umum", ProductType: toko.SyncPostpaid,
+		SellerName: "AidiPay", BuyerSKUCode: "AP-PDAMSDA", BuyerProductStatus: true, SellerProductStatus: true, IsActive: true,
+		Provider: toko.ProviderAidiPay, StartCutOff: "00:00", EndCutOff: "00:00", Stock: "0"}
+	if err := database.For[models.Product](db).Create(ctx, &kab); err != nil {
+		t.Fatal(err)
+	}
+	mjk := kab
+	mjk.ID, mjk.ProductName, mjk.BuyerSKUCode = 0, "PDAM Kota Mojokerto", "AP-PDAMMJK"
+	if err := database.For[models.Product](db).Create(ctx, &mjk); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	c.Get("/air").AssertOK().AssertSee("Cari kabupaten/kota...", "PDAM Kabupaten Sidoarjo", "PDAM Kota Mojokerto").
+		AssertDontSee("data-region hidden", " checked>", "Pilih Nominal")
+
+	// Layanan yang isinya hanya tagihan: tanpa kartu produk, satu pilihan
+	// langsung terpilih dan kolom carinya disembunyikan.
+	bpjs := models.Service{Name: "BPJS", Slug: "bpjs", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor VA", IsActive: true}
+	if err := database.For[models.Service](db).Create(ctx, &bpjs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-BPJSKES").Update(ctx, map[string]any{"slug": "bpjs"}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Data Pelanggan", "Cek Tagihan").
+		AssertDontSee(`id="nominal"`, "Pilih Nominal", "data-preview", "belum dibuka")
+
+	// Kunci sandbox: boleh cek tagihan, belum boleh membayar.
+	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL+"/sandbox")
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-closed="1"`, "Pembayaran tagihan belum dibuka")
+	c.JSON("POST", "/api/tagihan", map[string]any{"product_id": pdam.ID, "customer_no": "12345678"}).AssertOK().AssertSee(`"total":`)
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": pdam.ID, "product_name": "PDAM", "customer_no": "12345678",
+		"payment_method_name": "x", "payment_method_id": s.va.ID, "wa_pembeli": "081234", "customer_name": "Budi"}).
+		AssertStatus(400).AssertSee("Pembayaran tagihan belum dibuka")
+	t.Setenv("AIDIPAY_BASE_URL", ap.srv.URL)
 
 	// Tagihan berubah setelah dibayar pembeli: tidak dikirim.
 	id, tr = order()

@@ -267,6 +267,9 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err != nil {
 		return Order{}, err
 	}
+	if q.Bill != nil && s.TagihanDitutup() {
+		return Order{}, bad("Pembayaran tagihan belum dibuka")
+	}
 	// Saldo kurang ditolak sebelum membuat tagihan di gateway; dicek sekali
 	// lagi, terkunci, saat transaksi disimpan.
 	s.pilihRute(ctx, &q)

@@ -1,0 +1,6 @@
+{{/* Tombol dan hasil cek tagihan. Datanya true bila pembayaran tagihan belum dibuka. */}}
+<div class="mt-4" data-bill-box hidden>
+  <button type="button" class="grad w-full cursor-pointer rounded-xl border-0 py-3 font-bold disabled:opacity-50" data-bill-check>Cek Tagihan</button>
+  <div class="mt-3 rounded-xl border border-gray-700 bg-gray-800 p-4 text-sm text-gray-200" data-bill-result role="status" hidden></div>
+  {{if .}}<p class="mt-2 mb-0 text-center text-xs text-yellow-400">Pembayaran tagihan belum dibuka. Sementara hanya bisa cek.</p>{{end}}
+</div>

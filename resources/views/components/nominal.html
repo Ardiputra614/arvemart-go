@@ -7,7 +7,7 @@
   <span class="product-name">{{.Name}}</span>
   <span class="mt-auto flex items-center gap-2">
     {{with $.Icon}}<img src="{{gambar . 64}}" alt="" width="28" height="28" class="h-7 w-7 shrink-0 object-contain" loading="lazy">{{end}}
-    <span class="text-sm font-extrabold text-accent md:text-lg">{{if .Bill}}Cek tagihan{{else}}{{rp .Price}}{{end}}</span>
+    {{if not .Bill}}<span class="text-sm font-extrabold text-accent md:text-lg">{{rp .Price}}</span>{{end}}
   </span>
   <span class="product-foot"><span class="product-badge">{{template "components/icon" dict "N" "zap" "C" "h-3 w-3 text-accent"}} Otomatis</span></span>
 </label>
@@ -15,7 +15,7 @@
 <div class="product-off" title="{{.Name}}">
   <span class="absolute top-2 right-2 rounded-full bg-red-500/20 px-2 py-1 text-xs font-medium text-red-400">TIDAK AKTIF</span>
   <span class="mb-2 line-clamp-3 block text-xs font-bold break-words text-gray-400 md:text-sm">{{.Name}}</span>
-  <span class="mt-auto block text-sm font-bold text-gray-500 md:text-lg">{{if .Bill}}Cek tagihan{{else}}{{rp .Price}}{{end}}</span>
+  {{if not .Bill}}<span class="mt-auto block text-sm font-bold text-gray-500 md:text-lg">{{rp .Price}}</span>{{end}}
 </div>
 {{end}}
 {{- end -}}

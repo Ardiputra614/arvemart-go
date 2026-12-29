@@ -42,7 +42,15 @@ Selain itu ikut tersinkron: e-wallet (kategori `E-Money`, hanya produk berharga 
 
 ### Tagihan (PDAM, BPJS, PLN pascabayar, Telkom, lainnya)
 
-Ikut tersinkron dengan kategori `PDAM`, `BPJS`, `PLN Pascabayar`, `Telkom` dan `Tagihan`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih produk, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar. Harga yang dibayar adalah tagihan + admin dari AidiPay; keuntungan toko adalah bagian merchant dari AidiPay (margin tidak ditambahkan, voucher tidak berlaku).
+Ikut tersinkron dengan kategori `PDAM`, `BPJS`, `PLN Pascabayar`, `Telkom` dan `Tagihan`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih kabupaten/kota atau layanan, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar.
+
+Halaman layanan yang isinya **hanya tagihan** tidak memakai kartu produk:
+
+- Ada kolom cari **Kabupaten/Kota** (PDAM) atau **Layanan** (tagihan lain). Kalau pilihannya cuma satu (misalnya BPJS), langsung terpilih dan kolomnya disembunyikan.
+- Hasil cek menampilkan nama pelanggan yang disamarkan (`Bu** Sa*****`), periode, tagihan, admin dan total.
+- Layanan yang mencampur tagihan dengan produk isi ulang tetap memakai kartu produk.
+
+**Selama kunci masih sandbox** (`AIDIPAY_IS_PRODUCTION` belum `true`) pembeli bisa mengecek tagihan tetapi tidak bisa membayarnya, juga lewat `/api/create-transaction`. Untuk uji bayar di sandbox, buat transaksi cash di Admin > Top Up. Harga yang dibayar adalah tagihan + admin dari AidiPay; keuntungan toko adalah bagian merchant dari AidiPay (margin tidak ditambahkan, voucher tidak berlaku).
 
 Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). Kalau nominalnya sudah berubah atau sudah dibayar orang lain, pesanan **tidak** dikirim dan berstatus `AP_FAILED`: admin memeriksa lalu mengembalikan uang pembeli atau memproses ulang.
 
