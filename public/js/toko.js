@@ -74,60 +74,149 @@
     });
   });
 
-  // ---- daftar harga: saring langsung di halaman ----
-  // Produknya ribuan, jadi: teks pencarian disiapkan sekali, pencarian jalan
-  // setelah berhenti mengetik, dan baris hanya dipasang di kartu yang terbuka.
+  // ---- daftar harga: saran dari server, produk dimuat saat dibutuhkan ----
   function setupHarga(page) {
-    var form = $("[data-harga-form]", page), input = $("[data-harga-cari]", page), kosong = $("[data-harga-kosong]", page);
-    if (!form || !input) return;
-    var JATAH = 120; // setelah sebanyak ini, kartu cocok lainnya tidak dibuka otomatis
-    var kartu = $$("[data-harga-kartu]", page).map(function (el) {
-      var ul = $("ul", el), baris = $$("[data-harga-baris]", el);
-      var k = {
-        el: el, ul: ul, baris: baris, isi: baris, nama: el.dataset.nama.toLowerCase(),
-        teks: baris.map(function (b) { b.hidden = false; return $("[data-harga-produk]", b).textContent.toLowerCase(); })
-      };
-      // Dipasang sebelum kartunya terbuka, supaya tidak sempat terlihat kosong.
-      $("summary", el).addEventListener("click", function () { if (!el.open) pasangBaris(k); });
-      return k;
-    });
-    function pasangBaris(k) {
-      var f = document.createDocumentFragment();
-      k.isi.forEach(function (b) { f.appendChild(b); });
-      k.ul.textContent = "";
-      k.ul.appendChild(f);
-    }
-    // Buka-tutup sebelum mencari, dikembalikan saat kotak cari dikosongkan.
-    var semula = null, timer;
-    function saring() {
-      clearTimeout(timer);
-      var kata = input.value.toLowerCase().split(/\s+/).filter(Boolean), jatah = JATAH, ada = false;
-      if (kata.length && !semula) semula = kartu.map(function (k) { return k.el.open; });
-      kartu.forEach(function (k, i) {
-        // Kata yang sudah ada di nama layanan tidak perlu dicari di produknya.
-        var sisa = kata.filter(function (w) { return k.nama.indexOf(w) < 0; });
-        k.isi = !sisa.length ? k.baris : k.baris.filter(function (_, j) {
-          return sisa.every(function (w) { return k.teks[j].indexOf(w) >= 0; });
-        });
-        var cocok = k.isi.length > 0;
-        k.el.hidden = !cocok;
-        if (cocok) ada = true;
-        if (kata.length) {
-          k.el.open = cocok && jatah > 0;
-          jatah -= k.isi.length;
-        } else if (semula) k.el.open = semula[i];
-        if (k.el.open) pasangBaris(k);
-        else k.ul.textContent = "";
+    var form = $("[data-harga-form]", page), input = $("[data-harga-cari]", page);
+    var kotak = $("[data-harga-saran]", page), kosong = $("[data-harga-kosong]", page);
+    if (!form || !input || !kotak) return;
+    var kartu = $$("[data-harga-kartu]", page);
+    var timer, batal, saran = [], aktif = -1, untuk = null;
+
+    function ambil(url, signal) {
+      return fetch(url, { credentials: "same-origin", signal: signal }).then(function (r) {
+        return r.ok ? r.text() : Promise.reject(new Error(r.status));
       });
-      if (!kata.length) semula = null;
-      kosong.hidden = ada;
     }
-    // Datang dengan ?q=: kartu dibuka server, "tutup semua" adalah keadaan awal.
-    if (input.value.trim()) semula = kartu.map(function () { return false; });
-    saring();
-    saatPergi(function () { clearTimeout(timer); });
-    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(saring, 150); });
-    form.addEventListener("submit", function (e) { e.preventDefault(); saring(); input.blur(); });
+
+    // Produk satu kartu diambil sekali; gagal boleh dicoba lagi.
+    function muat(k) {
+      var isi = $("[data-harga-isi]", k);
+      if (isi.hasAttribute("data-penuh")) return Promise.resolve();
+      if (!k.janji) {
+        isi.innerHTML = '<p class="m-0 border-t border-line px-4 py-3 text-center text-sm text-gray-400">Memuat...</p>';
+        k.janji = ambil(isi.dataset.src).then(function (html) {
+          isi.innerHTML = html;
+          isi.setAttribute("data-penuh", "");
+        }).catch(function () {
+          isi.innerHTML = '<p class="m-0 border-t border-line px-4 py-3 text-center text-sm text-gray-400">Gagal memuat. Tutup lalu buka lagi.</p>';
+        }).then(function () { k.janji = null; });
+      }
+      return k.janji;
+    }
+    kartu.forEach(function (k) {
+      $("summary", k).addEventListener("click", function () { if (!k.open) muat(k); });
+    });
+
+    var dipilih = null;
+    function tampilSemua() {
+      if (dipilih) { dipilih.open = false; dipilih.classList.remove("md:col-span-2"); }
+      dipilih = null;
+      kartu.forEach(function (k) { k.hidden = false; });
+      kosong.hidden = true;
+    }
+
+    function tutup() {
+      kotak.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    }
+    function bukaSaran() {
+      kotak.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+    function tandai(n) {
+      aktif = saran.length ? (n + saran.length) % saran.length : -1;
+      saran.forEach(function (b, i) {
+        b.classList.toggle("bg-gray-700", i === aktif);
+        b.setAttribute("aria-selected", i === aktif);
+      });
+    }
+    function pesan(teks) {
+      saran = []; aktif = -1;
+      kotak.innerHTML = "";
+      var p = document.createElement("div");
+      p.className = "p-4 text-sm text-gray-400";
+      p.textContent = teks;
+      kotak.appendChild(p);
+      bukaSaran();
+    }
+    function berhenti() {
+      clearTimeout(timer);
+      if (batal) batal.abort();
+      batal = null;
+    }
+
+    function cari(q) {
+      berhenti();
+      var ini = batal = new AbortController();
+      return ambil(kotak.dataset.src + "?q=" + encodeURIComponent(q), ini.signal).then(function (html) {
+        if (ini !== batal) return;
+        kotak.innerHTML = html;
+        untuk = q;
+        saran = $$("[data-saran]", kotak);
+        tandai(0);
+        bukaSaran();
+      }).catch(function () {
+        if (ini === batal) { untuk = null; pesan("Gagal mencari, coba lagi"); }
+      });
+    }
+
+    // Hanya kartu layanan yang dipilih yang ditampilkan dan dimuat.
+    function pilih(tombol) {
+      var slug = tombol.dataset.saran, produk = tombol.dataset.produk;
+      var k = kartu.filter(function (x) { return x.dataset.slug === slug; })[0];
+      if (!k) { location.assign(form.getAttribute("action") + "?q=" + encodeURIComponent(input.value)); return; }
+      berhenti();
+      tutup();
+      input.value = produk || tombol.dataset.nama;
+      untuk = null;
+      tampilSemua();
+      kartu.forEach(function (x) { x.hidden = x !== k; if (x !== k) x.open = false; });
+      dipilih = k;
+      k.classList.add("md:col-span-2");
+      k.open = true;
+      input.blur();
+      muat(k).then(function () {
+        var tanda = null;
+        $$("[data-harga-baris]", k).forEach(function (b) {
+          var kena = !!produk && !tanda && $("[data-harga-produk]", b).textContent === produk;
+          b.classList.toggle("bg-gray-700", kena);
+          if (kena) tanda = b;
+        });
+        if (tanda && dipilih === k) tanda.scrollIntoView({ block: "center" });
+      });
+    }
+
+    input.addEventListener("input", function () {
+      berhenti();
+      var q = input.value.trim();
+      tampilSemua();
+      if (!q) { untuk = null; tutup(); return; }
+      timer = setTimeout(function () { cari(q); }, 200);
+    });
+    input.addEventListener("focus", function () { if (untuk !== null && untuk === input.value.trim()) bukaSaran(); });
+    input.addEventListener("blur", tutup);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { tutup(); e.preventDefault(); return; }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !kotak.hidden && saran.length) {
+        e.preventDefault();
+        tandai(aktif + (e.key === "ArrowDown" ? 1 : -1));
+      }
+    });
+    // Fokus tetap di kotak cari saat saran ditekan, supaya daftarnya tidak
+    // tertutup sebelum kliknya sampai.
+    kotak.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    kotak.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-saran]");
+      if (b) pilih(b);
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = input.value.trim();
+      if (!q) return;
+      if (untuk === q && saran[aktif]) { pilih(saran[aktif]); return; }
+      cari(q).then(function () { if (untuk === q && saran[0]) pilih(saran[0]); });
+    });
+    saatPergi(berhenti);
   }
 
   // ---- carousel banner ----
