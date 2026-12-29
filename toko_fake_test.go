@@ -267,6 +267,7 @@ func setupToko(t *testing.T, extraEnv ...string) *tokoEnv {
 	t.Setenv("VIP_RESELLER_API_ID", "APIIDVIP")
 	t.Setenv("VIP_RESELLER_API_KEY", "KEYVIP-0123456789abcdefghij")
 	t.Setenv("VIP_RESELLER_SIGN", "")
+	t.Setenv("GOPAY_GAMES", "off") // tes tidak boleh memanggil situs asli
 	t.Setenv("WA_GATEWAY_URL", e.wa.srv.URL)
 	t.Setenv("WA_GATEWAY_KEY", "WAKEY")
 	t.Setenv("WA_ADMIN", "6281100000000")
