@@ -359,7 +359,7 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cachedata.Bust()
-	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Data Tagihan", "Cek Tagihan").
+	c.Get("/bpjs").AssertOK().AssertSee(`data-bill-only="1"`, `data-bill-closed=""`, "data-region hidden", " checked>", "Data Pelanggan", "Cek Tagihan").
 		AssertDontSee(`id="nominal"`, "Pilih Nominal", "data-preview", "belum dibuka")
 
 	// Kunci sandbox: boleh cek tagihan, belum boleh membayar.

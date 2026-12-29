@@ -524,6 +524,10 @@
       billResult.hidden = !data && !err;
       if (err) { billResult.textContent = err; return; }
       if (!data) return;
+      var judul = document.createElement("p");
+      judul.className = "mt-0 mb-2 font-bold text-gray-100";
+      judul.textContent = "Rincian tagihan";
+      billResult.appendChild(judul);
       var rows = [["Nama", data.name], ["Periode", data.period], ["Tagihan", rupiah(data.bill)], ["Admin", rupiah(data.admin)], ["Total", rupiah(data.total)]];
       rows.forEach(function (row) {
         if (!row[1]) return;
