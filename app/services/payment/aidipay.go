@@ -61,7 +61,14 @@ var aidipayBanks = map[string]string{
 	"muamalat": "MUAMALAT", "bmi": "MUAMALAT", "cimb": "CIMB", "sinarmas": "SINARMAS", "bnc": "BNC",
 }
 
-var aidipayWallets = map[string]string{"dana": "DANA", "ovo": "OVO", "shopeepay": "SHOPEEPAY", "linkaja": "LINKAJA", "gopay": "GOPAY"}
+// The wallets of AidiPay's docs. GoPay is not one of them.
+var aidipayWallets = map[string]string{"dana": "DANA", "ovo": "OVO", "shopeepay": "SHOPEEPAY", "linkaja": "LINKAJA"}
+
+// AidiPaySupports tells whether Create can open a payment with this method.
+func AidiPaySupports(method string) bool {
+	m := AidiPayCode(method)
+	return m == "qris" || aidipayBanks[m] != "" || aidipayWallets[m] != ""
+}
 
 // AidiPayCode is this package's own word for a method: BANK_BRI and Tripay's
 // BRIVA are bri, and QRIS2 is qris. A shop that changes gateway can keep its

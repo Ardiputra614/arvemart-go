@@ -1,6 +1,7 @@
 package toko
 
 import (
+	"strings"
 	"testing"
 
 	"arvemart-go/app/models"
@@ -30,5 +31,37 @@ func TestKunciBarangBedaTulisNominal(t *testing.T) {
 	}
 	if k, ok := kunci("DANA", "SALDO DANA 100K"); !ok || k == vip {
 		t.Errorf("DANA = %q %v", k, ok)
+	}
+}
+
+func TestPesanTagihan(t *testing.T) {
+	for in, want := range map[string]string{
+		"penyedia layanan inquiry failed rc=03: ID Pelanggan tidak terdaftar": "Nomor pelanggan tidak ditemukan. Periksa nomornya, dan pastikan wilayah atau produknya benar.",
+		"penyedia layanan inquiry failed rc=68: timeout":                      "Tagihan belum bisa dicek, coba lagi nanti",
+		"Product code tidak ditemukan":                                        "Tagihan belum bisa dicek, coba lagi nanti",
+		"Tagihan sudah terbayar":                                              "Tagihan sudah terbayar",
+	} {
+		if got := pesanTagihan(in); got != want {
+			t.Errorf("%q = %q", in, got)
+		}
+	}
+}
+
+func TestVisibleMethodsAidiPay(t *testing.T) {
+	rows := []models.PaymentMethod{{Code: "qris"}, {Code: "gopay"}, {Code: "BANK_BRI"}, {Code: "dana"}, {Code: "alfamart"}}
+	codes := func() string {
+		var out []string
+		for _, m := range VisibleMethods(rows) {
+			out = append(out, m.Code)
+		}
+		return strings.Join(out, ",")
+	}
+	t.Setenv("PAYMENT_GATEWAY", "aidipay")
+	if got := codes(); got != "qris,BANK_BRI,dana" {
+		t.Errorf("aidipay: %s", got)
+	}
+	t.Setenv("PAYMENT_GATEWAY", "tripay")
+	if got := codes(); got != "qris,gopay,BANK_BRI,dana,alfamart" {
+		t.Errorf("tripay: %s", got)
 	}
 }

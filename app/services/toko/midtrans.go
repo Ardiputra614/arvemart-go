@@ -60,17 +60,23 @@ func (s *Service) ActiveGateway() string {
 // CardIntlAvailable: kartu internasional tersedia bila Midtrans dikonfigurasi.
 func CardIntlAvailable() bool { return payment.MidtransFromEnv().Configured() }
 
-// VisibleMethods menyembunyikan metode kartu internasional bila Midtrans
-// belum dikonfigurasi.
+// VisibleMethods menyembunyikan metode yang pasti gagal: kartu internasional
+// bila Midtrans belum dikonfigurasi, dan metode yang tidak ada di AidiPay
+// (misalnya GoPay) bila gateway-nya AidiPay.
 func VisibleMethods(rows []models.PaymentMethod) []models.PaymentMethod {
-	if CardIntlAvailable() {
-		return rows
-	}
+	card := CardIntlAvailable()
+	aidi := strings.EqualFold(strings.TrimSpace(os.Getenv("PAYMENT_GATEWAY")), GatewayAidiPay)
 	out := make([]models.PaymentMethod, 0, len(rows))
 	for _, m := range rows {
-		if m.Type != TypeCardIntl {
-			out = append(out, m)
+		switch {
+		case m.Type == TypeCardIntl:
+			if !card {
+				continue
+			}
+		case aidi && m.Type != "cash" && !payment.AidiPaySupports(m.Code):
+			continue
 		}
+		out = append(out, m)
 	}
 	return out
 }
