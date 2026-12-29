@@ -62,7 +62,7 @@ func TestPostAndOrder(t *testing.T) {
 	if err != nil || !res.Result || res.Order().TrxID != "T1" {
 		t.Fatalf("Order = %+v %v", res, err)
 	}
-	if got["path"] != "/social-media" || got["key"] != "KEY" || got["sign"] != MD5("IDKEY") || got["service"] != "S1" || got["data_no"] != "akun" || got["quantity"] != "150" {
+	if got["path"] != "/social-media" || got["key"] != "KEY" || got["sign"] != MD5("IDKEY") || got["service"] != "S1" || got["data"] != "akun" || got["data_no"] != "akun" || got["quantity"] != "150" {
 		t.Fatalf("form = %v", got)
 	}
 	if _, err := c.Order(context.Background(), "prepaid", "ML", "1", "", 1); err != nil || got["path"] != "/prepaid" || got["data_no"] != "1" {
