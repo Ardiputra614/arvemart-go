@@ -205,7 +205,7 @@ func (a *Admin) retryWithNumber(c *web.Context, in *Input) (Out, error) {
 	if len(no) > 100 {
 		return Out{}, failOn(http.StatusBadRequest, "customer_no", "Data tujuan terlalu panjang")
 	}
-	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no, in.Str("provider"))
+	fresh, err := a.Svc.RetryWithNumber(context.WithoutCancel(c.Context()), t, no)
 	if err != nil {
 		return Out{}, asAdminErr(err)
 	}

@@ -31,8 +31,8 @@ func AskBuyerBlock(t models.Transaction) string {
 		return "Status pesanan sudah diputuskan"
 	case t.RefundedAt != nil:
 		return "Pesanan sudah direfund"
-	case code != "VIP_FAILED" && code != "VIP_ERR":
-		return "Hanya untuk pesanan yang ditolak VIP"
+	case code != "VIP_FAILED" && code != "VIP_ERR" && code != codeAPFailed:
+		return "Hanya untuk pesanan yang ditolak provider"
 	case wagateway.Phone(t.WaPembeli) == "":
 		return "Nomor WhatsApp pembeli tidak ada atau tidak valid"
 	}

@@ -72,6 +72,10 @@ func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, sel
 		(p.ProductType != SyncPrepaid && p.ProductType != SyncGameFeature) {
 		return routes
 	}
+	// Sandbox tidak pernah menggantikan produk asli: isinya tidak terkirim.
+	if alt == ProviderAidiPay && s.AidiPayPPOB().Sandbox() {
+		return routes
+	}
 	if alt == ProviderAidiPay && !strings.HasPrefix(sku, aidipaySKU) {
 		sku = aidipaySKU + sku
 	}
@@ -148,15 +152,28 @@ func (s *Service) tandaiRagu(ctx context.Context, id int64) error {
 	return err
 }
 
-// pindahCadangan mengalihkan pesanan ke provider lain setelah provider yang
-// sekarang pasti menolaknya, paling banyak sekali per pesanan. final berarti
-// provider sudah memberi status akhir gagal, jadi kiriman yang tadinya ragu
-// sudah terjawab. false: tidak ada cadangan, pemanggil melanjutkan seperti
-// biasa.
-func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, final bool) (bool, error) {
+// providerDari adalah provider pesanan; data lama ("digiflazz" atau kosong)
+// dikirim lewat VIP.
+func providerDari(t models.Transaction) string {
+	if t.Provider == ProviderAidiPay {
+		return ProviderAidiPay
+	}
+	return providerVIP
+}
+
+// pindahCadangan mengalihkan pesanan ke provider lain setelah provider dari
+// pasti menolaknya, paling banyak sekali per pesanan. final berarti provider
+// sudah memberi status akhir gagal, jadi kiriman yang tadinya ragu sudah
+// terjawab. true juga bila pesanan ternyata sudah dialihkan proses lain,
+// sehingga kabar ini tidak boleh mengubahnya. false: tidak ada cadangan,
+// pemanggil melanjutkan seperti biasa.
+func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan string, final bool) (bool, error) {
 	t, err := s.Load(ctx, id)
 	if err != nil {
 		return false, err
+	}
+	if providerDari(t) != dari {
+		return true, nil
 	}
 	used := deref(t.ProviderFallback)
 	if t.PaymentStatus != "settlement" || Done(t.DigiflazzStatus) || t.ProductID == nil ||
@@ -171,7 +188,7 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, f
 		return false, err
 	}
 	routes := s.ruteProduk(ctx, p, t.Quantity, t.SellingPrice)
-	i := slices.IndexFunc(routes, func(r rute) bool { return r.Provider != t.Provider })
+	i := slices.IndexFunc(routes, func(r rute) bool { return r.Provider != dari })
 	if i < 0 {
 		return false, nil
 	}
@@ -192,8 +209,12 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, alasan string, f
 			"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
 			"status_message": "Dialihkan ke provider cadangan",
 		})
-	if err != nil || n == 0 {
+	if err != nil {
 		return false, err
+	}
+	if n == 0 {
+		now, err := s.Load(ctx, id)
+		return err == nil && providerDari(now) != dari, err
 	}
 	s.Log.Warn("[CADANGAN] pesanan dialihkan", "order", t.OrderID, "dari", t.Provider, "ke", r.Provider, "alasan", samarkan(t, alasan))
 	s.Dispatch(ctx, id, time.Second)

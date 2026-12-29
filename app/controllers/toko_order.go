@@ -608,7 +608,7 @@ func (h TokoAPI) RetryWithNumber(c *web.Context) error {
 	if no == "" || len(no) > 100 {
 		return fail(c, 400, "customer_no is required")
 	}
-	fresh, err := h.Svc.RetryWithNumber(c.Context(), t, no, readProvider(t))
+	fresh, err := h.Svc.RetryWithNumber(c.Context(), t, no)
 	if ce, ok := toko.IsCheckoutError(err); ok {
 		return fail(c, ce.Status, ce.Message)
 	} else if err != nil {
@@ -616,8 +616,6 @@ func (h TokoAPI) RetryWithNumber(c *web.Context) error {
 	}
 	return c.JSON(200, web.Map{"message": "Nomor tujuan diperbarui, transaksi akan diproses ulang", "data": txMap(fresh)})
 }
-
-func readProvider(t models.Transaction) string { return t.Provider }
 
 // retryCheck memeriksa hak dan status sebelum proses ulang. status 0 = boleh.
 func (h TokoAPI) retryCheck(c *web.Context, orderID string) (models.Transaction, int, string) {

@@ -113,6 +113,19 @@ func samarkan(t models.Transaction, msg string) string {
 	return msg
 }
 
+// setBelumSukses mengubah pesanan kecuali yang sudah sukses, sehingga kabar
+// pending atau gagal yang datang belakangan tidak membalikkan hasilnya.
+func (s *Service) setBelumSukses(ctx context.Context, id int64, vals map[string]any) (bool, error) {
+	n, err := s.Transactions().Where("id", id).
+		WhereRaw("digiflazz_status IS NULL OR digiflazz_status NOT IN (?, ?)", "success", "Sukses").
+		Update(ctx, vals)
+	return n > 0, err
+}
+
+func sukses(t models.Transaction) bool {
+	return t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses"
+}
+
 // Done memberi tahu apakah status pengiriman sudah akhir.
 func Done(digiflazzStatus string) bool {
 	switch digiflazzStatus {
@@ -202,7 +215,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 			var re *retryErr
 			if errors.As(err, &re) {
 				if re.code == "INSUFF" {
-					if ok, ferr := s.pindahCadangan(ctx, id, re.msg, false); ok || ferr != nil {
+					if ok, ferr := s.pindahCadangan(ctx, id, providerVIP, re.msg, false); ok || ferr != nil {
 						return ferr
 					}
 				}
@@ -245,12 +258,17 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 	if err := s.set(ctx, id, vals); err != nil {
 		return err
 	}
+	// Callback bisa mendahului jawaban ini: pesanan yang sudah selesai atau
+	// sudah dialihkan tidak disentuh lagi.
+	if cur, err := s.Load(ctx, id); err != nil || providerDari(cur) != providerVIP || Done(cur.DigiflazzStatus) {
+		return err
+	}
 	if !res.Result {
 		msg := res.Message
 		if msg == "" {
 			msg = "Pesanan ditolak VipReseller"
 		}
-		if ok, err := s.pindahCadangan(ctx, id, msg, false); ok || err != nil {
+		if ok, err := s.pindahCadangan(ctx, id, providerVIP, msg, false); ok || err != nil {
 			return err
 		}
 		return s.handleFailed(ctx, id, "VIP_FAILED", msg)
@@ -271,7 +289,7 @@ func (s *Service) ProcessTopup(ctx context.Context, id int64) error {
 		if msg == "" {
 			msg = "Terjadi kesalahan saat diproses"
 		}
-		if ok, err := s.pindahCadangan(ctx, id, msg, true); ok || err != nil {
+		if ok, err := s.pindahCadangan(ctx, id, providerVIP, msg, true); ok || err != nil {
 			return err
 		}
 		return s.handleFailed(ctx, id, "VIP_ERR", msg)
@@ -418,7 +436,7 @@ func nullable(s string) any {
 // callback atau cek status. Jadwal retry dikosongkan supaya pesanan tidak
 // dikirim ulang.
 func (s *Service) handlePending(ctx context.Context, id int64, msg string) error {
-	err := s.set(ctx, id, map[string]any{
+	_, err := s.setBelumSukses(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": TruncateStatusMessage(msg),
 		"last_error_code": CodeVIPPending, "next_retry_at": nil,
 	})
@@ -430,7 +448,7 @@ func (s *Service) handlePending(ctx context.Context, id int64, msg string) error
 // diberi tahu lewat WA dan Telegram. Tidak dijadwalkan ulang otomatis.
 func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) error {
 	t, err := s.Load(ctx, id)
-	if err != nil {
+	if err != nil || sukses(t) {
 		return err
 	}
 	if t.SaldoDebitedAt != nil {
@@ -438,12 +456,12 @@ func (s *Service) handleFailed(ctx context.Context, id int64, rc, msg string) er
 			s.Log.Error("[JOB] gagal mengembalikan saldo", "order", t.OrderID, "error", err)
 		}
 	}
-	if err := s.set(ctx, id, map[string]any{
+	if ok, err := s.setBelumSukses(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": TruncateStatusMessage(msg),
 		"last_error_code": TruncateErrorCode(rc), "next_retry_at": nil,
 		// minimal 1 percobaan gagal, supaya tetap tampil di Monitor Provider
 		"retry_count": max(t.RetryCount, 1),
-	}); err != nil {
+	}); err != nil || !ok {
 		return err
 	}
 	s.Log.Warn("[JOB] topup gagal (pembeli tetap melihat pending)", "order", t.OrderID, "rc", rc, "alasan", samarkan(t, msg))
@@ -484,10 +502,10 @@ func (s *Service) handleCheck(ctx context.Context, id int64, why string) error {
 	if err := s.tandaiRagu(ctx, id); err != nil {
 		return err
 	}
-	if err := s.set(ctx, id, map[string]any{
+	if ok, err := s.setBelumSukses(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "status_message": msgCheck,
 		"last_error_code": CodeVIPCheck, "next_retry_at": nil,
-	}); err != nil {
+	}); err != nil || !ok {
 		return err
 	}
 	t, err := s.Load(ctx, id)
@@ -528,16 +546,20 @@ func (s *Service) checkInterrupted(ctx context.Context) error {
 // dianggap gagal (handleFailed).
 func (s *Service) handleError(ctx context.Context, id int64, code, msg string) error {
 	t, err := s.Load(ctx, id)
-	if err != nil {
+	if err != nil || sukses(t) {
 		return err
 	}
 	retry := t.RetryCount
+	// Kiriman AidiPay yang pernah tak terjawab tidak boleh dianggap gagal.
+	if retry+1 >= MaxRetries && t.Provider == ProviderAidiPay && deref(t.ProviderFallback) == fallbackUnsure {
+		return s.handleCheck(ctx, id, msg)
+	}
 	wait := Backoff[min(retry, len(Backoff)-1)]
 	at := s.Now().UTC().Add(time.Duration(wait) * time.Second)
-	if err := s.set(ctx, id, map[string]any{
+	if ok, err := s.setBelumSukses(ctx, id, map[string]any{
 		"digiflazz_status": "pending", "last_error_code": TruncateErrorCode(code),
 		"status_message": TruncateStatusMessage(msg), "retry_count": retry + 1, "next_retry_at": at,
-	}); err != nil {
+	}); err != nil || !ok {
 		return err
 	}
 	if retry+1 >= MaxRetries {
@@ -573,7 +595,19 @@ func (s *Service) recordPartial(ctx context.Context, id int64, status string, co
 // ke transaksi: success, waiting/pending/processing (termasuk partial
 // Sosmed) dan error. Transaksi yang sudah sukses tidak diubah lagi.
 func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction, d vip.OrderData) error {
-	if t.DigiflazzStatus == "success" || t.DigiflazzStatus == "Sukses" {
+	// t bisa sudah basi (callback dan cek status berjalan bersamaan).
+	cur, err := s.Load(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	if providerDari(cur) != providerVIP || (t.ProviderTrxID != nil && deref(cur.ProviderTrxID) != *t.ProviderTrxID) {
+		if d.Status == "success" {
+			s.laporGanda(cur, "VIP-Reseller")
+		}
+		return nil
+	}
+	t = cur
+	if sukses(t) {
 		return nil
 	}
 	// Ditetapkan gagal atau batal (misalnya oleh admin): jangan dihidupkan
@@ -603,12 +637,20 @@ func (s *Service) ApplyProviderStatus(ctx context.Context, t models.Transaction,
 		if note == "" {
 			note = "Terjadi kesalahan saat diproses"
 		}
-		if ok, err := s.pindahCadangan(ctx, t.ID, note, true); ok || err != nil {
+		if ok, err := s.pindahCadangan(ctx, t.ID, providerVIP, note, true); ok || err != nil {
 			return err
 		}
 		return s.handleFailed(ctx, t.ID, "VIP_ERR", note)
 	}
 	return nil
+}
+
+// laporGanda memberi tahu admin bahwa provider yang sudah ditinggalkan
+// melaporkan sukses: pembeli mungkin terisi dua kali.
+func (s *Service) laporGanda(t models.Transaction, dari string) {
+	msg := dari + " melaporkan sukses untuk pesanan yang sudah dialihkan atau dikirim ulang. Cek riwayat kedua provider, pembeli mungkin terisi dua kali."
+	s.Log.Error("[CADANGAN] "+msg, "order", t.OrderID)
+	s.notifyAdmin(t, "GANDA", msg, "RC GANDA: "+msg)
 }
 
 // RunDueRetries memproses transaksi lunas yang jadwal retry-nya sudah

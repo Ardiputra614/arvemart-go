@@ -151,7 +151,7 @@ var (
 // terkirim) dan alasannya menyebut nomor atau isian tujuan yang keliru.
 // Tanpa alasan, atau alasan yang tidak jelas, cukup ke admin.
 func AsksBuyer(rc, msg string) bool {
-	if rc != "VIP_FAILED" && rc != "VIP_ERR" {
+	if rc != "VIP_FAILED" && rc != "VIP_ERR" && rc != "AP_FAILED" {
 		return false
 	}
 	m := strings.ToLower(msg)

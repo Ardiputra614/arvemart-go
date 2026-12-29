@@ -16,7 +16,8 @@ import (
 // editableCodes adalah last_error_code yang memastikan hal itu. VIP_FAILED:
 // order ditolak; VIP_ERR: VIP menjawab gagal; VIP_ERROR, INSUFF, NOPROF dan
 // CUTOFF: belum dikirim; 54 dan 02: kode gagal dari data lama.
-var editableCodes = []string{"VIP_FAILED", "VIP_ERR", "VIP_ERROR", "INSUFF", "NOPROF", "CUTOFF", "54", "02"}
+// AP_FAILED: AidiPay menolak atau menjawab gagal.
+var editableCodes = []string{"VIP_FAILED", "VIP_ERR", "VIP_ERROR", "INSUFF", "NOPROF", "CUTOFF", codeAPFailed, "54", "02"}
 
 func conflict(msg string) error { return &CheckoutError{Status: http.StatusConflict, Message: msg} }
 
@@ -50,6 +51,8 @@ func EditBlock(t models.Transaction) string {
 		return "Transaksi sudah ditandai gagal"
 	case t.PartialRemain != nil && *t.PartialRemain < max(t.Quantity, 1):
 		return "Pesanan sudah terisi sebagian"
+	case t.Provider == ProviderAidiPay && code != codeAPFailed && deref(t.ProviderFallback) == fallbackUnsure:
+		return "Jawaban AidiPay sebelumnya belum diketahui. Cek riwayat di AidiPay dulu."
 	// Harga pascabayar adalah tagihan milik nomor yang dicek saat checkout.
 	case strings.EqualFold(deref(t.ProductType), "postpaid"):
 		return "Tagihan pascabayar terikat ke nomor ini. Kalau nomornya salah, kembalikan uang pembeli dan buat pesanan baru."
@@ -61,15 +64,10 @@ func EditBlock(t models.Transaction) string {
 // atau tidaknya diperiksa ulang sambil memegang transaksi, jadi ketukan ganda
 // atau job yang sedang berjalan tidak membuat pesanan terkirim dua kali. Saldo
 // yang sudah dikembalikan dipotong lagi oleh ProcessTopup.
-func (s *Service) RetryWithNumber(ctx context.Context, t models.Transaction, customerNo, provider string) (models.Transaction, error) {
-	if provider == "" || provider == "digiflazz" {
-		provider = "vipreseller"
-	}
-	// Kode produk AidiPay hanya dikenal AidiPay.
-	if t.Provider == ProviderAidiPay {
-		provider = ProviderAidiPay
-	}
-	fresh, err := s.replaceNumber(ctx, t.ID, strings.TrimSpace(customerNo), provider)
+func (s *Service) RetryWithNumber(ctx context.Context, t models.Transaction, customerNo string) (models.Transaction, error) {
+	// Kode produk hanya dikenal provider pesanannya, jadi provider tidak
+	// pernah diganti di sini.
+	fresh, err := s.replaceNumber(ctx, t.ID, strings.TrimSpace(customerNo))
 	if err != nil {
 		return fresh, err
 	}
@@ -78,7 +76,7 @@ func (s *Service) RetryWithNumber(ctx context.Context, t models.Transaction, cus
 	return fresh, nil
 }
 
-func (s *Service) replaceNumber(ctx context.Context, id int64, customerNo, provider string) (models.Transaction, error) {
+func (s *Service) replaceNumber(ctx context.Context, id int64, customerNo string) (models.Transaction, error) {
 	if !s.claim(ctx, id) {
 		return models.Transaction{}, ErrBusy
 	}
@@ -97,7 +95,7 @@ func (s *Service) replaceNumber(ctx context.Context, id int64, customerNo, provi
 	// provider_trx_id lama dikosongkan supaya callback percobaan sebelumnya
 	// tidak mengubah percobaan baru.
 	if err := s.set(ctx, id, map[string]any{
-		"customer_no": customerNo, "provider_trx_id": nil, "provider": provider,
+		"customer_no": customerNo, "provider_trx_id": nil, "provider": providerDari(t),
 		"digiflazz_status": "processing", "retry_count": 0, "next_retry_at": s.Now().UTC().Add(SafetyRetry),
 		"last_error_code": nil, "status_message": "Data diperbarui, memproses ulang...",
 	}); err != nil {
