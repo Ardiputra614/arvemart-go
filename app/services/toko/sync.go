@@ -511,6 +511,12 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 		if isi {
 			changes[old.ID]["description"] = *p.Description
 		}
+		// Saldo dompet AidiPay yang dulu tersimpan sebagai game masuk nonaktif
+		// otomatis; aktifkan sekali saat dibetulkan menjadi e-money.
+		if p.Provider == ProviderAidiPay && old.ProductType == SyncGameFeature && old.Category == "Game" &&
+			p.ProductType == SyncPrepaid {
+			changes[old.ID]["is_active"] = true
+		}
 	}
 	if _, err := database.For[models.Product](s.DB).UpdateMany(ctx, changes); err != nil {
 		return err

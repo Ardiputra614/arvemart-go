@@ -38,6 +38,8 @@ type fakeAidiPay struct {
 	bill   float64
 
 	inquiries int
+	// catalog ditambahkan ke daftar produk PPOB.
+	catalog []map[string]any
 }
 
 func newFakeAidiPay(t *testing.T) *fakeAidiPay {
@@ -88,14 +90,14 @@ func newFakeAidiPay(t *testing.T) *fakeAidiPay {
 				{"code": "BANK_BRI", "name": "BRI Virtual Account", "fee_admin": 4250, "fee_type": "amount", "health": 1, "master_active": 1, "project_active": 1},
 			}})
 		case "/v1.0/ppob/products":
-			out(map[string]any{"status": "success", "data": []map[string]any{
+			out(map[string]any{"status": "success", "data": append([]map[string]any{
 				{"provider_code": "TSEL10", "category": "PULSA", "operator": "TELKOMSEL", "name": "Telkomsel Pulsa 10.000", "billing_mode": "markup", "harga_jual": 10250, "status": "normal", "is_active": true},
 				{"provider_code": "PLN", "category": "PLN_PASCA", "name": "PLN Pascabayar", "billing_mode": "charge", "harga_jual": 0, "is_active": true},
 				{"provider_code": "PLN20", "category": "PLN_PRA", "operator": "PLN", "name": "Token PLN 20.000", "billing_mode": "charge", "nominal": 20000, "harga_jual": 21050, "status": "normal", "is_active": true},
 				{"provider_code": "ML86", "category": "GAME", "operator": "MOBILE LEGENDS", "name": "Mobile Legends 86 Diamonds", "billing_mode": "markup", "harga_jual": 20000, "status": "normal", "is_active": true},
 				{"provider_code": "PDAMSBY", "category": "PDAM", "operator": "PDAM", "name": "Cek Tagihan PDAM Surabaya", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
 				{"provider_code": "BPJSKES", "category": "PPOB", "operator": "BPJS", "name": "BPJS Kesehatan", "billing_mode": "charge", "harga_jual": 0, "status": "normal", "is_active": true},
-			}})
+			}, f.catalog...)})
 		case "/v1.0/ppob/pln-token":
 			out(map[string]any{"status": "success", "data": map[string]any{"items": []map[string]any{{"product_code": "PLN20", "bill_amount": 20000}}}})
 		case "/v1.0/ppob/inquiry":
