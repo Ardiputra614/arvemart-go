@@ -69,6 +69,7 @@ func aplikasiRoutes(g *router.Router, a *admin.Admin) {
 	g.Post("/produk/sync", j(a.Op("syncProducts")))
 	g.Post("/produk/{id}/aktif", j(a.Op("appToggleProduct")))
 	g.Post("/saldo/sync", j(a.Op("syncSaldoVIP")))
+	g.Post("/saldo/sync-aidipay", j(a.Op("syncSaldoAidiPay")))
 
 	// Blog: baca, setujui (status), tulis, ubah dan hapus artikel dan cerita.
 	g.Get("/blog/kategori", a.API("listBlogCats"))

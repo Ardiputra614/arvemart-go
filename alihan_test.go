@@ -141,6 +141,8 @@ func TestGantiProviderManual(t *testing.T) {
 	makeAdmin(t, e, "admin@toko.id")
 	app := appClient(t, e, appToken(t, e, "admin@toko.id"))
 	url := "/api/app/transaksi/" + tr.OrderID + "/ganti-provider"
+	app.Get("/api/app/transaksi/"+tr.OrderID).AssertOK().AssertSee(`"switch_to":"AidiPay"`, `"provider":"vipreseller"`)
+	app.Get("/api/app/ringkasan").AssertOK().AssertSee(`"aidipay_aktif":false`)
 	app.JSON("POST", url, map[string]any{}).AssertStatus(400)
 	app.JSON("POST", url, map[string]any{"yakin": true, "password": "salah"}).AssertStatus(400)
 	if e.tx(t, tr.OrderID).Provider != "vipreseller" {
