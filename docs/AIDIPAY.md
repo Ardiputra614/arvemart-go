@@ -58,7 +58,7 @@ Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesana
 
 Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e-wallet dan game (bukan tagihan dan sosmed).
 
-**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
+**Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
 
 **Satu barang tampil sekali.** Produk AidiPay dengan operator dan nominal yang sama dengan produk VIP di layanan itu tidak ditampilkan terpisah, juga sebelum dipasangkan.
 

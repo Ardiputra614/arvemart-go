@@ -52,7 +52,7 @@ var kataUmum = []string{"pulsa", "reguler", "regular", "token", "pln", "listrik"
 var kataBeda = []string{"transfer", "data", "paket", "kuota", "internet", "voucher", "sms", "nelpon", "telepon", "masa",
 	"aktif", "game", "games", "driver", "tagihan", "pascabayar"}
 
-var potonganRe = regexp.MustCompile(`\d+(?:[.,]\d{3})*(?:(?:rb|ribu|k|jt|juta)\b)?|[a-z0-9]+`)
+var potonganRe = regexp.MustCompile(`\d+(?:[.,]\d{3})*(?:\s*(?:rb|ribu|k|jt|juta)\b)?|[a-z0-9]+`)
 
 // KunciBarang mengembalikan "operator|nominal" untuk produk yang boleh
 // dipasangkan: dua produk berkunci sama adalah barang yang sama.
@@ -83,12 +83,12 @@ func KunciBarang(p models.Product) (string, bool) {
 	return id + "|" + strconv.FormatInt(nominal, 10), true
 }
 
-// angka membaca "10.000", "10000", "10rb" atau "1jt".
+// angka membaca "10.000", "10000", "10rb", "10 K" atau "1jt".
 func angka(w string) (int64, bool) {
 	kali := int64(1)
 	for akhiran, k := range map[string]int64{"ribu": 1_000, "rb": 1_000, "k": 1_000, "juta": 1_000_000, "jt": 1_000_000} {
 		if v, ok := strings.CutSuffix(w, akhiran); ok {
-			w, kali = v, k
+			w, kali = strings.TrimSpace(v), k
 			break
 		}
 	}
