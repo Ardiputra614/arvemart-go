@@ -292,7 +292,7 @@ func hanyaTagihan(ps []models.Product) bool {
 }
 
 // pilihanTagihan adalah isi kolom cari di halaman tagihan, urut nama. Judulnya
-// "Wilayah" untuk PDAM dan "Layanan" untuk tagihan lain.
+// "Kabupaten/Kota" untuk PDAM dan "Layanan" untuk tagihan lain.
 func pilihanTagihan(ps []models.Product, groups []ProductGroup) ([]ProductView, string) {
 	var out []ProductView
 	for _, g := range groups {
@@ -302,7 +302,7 @@ func pilihanTagihan(ps []models.Product, groups []ProductGroup) ([]ProductView, 
 	if slices.ContainsFunc(ps, func(p models.Product) bool { return !strings.EqualFold(p.Category, "PDAM") }) {
 		return out, "Layanan"
 	}
-	return out, "Wilayah"
+	return out, "Kabupaten/Kota"
 }
 
 // servicePage merender halaman layanan (dan versi pascabayar).

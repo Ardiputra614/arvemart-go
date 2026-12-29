@@ -349,6 +349,26 @@ func TestAidiPayTagihan(t *testing.T) {
 		t.Fatalf("bayar tagihan: %d %v %+v", n, sent, tr)
 	}
 
+	// Lebih dari satu pilihan PDAM: ditampilkan dengan kolom cari kabupaten/kota.
+	air := models.Service{Name: "Air", Slug: "air", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor Pelanggan", IsActive: true}
+	if err := database.For[models.Service](db).Create(ctx, &air); err != nil {
+		t.Fatal(err)
+	}
+	kab := models.Product{ProductName: "PDAM Kabupaten Sidoarjo", Slug: "air", Category: "PDAM", Brand: "PDAM", Type: "Umum", ProductType: toko.SyncPostpaid,
+		SellerName: "AidiPay", BuyerSKUCode: "AP-PDAMSDA", BuyerProductStatus: true, SellerProductStatus: true, IsActive: true,
+		Provider: toko.ProviderAidiPay, StartCutOff: "00:00", EndCutOff: "00:00", Stock: "0"}
+	if err := database.For[models.Product](db).Create(ctx, &kab); err != nil {
+		t.Fatal(err)
+	}
+	mjk := kab
+	mjk.ID, mjk.ProductName, mjk.BuyerSKUCode = 0, "PDAM Kota Mojokerto", "AP-PDAMMJK"
+	if err := database.For[models.Product](db).Create(ctx, &mjk); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	c.Get("/air").AssertOK().AssertSee("Cari kabupaten/kota...", "PDAM Kabupaten Sidoarjo", "PDAM Kota Mojokerto").
+		AssertDontSee("data-region hidden", " checked>", "Pilih Nominal")
+
 	// Layanan yang isinya hanya tagihan: tanpa kartu produk, satu pilihan
 	// langsung terpilih dan kolom carinya disembunyikan.
 	bpjs := models.Service{Name: "BPJS", Slug: "bpjs", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor VA", IsActive: true}

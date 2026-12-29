@@ -345,7 +345,7 @@
       var miss = [];
       if (!accountOk()) miss.push(isPLN ? "nomor pelanggan" : "data akun");
       else if (isPLN && !plnName) miss.push("cek nomor PLN");
-      if (!p) miss.push(billOnly ? "wilayah atau layanan" : "nominal");
+      if (!p) miss.push(billOnly ? "kabupaten/kota atau layanan" : "nominal");
       else if (unchecked) miss.push("cek tagihan");
       if (!m) miss.push("metode pembayaran");
       if (!isPLN && nameInput && !nameInput.value.trim()) miss.push("nama");
@@ -477,7 +477,7 @@
       vInput.addEventListener("input", function () { if (discount) removeVoucher(); });
     }
 
-    // Halaman tagihan: kolom cari wilayah atau layanan sebagai ganti kartu.
+    // Halaman tagihan: kolom cari kabupaten/kota atau layanan sebagai ganti kartu.
     var rSearch = $("[data-region-search]", form), rList = $("[data-region-list]", form), rEmpty = $("[data-region-empty]", form);
     if (rSearch) {
       var rItems = $$("[data-region-item]", rList);

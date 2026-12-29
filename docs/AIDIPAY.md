@@ -42,11 +42,11 @@ Selain itu ikut tersinkron: e-wallet (kategori `E-Money`, hanya produk berharga 
 
 ### Tagihan (PDAM, BPJS, PLN pascabayar, Telkom, lainnya)
 
-Ikut tersinkron dengan kategori `PDAM`, `BPJS`, `PLN Pascabayar`, `Telkom` dan `Tagihan`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih wilayah atau layanan, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar.
+Ikut tersinkron dengan kategori `PDAM`, `BPJS`, `PLN Pascabayar`, `Telkom` dan `Tagihan`, tanpa harga tetap. Setelah dihubungkan ke layanan, pembeli memilih kabupaten/kota atau layanan, mengisi nomor pelanggan, menekan **Cek Tagihan**, lalu membayar.
 
 Halaman layanan yang isinya **hanya tagihan** tidak memakai kartu produk:
 
-- Ada kolom cari **Wilayah** (PDAM) atau **Layanan** (tagihan lain). Kalau pilihannya cuma satu (misalnya BPJS), langsung terpilih dan kolomnya disembunyikan.
+- Ada kolom cari **Kabupaten/Kota** (PDAM) atau **Layanan** (tagihan lain). Kalau pilihannya cuma satu (misalnya BPJS), langsung terpilih dan kolomnya disembunyikan.
 - Hasil cek menampilkan nama pelanggan yang disamarkan (`Bu** Sa*****`), periode, tagihan, admin dan total.
 - Layanan yang mencampur tagihan dengan produk isi ulang tetap memakai kartu produk.
 
