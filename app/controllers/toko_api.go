@@ -243,7 +243,11 @@ func (h TokoAPI) Service(c *web.Context) error {
 // slug layanan) yang aktif di provider dan di admin, termurah dulu, tanpa
 // nama ganda (normalized_name atau buyer_sku_code).
 func ServiceProducts(ctx context.Context, svc *toko.Service, slug string) ([]models.Product, error) {
-	return cachedata.Remember(ctx, "produk:"+slug, func() ([]models.Product, error) { return serviceProducts(ctx, svc, slug) })
+	key := "produk:" + slug
+	if toko.SedangUji(ctx) {
+		key = "produk-uji:" + slug
+	}
+	return cachedata.Remember(ctx, key, func() ([]models.Product, error) { return serviceProducts(ctx, svc, slug) })
 }
 
 func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]models.Product, error) {

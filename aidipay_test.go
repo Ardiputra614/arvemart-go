@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -499,6 +500,27 @@ func TestAidiPayGameNickname(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Zona belum diuji: nominal AidiPay tidak dijual ke pembeli.
+	c.Get("/" + s.svc.Slug).AssertOK().AssertDontSee("Mobile Legends 86 Diamonds")
+	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": g.ID, "product_name": g.ProductName,
+		"customer_no": "12345 (2000)", "payment_method_name": "x", "payment_method_id": s.va.ID, "wa_pembeli": "081234567890",
+		"customer_name": "Budi"}).AssertStatus(400).AssertSee("tidak tersedia")
+
+	// Admin mencoba satu pesanan lewat menu Topup, lalu menyalakannya.
+	admin, _ := adminClient(t, e)
+	admin.Get("/admin/services").AssertOK().AssertSee("AidiPay ditahan: zona belum diuji")
+	admin.Get("/admin/topup/" + s.svc.Slug).AssertOK().AssertSee("Mobile Legends 86 Diamonds")
+	admin.Post("/admin/topup/"+s.svc.Slug, arvestest.Form{"field1": "123", "field2": "456", "product_id": fmt.Sprint(g.ID),
+		"customer_name": "Uji", "agree": "1"})
+	ap.mu.Lock()
+	if len(ap.topups) != 1 || ap.topups[0]["customer_no"] != "123456" || ap.topups[0]["product_code"] != "ML86" {
+		ap.mu.Unlock()
+		t.Fatalf("uji admin: %v", ap.topups)
+	}
+	ap.mu.Unlock()
+	c.Get("/" + s.svc.Slug).AssertOK().AssertDontSee("Mobile Legends 86 Diamonds")
+	admin.Post(fmt.Sprintf("/admin/services/%d/aidipay-zona", s.svc.ID), arvestest.Form{"on": "1"}).AssertRedirect("/admin/services")
+
 	c.Get("/"+s.svc.Slug).AssertOK().AssertSee("Mobile Legends 86 Diamonds", `data-nick="mobile-legends"`)
 	c.JSON("POST", "/api/cek-nickname", map[string]any{"service": s.svc.Slug, "target": "12345", "zone": "2000"}).
 		AssertOK().AssertSee(`"success":true`, "nickname")
@@ -509,7 +531,7 @@ func TestAidiPayGameNickname(t *testing.T) {
 	e.apCallback(t, "/v1.0/transfer-va/payment", vaNotice(e.tx(t, id), id), apSecret).AssertOK()
 	ap.mu.Lock()
 	defer ap.mu.Unlock()
-	if len(ap.topups) != 1 || ap.topups[0]["customer_no"] != "123452000" || ap.topups[0]["product_code"] != "ML86" || e.vip.orderCount() != 0 {
+	if len(ap.topups) != 2 || ap.topups[1]["customer_no"] != "123452000" || ap.topups[1]["product_code"] != "ML86" || e.vip.orderCount() != 0 {
 		t.Fatalf("topup game: %v", ap.topups)
 	}
 }

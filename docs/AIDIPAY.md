@@ -66,7 +66,12 @@ Game AidiPay tidak dipasangkan otomatis dengan VIP, jadi nominal yang sama bisa 
 
 **Saldo dan voucher di kategori GAME.** `SALDO GOJEK`, `SALDO DRIVER GOJEK`, `SALDO GRAB DRIVER`, `Saldo Maxim Customer`, `SALDO MAXIM DRIVER` dan `SALDO ETOLL BRIZZI` disimpan sebagai `E-Money` dengan brand masing-masing (driver dan customer terpisah, tanpa pasangan VIP). `VOUCHER GOOGLE PLAY` dan `Voucher Roblox` diberi brand voucher tanpa menebak region. Pembelian saldo dan voucher ini belum dicoba.
 
-**Format nomor tujuan game belum pasti.** Dokumentasi AidiPay tidak menjelaskan server/zona; untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk berzona dengan nominal kecil dulu.
+**Format nomor tujuan game belum pasti.** Dokumentasi AidiPay tidak menjelaskan server/zona; untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Karena itu nominal AidiPay untuk game berzona (Mobile Legends, Magic Chess, Genshin, dan layanan lain yang punya dua isian) **tidak dijual ke pembeli** dan tidak dipakai sebagai cadangan sampai kamu menyalakannya:
+1. Beli satu nominal kecil lewat menu **Topup** di admin (menu ini tetap menampilkan produk yang ditahan).
+2. Pastikan barangnya masuk ke akun dan server yang benar.
+3. Di Admin > Services, tekan **Nyalakan AidiPay** pada layanan itu. **Tahan AidiPay** membatalkannya.
+
+Cek satu kali per game; produk VIP tidak terpengaruh.
 
 **Saldo dompet di kategori GAME.** AidiPay menaruh sebagian isi saldo e-wallet di kategori `GAME` (misalnya `SALDO SHOPEE PAY 20K`). Sync mengenalinya dari nama (kata "saldo", nama dompet dan nominal saja) dan menyimpannya sebagai `E-Money`: margin E-Money, nomor tujuan nomor HP, dan dipasangkan dengan VIP. Baris yang dulu tersimpan sebagai game dibetulkan pada sync berikutnya; saklar Is Active-nya tidak diubah. Arti akhiran `H` pada kodenya (`SHOP20H`) tidak ada di dokumentasi, jadi coba satu transaksi kecil dulu.
 

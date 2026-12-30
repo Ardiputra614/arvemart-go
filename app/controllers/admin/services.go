@@ -161,6 +161,26 @@ func (a *Admin) unmergeService(c *web.Context, _ *Input) (Out, error) {
 	return Out{Message: "Dipisahkan lagi: " + strings.Join(names, ", ")}, nil
 }
 
+// aidipayZona: saklar "Nyalakan/Tahan AidiPay" untuk game berzona.
+func (a *Admin) aidipayZona(c *web.Context, in *Input) (Out, error) {
+	s, err := a.services().Where("id", idParam(c, "id")).First(c.Context())
+	if database.IsNotFound(err) {
+		return Out{}, notFound("Service tidak ditemukan")
+	}
+	if err != nil {
+		return Out{}, err
+	}
+	on := in.Str("on") == "1"
+	if _, err := a.services().Where("id", s.ID).Update(c.Context(), map[string]any{"aidipay_zona": on}); err != nil {
+		return Out{}, err
+	}
+	a.audit(c, AuditProductService, "service", s.ID, nil, map[string]any{"layanan": s.Name, "aidipay_zona": on}, nil)
+	if on {
+		return Out{Message: "Nominal AidiPay " + s.Name + " sekarang dijual"}, nil
+	}
+	return Out{Message: "Nominal AidiPay " + s.Name + " ditahan"}, nil
+}
+
 // servicePriority membaca isian prioritas tampil (0 sampai 9999).
 func servicePriority(in *Input, vals map[string]any) *Err {
 	if !in.Has("display_priority") {
@@ -395,6 +415,16 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	// Layanan yang punya nominal game dari AidiPay (untuk saklar zona).
+	apRows, err := database.For[models.Product](a.App.DB).Select("slug").Where("product_type", toko.SyncGameFeature).
+		WhereRaw("provider = ? OR alt_provider = ?", toko.ProviderAidiPay, toko.ProviderAidiPay).Get(c.Context())
+	if err != nil {
+		return err
+	}
+	apGame := map[string]bool{}
+	for _, p := range apRows {
+		apGame[p.Slug] = true
+	}
 	status := c.Query("status")
 	plan, err := a.Svc.MergePlan(c.Context())
 	if err != nil {
@@ -438,6 +468,18 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 			format = "Dua input"
 		}
 		catName, _ := data[i]["category_name"].(string)
+		var zona []Action
+		if apGame[s.Slug] && toko.Berzona(s) {
+			url := "/admin/services/" + i64(s.ID) + "/aidipay-zona"
+			if s.AidiPayZona {
+				zona = []Action{{Label: "Tahan AidiPay", URL: url, Post: true, Tone: "plain", Fields: map[string]string{"on": "0"},
+					Confirm: "Berhenti menjual nominal AidiPay " + s.Name + " di toko?"}}
+			} else {
+				cell.Extra = append(cell.Extra, Badge{"AidiPay ditahan: zona belum diuji", "amber"})
+				zona = []Action{{Label: "Nyalakan AidiPay", URL: url, Post: true, Tone: "warn", Fields: map[string]string{"on": "1"},
+					Confirm: "Sudah ada satu pesanan uji AidiPay " + s.Name + " lewat menu Topup yang masuk ke akun yang benar? Sesudah dinyalakan, pembeli bisa membeli nominal AidiPay."}}
+			}
+		}
 		var unmerge []Action
 		if merged[s.ID] {
 			unmerge = []Action{{Label: "Pisahkan lagi", URL: "/admin/services/" + i64(s.ID) + "/unmerge", Post: true, Tone: "plain",
@@ -449,7 +491,7 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 				{Label: fmt.Sprintf("Produk (%d)", counts[s.Slug]), URL: "/admin/services/" + i64(s.ID) + "/products", Tone: "dark"},
 				{Label: "Edit", URL: editURL("/admin/services", s.ID), Tone: "warn"},
 				{Label: "Delete", URL: "/admin/services/" + i64(s.ID) + "/delete", Post: true, Tone: "danger", Confirm: "Hapus service " + s.Name + "?"},
-			}, unmerge...),
+			}, append(zona, unmerge...)...),
 		})
 	}
 	if len(plan.Groups) > 0 {
