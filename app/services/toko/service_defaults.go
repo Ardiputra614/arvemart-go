@@ -91,7 +91,7 @@ var (
 	operators = []string{"telkomsel", "simpati", "kartu-as", "loop", "by-u", "byu", "indosat", "im3", "ooredoo", "mentari",
 		"xl", "axis", "tri", "three", "smartfren"}
 	wallets = []string{"dana", "ovo", "gopay", "go-pay", "shopeepay", "shopee-pay", "linkaja", "link-aja", "isaku", "i-saku",
-		"sakuku", "doku", "astrapay", "astra-pay", "grab", "maxim", "e-money", "emoney", "money", "e-wallet", "ewallet", "wallet", "saldo",
+		"sakuku", "doku", "astrapay", "astra-pay", "gojek", "grab", "maxim", "e-money", "emoney", "money", "e-wallet", "ewallet", "wallet", "saldo",
 		"brizzi", "flazz", "e-toll", "tapcash"}
 	gameWords = []string{"game", "games", "diamond", "diamonds", "uc", "voucher-game", "garena", "steam", "razer", "unipin"}
 	dataWords = []string{"data", "internet", "kuota", "paket"}

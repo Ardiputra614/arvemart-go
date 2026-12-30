@@ -69,6 +69,7 @@ func TestProviderNonaktif(t *testing.T) {
 			"payment_method_name": "x", "payment_method_id": s.va.ID, "wa_pembeli": "081234567890", "customer_name": "Budi"}
 	}
 	c := pembeli(t, e)
+	cachedata.Bust() // data dibuat langsung di database, bukan lewat admin
 	if got := tampil(); got != "SP20" {
 		t.Fatal(got)
 	}

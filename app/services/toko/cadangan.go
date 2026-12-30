@@ -66,14 +66,13 @@ func (s *Service) ProviderMati(ctx context.Context, name string) bool {
 }
 
 // Dijual menyaring produk yang masih bisa dikirim lewat provider yang aktif:
-// providernya sendiri, atau pasangannya.
+// providernya sendiri, atau pasangannya (lihat juga zona.go).
 func (s *Service) Dijual(ctx context.Context, rows []models.Product) []models.Product {
-	if _, off := s.menuProvider(ctx); !off[providerVIP] && !off[ProviderAidiPay] {
-		return rows
-	}
+	_, off := s.menuProvider(ctx)
+	z := s.zona(ctx)
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
-		if len(s.ruteProduk(ctx, p, 1, float64(p.SellingPrice))) > 0 {
+		if s.bisaDikirim(ctx, p, off, z) {
 			out = append(out, p)
 		}
 	}
@@ -87,7 +86,9 @@ func (s *Service) Dijual(ctx context.Context, rows []models.Product) []models.Pr
 func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, selling float64) []rute {
 	routes := s.semuaRute(ctx, p, qty, selling)
 	_, off := s.menuProvider(ctx)
-	return slices.DeleteFunc(routes, func(r rute) bool { return off[r.Provider] })
+	// Admin yang menguji memilih produk AidiPay-nya sendiri.
+	tahan := s.zona(ctx).ditahan(p) && !(SedangUji(ctx) && p.Provider == ProviderAidiPay)
+	return slices.DeleteFunc(routes, func(r rute) bool { return off[r.Provider] || tahan && r.Provider == ProviderAidiPay })
 }
 
 // semuaRute adalah ruteProduk sebelum provider yang dimatikan dibuang.

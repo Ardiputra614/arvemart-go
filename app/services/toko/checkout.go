@@ -412,6 +412,8 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64, harga
 	if b.Str("product_name") == "" || b.Str("customer_no") == "" {
 		return models.Transaction{}, bad("Invalid request")
 	}
+	// Topup admin dipakai untuk menguji AidiPay berzona (zona.go).
+	ctx = UjiAdmin(ctx)
 	if b.Str("payment_method_name") == "" {
 		b["payment_method_name"] = "CASH"
 	}

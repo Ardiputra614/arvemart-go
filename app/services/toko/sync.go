@@ -546,7 +546,8 @@ func (s *Service) saveProducts(ctx context.Context, t string, fresh []models.Pro
 // kelompok menyatukan produk sejenis: tipe katalog, kategori, brand dan jenis.
 // Kosong bila terlalu umum untuk ditebak layanannya.
 func kelompok(p models.Product) string {
-	if (p.Category == "" || p.Category == "Umum") && (p.Brand == "" || p.Brand == "-") {
+	if (p.Category == "" || p.Category == "Umum") && (p.Brand == "" || p.Brand == "-") ||
+		p.ProductType == SyncGameFeature && brandGameUmum(p.Brand) {
 		return ""
 	}
 	return strings.Join([]string{p.ProductType, p.Category, p.Brand, p.Type}, "\x00")

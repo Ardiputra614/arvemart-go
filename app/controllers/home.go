@@ -14,6 +14,7 @@ import (
 
 	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
+	"arvemart-go/app/services/toko"
 )
 
 // HomeController menampilkan beranda: banner, layanan populer, kategori dan
@@ -67,7 +68,7 @@ func (h HomeController) Index(c *web.Context) error {
 	data := web.Map{"Categories": cats, "Selected": int64(0), "SelectedName": "Layanan", "Services": []ServiceCard{},
 		"HasMore": false, "NextPage": 2, "Query": "", "Results": []ServiceCard{}}
 	if q := strings.TrimSpace(c.Query("q")); q != "" {
-		rows, err := SearchServices(ctx, q)
+		rows, err := SearchServices(ctx, toko.Of(h.App), q)
 		if err != nil {
 			return err
 		}
@@ -96,7 +97,11 @@ func (h HomeController) Index(c *web.Context) error {
 			Cards []ServiceCard
 		}
 		d, err := cachedata.Remember(ctx, "beranda:"+strconv.FormatInt(sel.ID, 10)+":"+strconv.Itoa(page), func() (daftar, error) {
-			q := activeServices().Where("category_id", sel.ID)
+			q, err := shownServices(ctx, toko.Of(h.App))
+			if err != nil {
+				return daftar{}, err
+			}
+			q = q.Where("category_id", sel.ID)
 			total, err := q.Count(ctx)
 			if err != nil {
 				return daftar{}, err
@@ -116,7 +121,7 @@ func (h HomeController) Index(c *web.Context) error {
 		data["NextPage"] = page + 1
 	}
 	popular, err := cachedata.Remember(ctx, "beranda:populer", func() ([]ServiceCard, error) {
-		rows, err := PopularServices(ctx)
+		rows, err := PopularServices(ctx, toko.Of(h.App))
 		return cardsFor(ctx, rows), err
 	})
 	if err != nil {
@@ -168,12 +173,14 @@ func RegisterSitemap(src SitemapSource) {
 	sitemapMu.Unlock()
 }
 
-func init() { RegisterSitemap(serviceSitemap) }
-
-// serviceSitemap berisi halaman layanan aktif (/{slug} atau
+// serviceSitemap berisi halaman layanan yang tampil (/{slug} atau
 // /{slug}/pascabayar), /cek-transaksi dan /daftar-harga.
-func serviceSitemap(ctx context.Context, base string) ([]seo.URL, error) {
-	rows, err := activeServices().OrderBy("id").Get(ctx)
+func serviceSitemap(ctx context.Context, svc *toko.Service, base string) ([]seo.URL, error) {
+	q, err := shownServices(ctx, svc)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +207,11 @@ func (h HomeController) Sitemap(c *web.Context) error {
 	seo.Sitemap(func(r *http.Request) ([]seo.URL, error) {
 		base := h.App.Config.URL
 		urls := []seo.URL{{Loc: base + "/", ChangeFreq: "daily", Priority: "1.0"}}
+		services, err := serviceSitemap(r.Context(), toko.Of(h.App), base)
+		if err != nil {
+			return nil, err
+		}
+		urls = append(urls, services...)
 		sitemapMu.Lock()
 		srcs := append([]SitemapSource(nil), sitemapSources...)
 		sitemapMu.Unlock()

@@ -23,12 +23,16 @@ const (
 	statusKosong   = "Tidak tersedia" // dimatikan provider
 )
 
-// loadPriceList menyusun semua layanan aktif dengan dua query (layanan dan
-// produk). Aturannya sama dengan halaman layanan (batas harga modal, nama
+// loadPriceList menyusun semua layanan yang tampil dengan layanan dan
+// produknya. Aturannya sama dengan halaman layanan (batas harga modal, nama
 // kembar), ditambah produk yang sedang dimatikan provider supaya statusnya
 // terlihat. Produk yang dinonaktifkan admin tidak ikut.
 func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) {
-	svcs, err := activeServices().OrderBy("-display_priority").OrderBy("name").Get(ctx)
+	q, err := shownServices(ctx, svc)
+	if err != nil {
+		return nil, err
+	}
+	svcs, err := q.OrderBy("-display_priority").OrderBy("name").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
