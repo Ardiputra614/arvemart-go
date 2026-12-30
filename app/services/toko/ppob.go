@@ -200,6 +200,11 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 			// Aktif seperti produk lain: dijual atau tidak mengikuti status di
 			// AidiPay. Saklar Is Active milik admin, tidak ditimpa sync.
 			p.ProductType = SyncGameFeature
+			if brandGameUmum(operator) {
+				if g, ok := gameDariNama(name); ok {
+					p.Brand = g
+				}
+			}
 			games = append(games, p)
 			continue
 		}
@@ -230,6 +235,10 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 	if err := s.RefreshProviderCategories(ctx, ProviderAidiPay, counts); err != nil {
 		s.Log.Warn("[SYNC] gagal update provider_categories", "error", err)
 	}
+	linked, unknown, err := s.hubungkanGameAidiPay(ctx, rules)
+	if err != nil {
+		s.Log.Warn("[SYNC] gagal memasukkan game AidiPay ke layanan", "error", err)
+	}
 	paired, err := s.PasangkanProvider(ctx)
 	if err != nil {
 		s.Log.Warn("[SYNC] gagal memasangkan produk VIP dan AidiPay", "error", err)
@@ -238,6 +247,12 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 		res.Data.Inserted, res.Data.Updated, res.Data.Skipped, time.Since(started).Milliseconds())
 	if paired > 0 {
 		msg += fmt.Sprintf(", %d produk dipasangkan dengan cadangan", paired)
+	}
+	if linked > 0 {
+		msg += fmt.Sprintf(", %d produk game masuk layanan", linked)
+	}
+	if unknown > 0 {
+		msg += fmt.Sprintf(", %d produk game belum dikenali (masukkan lewat tombol Produk di layanan)", unknown)
 	}
 	return done(true, msg)
 }

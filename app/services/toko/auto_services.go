@@ -174,7 +174,8 @@ func serviceName(p models.Product) string {
 			name, _, _ = strings.Cut(name, " ")
 		}
 	}
-	if generic(name) {
+	// "GAME" dari AidiPay bukan nama game: jangan jadi layanan campuran.
+	if generic(name) || p.ProductType == SyncGameFeature && brandGameUmum(name) {
 		return ""
 	}
 	if g, ok := findGame(name); ok && g.name != "" {
