@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -417,8 +418,9 @@ func TestAdminTopupHargaCustom(t *testing.T) {
 		t.Fatalf("transaksi = %+v", tr)
 	}
 	log, err := database.For[models.AuditLog](e.app.DB).Where("action", "transaction.create_cash").First(context.Background())
-	if err != nil || !strings.Contains(deref(log.NewData), `"selling_price":25000`) || !strings.Contains(deref(log.NewData), `"custom_price":true`) {
-		t.Fatalf("audit = %+v %v", log, err)
+	var isi map[string]any // Postgres menulis ulang JSON, jadi dibaca, bukan dicocokkan teksnya.
+	if err != nil || json.Unmarshal([]byte(deref(log.NewData)), &isi) != nil || isi["selling_price"] != float64(25000) || isi["custom_price"] != true {
+		t.Fatalf("audit = %s %v", deref(log.NewData), err)
 	}
 
 	// Lewat API toko (cash superadmin) custom_price diabaikan.
