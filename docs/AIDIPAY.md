@@ -56,9 +56,11 @@ Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). 
 
 ### Game
 
-Produk kategori `GAME` tersinkron sebagai **nonaktif**. Dokumentasi AidiPay menyebutnya voucher game dengan format `user_id / kode game` tanpa menjelaskan server/zona, jadi belum pasti produk mana yang top up langsung. Untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk dulu di sandbox atau dengan nominal kecil, baru aktifkan di Admin > Product. Game VIP Reseller tetap jalan.
+Produk kategori `GAME` tersinkron **aktif**, sama seperti produk AidiPay lain: dijual atau tidak mengikuti status di AidiPay (`is_active` dan `status`). Saklar **Is Active** di Admin > Product tetap milikmu dan tidak ditimpa sync. Game yang dulu masuk nonaktif diaktifkan sekali oleh migrasi, kecuali yang saklarnya pernah diubah lewat aplikasi admin (yang dimatikan lewat web tidak tercatat, jadi ikut aktif: matikan lagi bila perlu). Produk baru tampil di toko bila slug-nya punya layanan.
 
-**Saldo dompet di kategori GAME.** AidiPay menaruh sebagian isi saldo e-wallet di kategori `GAME` (misalnya `SALDO SHOPEE PAY 20K`). Sync mengenalinya dari nama (kata "saldo", nama dompet dan nominal saja) dan menyimpannya sebagai `E-Money`: margin E-Money, nomor tujuan nomor HP, dan dipasangkan dengan VIP. Baris yang dulu tersimpan sebagai game dibetulkan dan diaktifkan pada sync berikutnya. Arti akhiran `H` pada kodenya (`SHOP20H`) tidak ada di dokumentasi, jadi coba satu transaksi kecil dulu.
+**Format nomor tujuan game belum pasti.** Dokumentasi AidiPay tidak menjelaskan server/zona; untuk produk berzona, ID dan zona dikirim disambung (mis. `123456782685`). Coba satu produk berzona dengan nominal kecil dulu.
+
+**Saldo dompet di kategori GAME.** AidiPay menaruh sebagian isi saldo e-wallet di kategori `GAME` (misalnya `SALDO SHOPEE PAY 20K`). Sync mengenalinya dari nama (kata "saldo", nama dompet dan nominal saja) dan menyimpannya sebagai `E-Money`: margin E-Money, nomor tujuan nomor HP, dan dipasangkan dengan VIP. Baris yang dulu tersimpan sebagai game dibetulkan pada sync berikutnya; saklar Is Active-nya tidak diubah. Arti akhiran `H` pada kodenya (`SHOP20H`) tidak ada di dokumentasi, jadi coba satu transaksi kecil dulu.
 
 Cek nickname sebelum bayar tetap lewat VIP Reseller, juga untuk game yang dikirim lewat AidiPay: pengecekannya mengikuti nama layanan (Mobile Legends, Free Fire, PUBG Mobile, Valorant, Point Blank, Genshin Impact, Honkai Star Rail), jadi kunci VIP harus tetap terisi. Layanan berzona harus memakai dua isian.
 

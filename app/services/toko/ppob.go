@@ -197,9 +197,9 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 			continue
 		}
 		if cat == "Game" {
-			// Format nomor tujuan game belum dipastikan: masuk nonaktif,
-			// diaktifkan admin setelah dicoba. Pilihan admin tidak ditimpa.
-			p.ProductType, p.IsActive = SyncGameFeature, false
+			// Aktif seperti produk lain: dijual atau tidak mengikuti status di
+			// AidiPay. Saklar Is Active milik admin, tidak ditimpa sync.
+			p.ProductType = SyncGameFeature
 			games = append(games, p)
 			continue
 		}
