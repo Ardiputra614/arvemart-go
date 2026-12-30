@@ -143,6 +143,7 @@
               <div class="mr-3 ml-auto text-xs text-muted">{{.ProductCount}} produk</div>
             </div>
             <small class="err">{{error . "product_id"}}</small>
+            {{if and .SoldOut .Groups}}<div class="mb-4 text-center text-gray-400">Layanan ini sedang tidak tersedia</div>{{end}}
             {{if .Regions}}
             {{/* Beda wilayah: semua tampil berurutan dengan judul, bukan tab. */}}
             <nav class="mb-4 flex gap-2 overflow-x-auto" aria-label="Loncat ke wilayah">
@@ -173,7 +174,7 @@
             </div>
             {{end}}
             {{else}}
-            <div class="text-center text-gray-400">Tidak ada produk</div>
+            <div class="text-center text-gray-400">Layanan ini sedang tidak tersedia</div>
             {{end}}
             {{if .HasBill}}{{template "components/cek-tagihan" .BillClosed}}{{end}}
           </section>

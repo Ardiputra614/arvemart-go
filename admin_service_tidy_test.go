@@ -10,6 +10,7 @@ import (
 	"github.com/Ardiputra614/arves-go/arvestest"
 	"github.com/Ardiputra614/arves-go/database"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 )
 
@@ -178,6 +179,13 @@ func TestServiceDisplayPriority(t *testing.T) {
 	if err := database.For[models.Service](db).Create(ctx, &ff); err != nil {
 		t.Fatal(err)
 	}
+	// Layanan tanpa produk tidak tampil, jadi Free Fire diberi satu.
+	p := s.diamond
+	p.ID, p.BuyerSKUCode, p.ProductName, p.Slug, p.NormalizedName = 0, "FF5", "5 Diamonds", "free-fire", nil
+	if err := database.For[models.Product](db).Create(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
 	order := func() []string {
 		var out struct {
 			Data []map[string]any `json:"data"`

@@ -391,6 +391,10 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	ada, err := a.Svc.SlugBisaDibeli(c.Context())
+	if err != nil {
+		return err
+	}
 	status := c.Query("status")
 	plan, err := a.Svc.MergePlan(c.Context())
 	if err != nil {
@@ -425,6 +429,9 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 		}
 		if s.DisplayPriority > 0 {
 			cell.Extra = append(cell.Extra, Badge{"Prioritas " + itoa(s.DisplayPriority), "blue"})
+		}
+		if s.IsActive && !ada[s.Slug] {
+			cell.Extra = append(cell.Extra, Badge{"Tidak tampil: belum ada produk aktif", "red"})
 		}
 		format := "Satu input"
 		if s.CustomerNoFormat == "dua_input" {

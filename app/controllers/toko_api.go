@@ -86,16 +86,40 @@ func (h TokoAPI) Categories(c *web.Context) error {
 	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
 }
 
-// activeServices adalah layanan aktif.
-func activeServices() *database.Query[models.Service] {
-	return database.For[models.Service](database.Default()).Where("is_active", true)
+// shownServices adalah layanan yang tampil di daftar toko: aktif dan punya
+// sesuatu yang bisa dibeli (toko.SlugBisaDibeli).
+func shownServices(ctx context.Context, svc *toko.Service) (*database.Query[models.Service], error) {
+	ids, err := cachedata.Remember(ctx, "layanan:tampil", func() ([]any, error) {
+		ada, err := svc.SlugBisaDibeli(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := database.For[models.Service](database.Default()).Select("id", "slug").Where("is_active", true).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids := []any{}
+		for _, s := range rows {
+			if ada[s.Slug] {
+				ids = append(ids, s.ID)
+			}
+		}
+		return ids, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return database.For[models.Service](database.Default()).Where("is_active", true).WhereIn("id", ids...), nil
 }
 
 // Services: GET /api/services?page=&limit=&category_id=.
 func (h TokoAPI) Services(c *web.Context) error {
 	page := max(atoiDefault(c.Query("page"), 1), 1)
 	limit := min(max(atoiDefault(c.Query("limit"), 20), 1), 100)
-	q := activeServices()
+	q, err := shownServices(c.Context(), h.Svc)
+	if err != nil {
+		return c.JSON(500, web.Map{"message": "Gagal mengambil data"})
+	}
 	if id := strings.TrimSpace(c.Query("category_id")); id != "" {
 		q = q.Where("category_id", atoiDefault(id, 0))
 	}
@@ -116,9 +140,9 @@ func (h TokoAPI) Services(c *web.Context) error {
 	}})
 }
 
-// SearchServices mencari layanan aktif berdasarkan nama, slug atau nama
+// SearchServices mencari layanan yang tampil berdasarkan nama, slug atau nama
 // kategori (paling banyak 10).
-func SearchServices(ctx context.Context, text string) ([]map[string]any, error) {
+func SearchServices(ctx context.Context, svc *toko.Service, text string) ([]map[string]any, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return []map[string]any{}, nil
@@ -127,8 +151,12 @@ func SearchServices(ctx context.Context, text string) ([]map[string]any, error) 
 		text = text[:100]
 	}
 	like := "%" + database.EscapeLike(strings.ToLower(text)) + "%"
-	q := activeServices().WhereRaw("LOWER(name) LIKE ? ESCAPE '!' OR LOWER(slug) LIKE ? ESCAPE '!' OR category_id IN "+
-		"(SELECT id FROM categories WHERE LOWER(name) LIKE ? ESCAPE '!' AND deleted_at IS NULL)", like, like, like)
+	q, err := shownServices(ctx, svc)
+	if err != nil {
+		return nil, err
+	}
+	q = q.WhereRaw("(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(slug) LIKE ? ESCAPE '!' OR category_id IN "+
+		"(SELECT id FROM categories WHERE LOWER(name) LIKE ? ESCAPE '!' AND deleted_at IS NULL))", like, like, like)
 	rows, err := q.OrderBy("name").Limit(10).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -152,7 +180,7 @@ func SearchServices(ctx context.Context, text string) ([]map[string]any, error) 
 
 // Search: GET /api/services/search?q=.
 func (h TokoAPI) Search(c *web.Context) error {
-	data, err := SearchServices(c.Context(), c.Query("q"))
+	data, err := SearchServices(c.Context(), h.Svc, c.Query("q"))
 	if err != nil {
 		return c.JSON(500, web.Map{"message": "Gagal mencari data: " + errMessage(c, err)})
 	}
@@ -160,15 +188,19 @@ func (h TokoAPI) Search(c *web.Context) error {
 }
 
 // PopularServices adalah 6 layanan populer dengan view terbanyak.
-func PopularServices(ctx context.Context) ([]models.Service, error) {
+func PopularServices(ctx context.Context, svc *toko.Service) ([]models.Service, error) {
 	return cachedata.Remember(ctx, "layanan:populer", func() ([]models.Service, error) {
-		return activeServices().Where("is_popular", true).OrderBy("-display_priority").OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
+		q, err := shownServices(ctx, svc)
+		if err != nil {
+			return nil, err
+		}
+		return q.Where("is_popular", true).OrderBy("-display_priority").OrderBy("-view_count").OrderBy("id").Limit(6).Get(ctx)
 	})
 }
 
 // Popular: GET /api/services/popular.
 func (h TokoAPI) Popular(c *web.Context) error {
-	rows, err := PopularServices(c.Context())
+	rows, err := PopularServices(c.Context(), h.Svc)
 	if err == nil {
 		var data []map[string]any
 		if data, err = withCategories(c.Context(), rows); err == nil {
