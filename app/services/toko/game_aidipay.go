@@ -2,6 +2,7 @@ package toko
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -36,11 +37,44 @@ var awalanGame = []struct{ awalan, brand string }{
 	{"eggy party", "Eggy Party"}, {"blood strike", "Blood Strike"}, {"delta force", "Delta Force"},
 	{"higgs domino", "Higgs Domino"}, {"lifeafter", "LifeAfter"}, {"life after", "LifeAfter"},
 	{"tower of fantasy", "Tower of Fantasy"}, {"roblox", "Roblox"},
+	{"garena undawn", "Undawn"}, {"metal slug", "Metal Slug"},
+	// Zepetto penerbit Point Blank.
+	{"zepetto", "Point Blank"},
+}
+
+// voucherGame: voucher yang jenisnya jelas dari namanya. Negara/regionnya
+// tidak ditebak, jadi tidak dicocokkan ke layanan yang menyebut region.
+var voucherGame = []struct{ awalan, brand string }{
+	{"voucher google play", "Voucher Google Play"}, {"voucher roblox", "Voucher Roblox"},
+}
+
+// saldoLain: saldo yang AidiPay taruh di kategori game, di luar dompet yang
+// dikenali saldoDompet. Driver dan customer brand terpisah, dan tidak satu pun
+// dipasangkan otomatis dengan VIP.
+var saldoLain = []struct{ awalan, brand string }{
+	{"saldo driver gojek", "GOJEK DRIVER"}, {"saldo gojek", "GOJEK"},
+	{"saldo grab driver", "GRAB DRIVER"},
+	{"saldo maxim customer", "MAXIM"}, {"saldo maxim driver", "MAXIM DRIVER"},
+	{"saldo etoll brizzi", "BRIZZI"},
+}
+
+var nominalSaja = regexp.MustCompile(`^[0-9][0-9.]*\s*(rb|ribu|k|jt|juta)?$`)
+
+// saldoLainnya mengenali nama seperti "SALDO GRAB DRIVER 100K": awalan yang
+// dikenal diikuti satu nominal saja.
+func saldoLainnya(name string) (string, bool) {
+	text := strings.Join(strings.Fields(strings.ToLower(name)), " ")
+	for _, v := range saldoLain {
+		if rest, ok := strings.CutPrefix(text, v.awalan+" "); ok && nominalSaja.MatchString(rest) {
+			return v.brand, true
+		}
+	}
+	return "", false
 }
 
 // Nama yang memuat kata ini barangnya lain (voucher, kiriman hadiah, joki,
 // server negara tertentu): tidak ditebak.
-var bukanIsiLangsung = []string{"voucher", "gift", "joki", "vilog", "login", "new", "state",
+var bukanIsiLangsung = []string{"gift", "joki", "vilog", "login", "new", "state",
 	"global", "malaysia", "singapore", "singapura", "philippines", "filipina", "brazil", "turkey", "turki",
 	"russia", "rusia", "vietnam", "thailand", "taiwan", "indonesia"}
 
@@ -56,18 +90,35 @@ func brandGameUmum(brand string) bool {
 // gameDariNama membaca game dari awal nama produk.
 func gameDariNama(name string) (string, bool) {
 	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	// "GAME FREE FIRE 100 DIAMONDS": kata "game" di depan tidak berarti.
+	if len(words) > 1 && words[0] == "game" {
+		words = words[1:]
+	}
+	text := strings.Join(words, " ") + " "
+	cocok := func(list []struct{ awalan, brand string }) (string, bool) {
+		for _, g := range list {
+			if strings.HasPrefix(text, g.awalan+" ") {
+				return g.brand, true
+			}
+		}
+		return "", false
+	}
 	for _, w := range words {
 		if slices.Contains(bukanIsiLangsung, w) {
 			return "", false
 		}
 	}
-	text := strings.Join(words, " ") + " "
-	for _, g := range awalanGame {
-		if strings.HasPrefix(text, g.awalan+" ") {
-			return g.brand, true
-		}
+	if brand, ok := cocok(voucherGame); ok {
+		return brand, true
 	}
-	return "", false
+	if slices.Contains(words, "voucher") {
+		return "", false
+	}
+	// "PUBG 325 UC": UC hanya ada di PUBG Mobile.
+	if len(words) > 1 && words[0] == "pubg" && slices.Contains(words, "uc") {
+		return "PUBG Mobile", true
+	}
+	return cocok(awalanGame)
 }
 
 // hubungkanGameAidiPay memasukkan produk game AidiPay yang belum punya layanan

@@ -160,6 +160,10 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 		operator := r.Operator
 		if dompet, ok := saldoDompet(name); ok && cat == "Game" {
 			cat, operator = "E-Money", dompet
+		} else if cat == "Game" && brandGameUmum(operator) {
+			if brand, ok := saldoLainnya(name); ok {
+				cat, operator = "E-Money", brand
+			}
 		}
 		if bill != "" {
 			cat, name = bill, NamaTagihan(name)

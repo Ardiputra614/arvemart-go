@@ -23,6 +23,8 @@ var khusus = []isianKhusus{
 		item: "akses", field1: "Email atau Nomor WhatsApp", hint1: "Untuk menerima akses akun"},
 	{words: []string{"voucher", "gift-card", "google-play", "razer-gold", "steam-wallet", "itunes", "unipin", "psn", "playstation"},
 		item: "voucher", field1: "Nomor HP Penerima", hint1: "08xxxxxxxxxx"},
+	{words: []string{"brizzi", "flazz", "tapcash", "e-toll", "etoll"},
+		item: "saldo", field1: "Nomor Kartu", hint1: "Masukkan nomor kartu"},
 }
 
 func cariKhusus(name, kind string) (isianKhusus, bool) {

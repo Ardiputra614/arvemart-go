@@ -90,3 +90,48 @@ func TestGameAidiPayMasukLayananVIP(t *testing.T) {
 		t.Errorf("tidak dikenali dipindah: %q", p.Slug)
 	}
 }
+
+// Saldo di kategori GAME jadi e-money tanpa dipasangkan dengan VIP, dan
+// tagihan dikelompokkan per jenis, bukan satu layanan per produk.
+func TestSaldoLainDanTagihanAidiPay(t *testing.T) {
+	e, ap := setupAidiPayToko(t)
+	e.seed(t)
+	ctx := context.Background()
+	db := e.app.DB
+	item := func(code, cat, operator, name, billing string, price int) map[string]any {
+		return map[string]any{"provider_code": code, "category": cat, "operator": operator, "name": name,
+			"billing_mode": billing, "harga_jual": price, "status": "normal", "is_active": true}
+	}
+	ap.catalog = []map[string]any{
+		item("GJ", "GAME", "GAME ONLINE", "SALDO DRIVER GOJEK 25K", "markup", 26000),
+		item("MX", "GAME", "GAME", "Saldo Maxim Customer 10.000", "markup", 11000),
+		item("F1", "PPOB", "FINANCE", "FIF", "charge", 0),
+		item("F2", "PPOB", "FINANCE", "HCI", "charge", 0),
+		item("B1", "PPOB", "PAJAK", "PBB KAB BADUNG", "charge", 0),
+		item("B2", "PPOB", "PAJAK", "PBB KAB BANGLI", "charge", 0),
+	}
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK {
+		t.Fatalf("sync: %+v", r)
+	}
+	get := func(sku string) models.Product {
+		p, err := database.For[models.Product](db).Where("buyer_sku_code", sku).First(ctx)
+		if err != nil {
+			t.Fatal(sku, err)
+		}
+		return p
+	}
+	for sku, brand := range map[string]string{"AP-GJ": "GOJEK DRIVER", "AP-MX": "MAXIM"} {
+		if p := get(sku); p.Brand != brand || p.Category != "E-Money" || p.ProductType != toko.SyncPrepaid || p.AltSKUCode != nil {
+			t.Errorf("%s: %s %s %s", sku, p.Brand, p.Category, p.ProductType)
+		}
+	}
+	before, _ := database.For[models.Service](db).Count(ctx)
+	if _, err := e.svc.AutoServices(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if get("AP-F1").Slug != get("AP-F2").Slug || get("AP-B1").Slug != get("AP-B2").Slug {
+		t.Errorf("tagihan terpecah: %s %s %s %s", get("AP-F1").Slug, get("AP-F2").Slug, get("AP-B1").Slug, get("AP-B2").Slug)
+	}
+	after, _ := database.For[models.Service](db).Count(ctx)
+	t.Logf("layanan %d -> %d, %s %s %s %s", before, after, get("AP-F1").Slug, get("AP-B1").Slug, get("AP-GJ").Slug, get("AP-MX").Slug)
+}
