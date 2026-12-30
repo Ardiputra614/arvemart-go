@@ -392,3 +392,40 @@ func TestAdminProfilSaldoAndWhatsApp(t *testing.T) {
 	t.Setenv("WA_GATEWAY_URL", "")
 	c.Get("/admin/whatsapp").AssertSee("WA_GATEWAY_URL dan WA_GATEWAY_KEY belum diisi")
 }
+
+// Harga custom: tercatat sebagai harga jual, untung dihitung darinya, dan
+// kiriman toko tidak bisa mengisinya.
+func TestAdminTopupHargaCustom(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	c, _ := adminClient(t, e)
+
+	form := arvestest.Form{"field1": "123", "field2": "456", "product_id": fmt.Sprint(s.diamond.ID), "customer_name": "Budi", "agree": "1"}
+	for _, salah := range []string{"0", "-5", "25000.5", "25,000", "25rb", "1.5"} {
+		form["custom_price"] = salah
+		c.Post("/admin/topup/mobile-legends", form).AssertStatus(400).AssertSee("Harga custom harus angka")
+	}
+	form["custom_price"] = "25.000"
+	r := c.Post("/admin/topup/mobile-legends", form)
+	if r.Code != 303 {
+		t.Fatalf("topup = %d %s", r.Code, r.Body)
+	}
+	orderID := strings.TrimPrefix(r.Header.Get("Location"), "/admin/transaction/")
+	tr := e.tx(t, orderID)
+	fee := tr.ApplicationFee
+	if tr.SellingPrice != 25000 || tr.GrossAmount != 25000+fee || tr.Profit == nil || *tr.Profit != 25000-tr.PurchasePrice {
+		t.Fatalf("transaksi = %+v", tr)
+	}
+	log, err := database.For[models.AuditLog](e.app.DB).Where("action", "transaction.create_cash").First(context.Background())
+	if err != nil || !strings.Contains(deref(log.NewData), `"selling_price":25000`) || !strings.Contains(deref(log.NewData), `"custom_price":true`) {
+		t.Fatalf("audit = %+v %v", log, err)
+	}
+
+	// Lewat API toko (cash superadmin) custom_price diabaikan.
+	res := jsonMap(t, c.JSON("POST", "/api/create-transaction", map[string]any{"payment_type": "cash", "product_id": s.diamond.ID,
+		"product_name": "x", "customer_no": "123456", "customer_name": "Budi", "custom_price": 1, "hargaCustom": 1}).AssertOK())
+	toko := e.tx(t, res["data"].(map[string]any)["transaction"].(map[string]any)["order_id"].(string))
+	if toko.SellingPrice != float64(s.diamond.SellingPrice) {
+		t.Fatalf("harga dari toko dipakai: %+v", toko)
+	}
+}

@@ -404,7 +404,7 @@ func (a *Admin) AppTopupService(c *web.Context) error {
 		"name": s.Name, "slug": s.Slug, "two_fields": s.CustomerNoFormat == "dua_input",
 		"field1_label": s.Field1Label, "field1_placeholder": s.Field1Placeholder,
 		"field2_label": deref(s.Field2Label), "field2_placeholder": deref(s.Field2Placeholder),
-		"fee": v.Fee, "products": products,
+		"fee": v.Fee, "products": products, "custom_price": true,
 	}})
 }
 

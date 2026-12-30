@@ -404,7 +404,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 
 // CheckoutCash membuat transaksi admin yang langsung lunas (payment_type
 // cash) lalu memprosesnya. Hanya untuk superadmin.
-func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (models.Transaction, error) {
+//
+// hargaCustom adalah harga jual pilihan admin untuk seluruh pesanan (belum
+// termasuk biaya aplikasi); 0 berarti harga produk. Sengaja bukan bagian Body,
+// supaya kiriman toko tidak bisa mengisinya.
+func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64, hargaCustom float64) (models.Transaction, error) {
 	if b.Str("product_name") == "" || b.Str("customer_no") == "" {
 		return models.Transaction{}, bad("Invalid request")
 	}
@@ -426,6 +430,14 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64) (mode
 	}
 	if err := s.pilihRute(ctx, &q); err != nil {
 		return models.Transaction{}, err
+	}
+	// Dipasang setelah rute dipilih: harga custom tidak mengubah provider.
+	if hargaCustom > 0 {
+		// Tagihan yang dijual di bawah biayanya ditolak saat diproses.
+		if q.Bill != nil && hargaCustom < q.Purchase {
+			return models.Transaction{}, bad("Harga custom tagihan ini minimal Rp" + wa.Rupiah(q.Purchase))
+		}
+		q.Selling = hargaCustom
 	}
 	q.Fee = math.Max(0, b.Num("fee"))
 	q.AppFee = math.Max(0, b.Num("application_fee"))
