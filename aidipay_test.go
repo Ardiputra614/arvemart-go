@@ -17,6 +17,7 @@ import (
 
 	"github.com/Ardiputra614/arves-go/arvestest"
 	"github.com/Ardiputra614/arves-go/database"
+	"github.com/Ardiputra614/arves-go/database/migrate"
 
 	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
@@ -209,9 +210,9 @@ func TestAidiPayPPOB(t *testing.T) {
 	if err != nil || p.Provider != "aidipay" || p.Price != 10250 || p.Category != "Pulsa" || p.Brand != "TELKOMSEL" {
 		t.Fatalf("produk: %+v %v", p, err)
 	}
-	// Game masuk nonaktif sampai admin mencobanya.
+	// Game ikut aktif seperti produk lain.
 	g, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-ML86").First(ctx)
-	if err != nil || g.ProductType != "gamefeature" || g.IsActive || g.Category != "Game" {
+	if err != nil || g.ProductType != "gamefeature" || !g.IsActive || g.Category != "Game" {
 		t.Fatalf("game: %+v %v", g, err)
 	}
 	// Saldo VIP kosong tidak menghalangi: saldonya di AidiPay.
@@ -417,6 +418,56 @@ func TestAidiPayTagihan(t *testing.T) {
 	tr = pay(id, tr)
 	if n, _ := ap.last(); n != 1 || deref(tr.LastErrorCode) != "AP_FAILED" || tr.NextRetryAt != nil {
 		t.Fatalf("tagihan berubah: %d %+v", n, tr)
+	}
+}
+
+// Migrasi sekali jalan: game AidiPay yang nonaktif karena bawaan lama
+// diaktifkan, kecuali yang saklarnya pernah diubah admin.
+func TestAidiPayGameActivationMigration(t *testing.T) {
+	e, _ := setupAidiPayToko(t)
+	e.seed(t)
+	ctx := context.Background()
+	db := e.app.DB
+	if r := e.svc.SyncProducts(ctx, toko.SyncPrepaid, "aidipay"); !r.OK {
+		t.Fatalf("sync: %+v", r)
+	}
+	get := func(sku string) models.Product {
+		p, err := database.For[models.Product](db).Where("buyer_sku_code", sku).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	off := func(sku string) {
+		if _, err := database.For[models.Product](db).Where("buyer_sku_code", sku).Update(ctx, map[string]any{"is_active": false}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func() {
+		if _, err := db.Exec(ctx, "DELETE FROM migrations WHERE name = '2026_12_30_000001_aktifkan_game_aidipay'"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := migrate.Up(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Pulsa yang dimatikan bukan urusan migrasi ini.
+	off("AP-ML86")
+	off("AP-TSEL10")
+	run()
+	if !get("AP-ML86").IsActive || get("AP-TSEL10").IsActive {
+		t.Fatal("hanya game yang diaktifkan")
+	}
+
+	off("AP-ML86")
+	row := models.AuditLog{Action: "product.toggle", TargetType: "product", TargetID: strconv.FormatInt(get("AP-ML86").ID, 10), CreatedAt: time.Now().UTC()}
+	if err := database.For[models.AuditLog](db).Create(ctx, &row); err != nil {
+		t.Fatal(err)
+	}
+	run()
+	if get("AP-ML86").IsActive {
+		t.Fatal("pilihan admin tidak boleh ditimpa")
 	}
 }
 

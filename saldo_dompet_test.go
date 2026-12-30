@@ -11,7 +11,7 @@ import (
 )
 
 // AidiPay menaruh saldo ShopeePay di kategori GAME. Sync menjadikannya e-money,
-// mengaktifkan baris lama yang nonaktif otomatis, dan memasangkannya dengan VIP.
+// tanpa mengubah saklar Is Active milik admin, dan memasangkannya dengan VIP.
 func TestSaldoDompetAidiPayJadiEMoney(t *testing.T) {
 	e, ap := setupAidiPayToko(t)
 	e.seed(t)
@@ -35,7 +35,10 @@ func TestSaldoDompetAidiPayJadiEMoney(t *testing.T) {
 		ProductType: toko.SyncPrepaid, Provider: "vipreseller", BuyerSKUCode: "SHP20", Price: 20200, SellingPrice: 21700, IsActive: true})
 	// Keadaan yang tersimpan oleh sync sebelumnya.
 	add(models.Product{ProductName: "SALDO SHOPEE PAY 20K", Slug: "saldo-shopee-pay-20k", Category: "Game", Brand: "GAME", Type: "Umum",
-		ProductType: toko.SyncGameFeature, Provider: "aidipay", BuyerSKUCode: "AP-SHOP20H", Price: 20500, SellingPrice: 21525})
+		ProductType: toko.SyncGameFeature, Provider: "aidipay", BuyerSKUCode: "AP-SHOP20H", Price: 20500, SellingPrice: 21525, IsActive: true})
+	// Baris lama yang dimatikan admin.
+	add(models.Product{ProductName: "SALDO SHOPEE PAY 25K", Slug: "saldo-shopee-pay-25k", Category: "Game", Brand: "GAME", Type: "Umum",
+		ProductType: toko.SyncGameFeature, Provider: "aidipay", BuyerSKUCode: "AP-SHOP25H", Price: 20500, SellingPrice: 21525})
 
 	if err := database.For[models.Provider](db).Create(ctx, &models.Provider{Name: "aidipay", DisplayName: "AidiPay", ApiURL: "https://x.example", IsActive: true}); err != nil {
 		t.Fatal(err)
@@ -55,15 +58,15 @@ func TestSaldoDompetAidiPayJadiEMoney(t *testing.T) {
 	}
 	sync()
 	for _, sku := range []string{"AP-SHOP20H", "AP-SHOP25H"} {
-		if p := get(sku); p.ProductType != toko.SyncPrepaid || p.Category != "E-Money" || p.Brand != "SHOPEEPAY" || !p.IsActive {
+		if p := get(sku); p.ProductType != toko.SyncPrepaid || p.Category != "E-Money" || p.Brand != "SHOPEEPAY" || p.IsActive != (sku == "AP-SHOP20H") {
 			t.Errorf("%s: %s %s %s aktif=%v", sku, p.ProductType, p.Category, p.Brand, p.IsActive)
 		}
 	}
-	if p := get("AP-DRV20"); p.ProductType != toko.SyncGameFeature || p.IsActive {
-		t.Errorf("saldo driver tetap game nonaktif: %+v", p)
+	if p := get("AP-DRV20"); p.ProductType != toko.SyncGameFeature || !p.IsActive {
+		t.Errorf("saldo driver tetap game: %+v", p)
 	}
-	if p := get("AP-ML86"); p.ProductType != toko.SyncGameFeature || p.IsActive {
-		t.Errorf("game tetap nonaktif: %+v", p)
+	if p := get("AP-ML86"); p.ProductType != toko.SyncGameFeature || !p.IsActive {
+		t.Errorf("game tetap game: %+v", p)
 	}
 	if p := get("SHP20"); deref(p.AltProvider) != "aidipay" || deref(p.AltSKUCode) != "AP-SHOP20H" {
 		t.Errorf("pasangan: %q %q", deref(p.AltProvider), deref(p.AltSKUCode))
