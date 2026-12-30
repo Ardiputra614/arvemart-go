@@ -419,6 +419,16 @@ func TestAidiPayTagihan(t *testing.T) {
 	if n, _ := ap.last(); n != 1 || deref(tr.LastErrorCode) != "AP_FAILED" || tr.NextRetryAt != nil {
 		t.Fatalf("tagihan berubah: %d %+v", n, tr)
 	}
+
+	// Top up admin: harga custom tagihan tidak boleh di bawah biayanya.
+	body := toko.Body{"product_id": float64(pdam.ID), "product_name": "-", "customer_no": "12345678"}
+	if _, err := e.svc.CheckoutCash(ctx, body, 1, 121700); err == nil || !strings.Contains(err.Error(), "minimal Rp") {
+		t.Fatalf("di bawah biaya: %v", err)
+	}
+	cash, err := e.svc.CheckoutCash(ctx, body, 1, 160000)
+	if err != nil || cash.SellingPrice != 160000 {
+		t.Fatalf("harga custom tagihan: %v %+v", err, cash)
+	}
 }
 
 // Migrasi sekali jalan: game AidiPay yang nonaktif karena bawaan lama

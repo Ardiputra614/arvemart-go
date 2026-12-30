@@ -242,6 +242,18 @@ func TestAppTopupTidakDobel(t *testing.T) {
 	}
 	body["request_id"], body["field1"] = "req-abcdef-2", ""
 	c.JSON("POST", "/api/app/topup/mobile-legends", body).AssertStatus(400)
+
+	// Harga custom dari aplikasi (angka).
+	c.Get("/api/app/topup/mobile-legends").AssertOK().AssertSee(`"custom_price":true`)
+	body["request_id"], body["field1"], body["custom_price"] = "req-abcdef-3", "123456", 19000.5
+	c.JSON("POST", "/api/app/topup/mobile-legends", body).AssertStatus(400)
+	body["custom_price"] = 19000
+	var d map[string]any
+	c.JSON("POST", "/api/app/topup/mobile-legends", body).AssertStatus(201).AssertJSON(&d)
+	tr := e.tx(t, d["data"].(map[string]any)["order_id"].(string))
+	if tr.SellingPrice != 19000 || tr.GrossAmount != 19000+tr.ApplicationFee {
+		t.Fatalf("transaksi = %+v", tr)
+	}
 }
 
 func TestAppLaporanDanHarga(t *testing.T) {

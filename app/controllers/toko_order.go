@@ -108,7 +108,7 @@ func (h TokoAPI) CreateTransaction(c *web.Context) error {
 		if u == nil || !u.IsAdmin() {
 			return failTx(403, "Forbidden")
 		}
-		t, err := h.Svc.CheckoutCash(c.Context(), b, u.ID)
+		t, err := h.Svc.CheckoutCash(c.Context(), b, u.ID, 0)
 		if err != nil {
 			return failTx(statusOf(err, 500), errMessage(c, err))
 		}

@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"math"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -77,6 +79,7 @@ func (a *Admin) showTopup(c *web.Context, in *Input, err error) error {
 	data := web.Map{"V": v, "Error": "", "Old": map[string]string{
 		"product_id": val("product_id"), "field1": val("field1"), "field2": val("field2"), "customer_name": val("customer_name"),
 		"wa_pembeli": val("wa_pembeli"), "customer_note": val("customer_note"), "voucher_code": val("voucher_code"),
+		"custom_price": val("custom_price"),
 	}}
 	if err != nil {
 		msg := "Gagal melakukan topup"
@@ -146,6 +149,10 @@ func (a *Admin) createTopup(c *web.Context, v topupView, in *Input) (models.Tran
 	if len(no) > 100 {
 		return t, fail(http.StatusBadRequest, "Nomor tujuan terlalu panjang")
 	}
+	custom, ok := hargaCustom(in.Body["custom_price"])
+	if !ok {
+		return t, fail(http.StatusBadRequest, "Harga custom harus angka bulat lebih dari 0, atau dikosongkan")
+	}
 	admin := me(c)
 	body := toko.Body{
 		"product_id": float64(pid), "product_name": "-", "customer_no": no, "customer_name": in.Str("customer_name"),
@@ -158,10 +165,37 @@ func (a *Admin) createTopup(c *web.Context, v topupView, in *Input) (models.Tran
 		// diskonnya dihitung ulang di server.
 		body["voucher_code"], body["voucher_discount"] = code, float64(1)
 	}
-	t, err := a.Svc.CheckoutCash(context.WithoutCancel(c.Context()), body, admin.ID)
+	t, err := a.Svc.CheckoutCash(context.WithoutCancel(c.Context()), body, admin.ID, custom)
 	if err != nil {
 		return t, err
 	}
-	a.audit(c, "transaction.create_cash", "transaction", t.OrderID, nil, web.Map{"product_id": pid, "customer_no": no, "gross_amount": t.GrossAmount}, nil)
+	a.audit(c, "transaction.create_cash", "transaction", t.OrderID, nil, web.Map{"product_id": pid, "customer_no": no,
+		"selling_price": t.SellingPrice, "custom_price": custom > 0, "gross_amount": t.GrossAmount}, nil)
 	return t, nil
+}
+
+// Angka polos, atau dengan titik ribuan ("15.000") seperti biasa ditulis.
+var polaRupiah = regexp.MustCompile(`^(\d{1,10}|\d{1,3}(\.\d{3}){1,3})$`)
+
+// hargaCustom membaca isian harga custom dari form atau JSON aplikasi. Kosong
+// menjadi 0 (harga normal). ok false bila isinya bukan rupiah bulat di atas 0,
+// supaya salah ketik tidak diam-diam menjadi harga lain.
+func hargaCustom(v any) (price float64, ok bool) {
+	switch x := v.(type) {
+	case nil:
+		return 0, true
+	case float64:
+		return x, x >= 1 && x < 1e10 && x == math.Trunc(x)
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return 0, true
+		}
+		if !polaRupiah.MatchString(s) {
+			return 0, false
+		}
+		n, err := strconv.ParseFloat(strings.ReplaceAll(s, ".", ""), 64)
+		return n, err == nil && n >= 1
+	}
+	return 0, false
 }

@@ -35,8 +35,9 @@
     <label class="mb-3 block"><span class="adm-label">Nama pelanggan <span class="text-red-500">*</span></span><input name="customer_name" value="{{index $root.Old "customer_name"}}" class="adm-input" required maxlength="100"></label>
     <label class="mb-3 block"><span class="adm-label">No WA pembeli</span><input name="wa_pembeli" value="{{index $root.Old "wa_pembeli"}}" class="adm-input" maxlength="20" placeholder="08xxx (opsional, untuk notifikasi)"></label>
     <label class="mb-3 block"><span class="adm-label">Catatan</span><textarea name="customer_note" rows="2" class="adm-input" maxlength="500">{{index $root.Old "customer_note"}}</textarea></label>
+    <label class="mb-3 block"><span class="adm-label">Harga custom (opsional)</span><input name="custom_price" value="{{index $root.Old "custom_price"}}" class="adm-input" inputmode="numeric" maxlength="13" placeholder="Kosong = harga normal"><span class="mt-1 block text-xs text-gray-500">Harga jual untuk seluruh pesanan, belum termasuk biaya aplikasi.</span></label>
     <label class="mb-3 block"><span class="adm-label">Kode voucher</span><input name="voucher_code" value="{{index $root.Old "voucher_code"}}" class="adm-input uppercase" maxlength="50"></label>
-    <p class="text-sm text-gray-600">Biaya aplikasi: <b>{{rp .Fee}}</b>. Total = harga produk + biaya aplikasi − voucher, dihitung ulang di server.</p>
+    <p class="text-sm text-gray-600">Biaya aplikasi: <b>{{rp .Fee}}</b>. Total = harga produk (atau harga custom) + biaya aplikasi − voucher, dihitung ulang di server.</p>
     <label class="mb-4 flex items-start gap-2 text-sm"><input type="checkbox" name="agree" value="1" required class="mt-1"> Saya sudah menerima pembayaran cash dari pelanggan</label>
     <button class="adm-btn adm-btn-primary w-full">Proses Top up</button>
   </div>
