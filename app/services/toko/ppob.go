@@ -316,19 +316,25 @@ func apState(t models.Transaction) apRequest {
 // dipakai lagi (hasilnya belum diketahui, ref baru bisa memesan dua kali).
 // Kiriman pertama memakai nomor pesanan; kiriman ulang mendapat ref acak baru,
 // karena ref berakhiran -1 ditolak "Duplikat transaksi".
-func apRef(orderID string, r apRequest) string {
+func apRef(t models.Transaction, r apRequest) string {
 	switch {
 	case r.ExternalID != "":
 		return r.ExternalID
 	case r.Attempt == 0 && len(r.Refs) == 0:
-		return orderID
+		return t.OrderID
 	}
-	return "AR" + randomString(16, "0123456789")
+	// Memuat ID baris transaksi supaya callback bisa dicari tanpa tergantung
+	// bentuk kolom JSON di tiap database.
+	return fmt.Sprintf("AR%08d", t.ID) + randomString(8, "0123456789")
 }
 
-// refAcak: ext adalah ref kiriman ulang buatan apRef.
-func refAcak(ext string) bool {
-	return len(ext) == 18 && strings.HasPrefix(ext, "AR") && strings.Trim(ext[2:], "0123456789") == ""
+// refTransaksi membaca ID transaksi dari ref kiriman ulang buatan apRef.
+func refTransaksi(ext string) (int64, bool) {
+	if len(ext) < 18 || !strings.HasPrefix(ext, "AR") || strings.Trim(ext[2:], "0123456789") != "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(ext[2:len(ext)-8], 10, 64)
+	return id, err == nil && id > 0
 }
 
 // apRefLama: bentuk ref sebelum ref acak (nomor pesanan, lalu ORD...-1).
@@ -378,7 +384,7 @@ func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error 
 		return s.handleError(ctx, id, codeAPError, "AidiPay belum dikonfigurasi")
 	}
 	r := apState(t)
-	ext := apRef(t.OrderID, r)
+	ext := apRef(t, r)
 	if strings.EqualFold(deref(t.ProductType), SyncPostpaid) && (r.Ref == "" || r.ExternalID != ext || r.No != t.CustomerNo) {
 		// Belum ada permintaan yang dikirim: minta inquiry_ref baru (yang lama
 		// hanya berlaku sebentar) dan pastikan tagihannya masih sama.
@@ -595,9 +601,12 @@ func (s *Service) AidiPayCallback(ctx context.Context, raw []byte) error {
 		if i := strings.LastIndexByte(order, '-'); database.IsNotFound(err) && i > 0 {
 			t, err = s.LoadOrder(ctx, order[:i])
 		}
-		// Ref acak dicari di riwayat kiriman pesanan.
-		if database.IsNotFound(err) && refAcak(order) {
-			t, err = s.Transactions().Where("digiflazz_request", "like", "%\""+order+"\"%").First(ctx)
+		// Ref acak: ambil barisnya, lalu pastikan ref itu memang pernah dikirim.
+		if n, ok := refTransaksi(order); ok && database.IsNotFound(err) {
+			t, err = s.Transactions().Where("id", n).First(ctx)
+			if err == nil && !slices.Contains(apState(t).Refs, order) {
+				return ErrAidiPayUnknown
+			}
 		}
 		if err == nil && t.Provider != ProviderAidiPay && strings.EqualFold(cb.Status, "SUCCESS") && deref(t.ProviderFallback) == ProviderAidiPay {
 			s.laporGanda(t, "AidiPay")
