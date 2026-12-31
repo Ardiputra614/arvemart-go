@@ -65,3 +65,43 @@ func TestVisibleMethodsAidiPay(t *testing.T) {
 		t.Errorf("tripay: %s", got)
 	}
 }
+
+func TestKunciBarangGame(t *testing.T) {
+	kunci := func(provider, category, brand, slug, name string) (string, bool) {
+		return KunciBarang(models.Product{ProductType: SyncGameFeature, Provider: provider, Category: category, Brand: brand, Slug: slug, ProductName: name})
+	}
+	vip, ok := kunci(providerVIP, "ZEPETO", "ZEPETO", "zepeto", "4.680 Coins")
+	if !ok {
+		t.Fatal("VIP tidak berkunci")
+	}
+	for _, name := range []string{"4680 Coins", "4,680 Coin", "4680 Coins (4680 + 0) Instant", "ZEPETO 4680 Coins"} {
+		if k, ok := kunci(ProviderAidiPay, "Game", "Zepeto", "zepeto", name); !ok || k != vip {
+			t.Errorf("%s = %q %v, mau %q", name, k, ok, vip)
+		}
+	}
+	// Satuan, jumlah, bonus, wilayah, voucher dan PROMO lain: tidak dipasangkan.
+	for _, name := range []string{"4680 ZEMs", "468 Coins", "4680 + 100 Coins", "4680 Coins PROMO", "4680 Coins Europe",
+		"Voucher 4680 Coins", "4680 Coins (4000 + 680)", "Weekly Pass"} {
+		if k, ok := kunci(ProviderAidiPay, "Game", "Zepeto", "zepeto", name); ok && k == vip {
+			t.Errorf("%s tidak boleh sama dengan %s", name, vip)
+		}
+	}
+	// Varian wilayah dan produk yang belum di layanan gamenya.
+	for _, v := range [][3]string{{"ZEPETO Global", "ZEPETO", "zepeto"}, {"ZEPETO", "ZEPETO Global", "zepeto"}, {"ZEPETO", "ZEPETO", "4680-coins"}} {
+		if k, ok := kunci(providerVIP, v[0], v[1], v[2], "4680 Coins"); ok {
+			t.Errorf("%v berkunci %q", v, k)
+		}
+	}
+	if a, ok := kunci(ProviderAidiPay, "Game", "Mobile Legends", "mobile-legends", "ML 86 Diamonds"); !ok {
+		t.Error("singkatan ML tidak dikenali")
+	} else if b, ok := kunci(providerVIP, "Mobile Legends", "Mobile Legends", "mobile-legends", "86 Diamonds ( 86 + 0 )"); !ok || a != b {
+		t.Errorf("MLBB %q %q", a, b)
+	}
+	if _, ok := kunci(providerVIP, "Roblox", "Roblox", "roblox", "100 Robux"); !ok {
+		t.Error("Robux tidak berkunci")
+	}
+	// Layanan lain tidak pernah sama.
+	if k, ok := kunci(providerVIP, "Free Fire", "Free Fire", "free-fire", "100 Diamonds"); !ok || k == vip {
+		t.Errorf("Free Fire = %q %v", k, ok)
+	}
+}

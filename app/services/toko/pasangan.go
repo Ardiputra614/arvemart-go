@@ -13,9 +13,10 @@ import (
 )
 
 // Pasangan otomatis: produk VIP dan AidiPay yang jelas sama (pulsa, token PLN
-// atau saldo e-wallet, operator dan nominal sama) saling menjadi cadangan,
-// sehingga AidiPay dipakai lebih dulu (lihat cadangan.go). Sengaja ketat:
-// paket data, pulsa transfer, game dan nama yang punya kata lain tidak
+// atau saldo e-wallet: operator dan nominal sama; game: layanan, satuan dan
+// jumlah sama) saling menjadi cadangan, urutannya mengikuti provider utama
+// kategorinya (lihat cadangan.go). Sengaja ketat: paket data, pulsa transfer
+// dan nama yang punya kata lain (bonus, wilayah, voucher, PROMO) tidak
 // dipasangkan, karena salah pasang berarti pembeli menerima barang lain.
 // Pasangan yang diisi admin tidak pernah diubah.
 
@@ -70,9 +71,59 @@ var kataBeda = []string{"transfer", "data", "paket", "kuota", "internet", "vouch
 
 var potonganRe = regexp.MustCompile(`\d+(?:[.,]\d{3})*(?:\s*(?:rb|ribu|k|jt|juta)\b)?|[a-z0-9]+`)
 
-// KunciBarang mengembalikan "operator|nominal" untuk produk yang boleh
-// dipasangkan: dua produk berkunci sama adalah barang yang sama.
+// satuanGame adalah satuan isi game yang boleh dipasangkan.
+var satuanGame = map[string]string{
+	"diamond": "diamond", "diamonds": "diamond", "coin": "coin", "coins": "coin", "uc": "uc", "zem": "zem", "zems": "zem",
+	"cp": "cp", "token": "token", "tokens": "token", "point": "point", "points": "point", "robux": "robux",
+}
+
+// kunciGame mengembalikan "game|layanan|satuan|jumlah". Brand harus sama
+// dengan layanannya (bukan varian wilayah), dan namanya hanya boleh memuat
+// nama game itu, satu jumlah dan satu satuan.
+func kunciGame(p models.Product) (string, bool) {
+	layanan := KunciMerek(p.Slug)
+	// Kategori VIP adalah nama gamenya; AidiPay memakai "Game".
+	if layanan == "" || KunciMerek(p.Brand) != layanan ||
+		KunciMerek(p.Category) != layanan && !(p.Provider == ProviderAidiPay && p.Category == "Game") {
+		return "", false
+	}
+	boleh := append(strings.Split(p.Slug, "-"), "instant", "game")
+	// Singkatan yang dikenal untuk game itu ("ML", "FF").
+	for _, g := range awalanGame {
+		if KunciMerek(g.brand) == layanan {
+			boleh = append(boleh, strings.Fields(g.awalan)...)
+		}
+	}
+	name := tanpaBonusNol(strings.ToLower(p.ProductName))
+	var jumlah int64
+	satuan := ""
+	for _, w := range potonganRe.FindAllString(name, -1) {
+		if s, ok := satuanGame[w]; ok && satuan == "" {
+			satuan = s
+			continue
+		}
+		if slices.Contains(boleh, w) {
+			continue
+		}
+		n, ok := angka(w)
+		if !ok || jumlah != 0 {
+			return "", false
+		}
+		jumlah = n
+	}
+	// Tanda selain kurung dan spasi (misalnya "+") berarti barangnya lain.
+	if jumlah == 0 || satuan == "" || strings.ContainsAny(name, "+&/%#*[") {
+		return "", false
+	}
+	return "game|" + layanan + "|" + satuan + "|" + strconv.FormatInt(jumlah, 10), true
+}
+
+// KunciBarang mengembalikan "operator|nominal" (atau kunci game) untuk produk
+// yang boleh dipasangkan: dua produk berkunci sama adalah barang yang sama.
 func KunciBarang(p models.Product) (string, bool) {
+	if p.ProductType == SyncGameFeature {
+		return kunciGame(p)
+	}
 	if p.ProductType != SyncPrepaid || hasWord(p.Category+" "+p.Type+" "+p.ProductName, kataBeda) {
 		return "", false
 	}

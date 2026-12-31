@@ -76,7 +76,7 @@ Produk kategori `GAME` tersinkron **aktif**, sama seperti produk AidiPay lain: d
 
 **Game dan layanan.** AidiPay memberi operator `GAME` untuk banyak produk, jadi sync membaca gamenya dari awal nama produk (`MLBB`, `MOBILE LEGEND`, `FF`, `PUBG MOBILE`, `VALORANT`, dan lainnya) dan menyimpannya sebagai brand. Produk game yang belum punya layanan dimasukkan ke layanan yang sudah ada untuk game itu; layanan tidak dibuat atau diubah, dan slug yang kamu atur tidak dipindah. Nama yang tidak dikenali (termasuk voucher, gift, dan server negara tertentu) tetap berbrand `GAME`: jumlahnya disebut di pesan sync, masukkan lewat tombol **Produk** di halaman layanan. Kalau gamenya belum punya layanan, tekan **Buat otomatis dari produk**.
 
-Game AidiPay tidak dipasangkan otomatis dengan VIP. Bawaannya game lewat VIP, jadi game AidiPay baru tampil bila diatur di **Provider per kategori**.
+Nominal game AidiPay dipasangkan otomatis dengan VIP hanya bila layanan, satuan dan jumlahnya sama persis (lihat **Pasangan otomatis**). Bawaannya game lewat VIP tanpa cadangan: agar pasangan AidiPay dipakai sebagai cadangan, pilih **AidiPay** sebagai cadangan Game di **Provider per kategori**.
 
 **Yang ditahan.** Nama tanpa nama game (`100000 Diamonds`, `Monthly Card`, `Kado ...`, `gold100`) dan game yang versinya tidak jelas (`Ragnarok`) tidak ditebak: tidak masuk layanan, jadi tidak tampil di toko.
 
@@ -107,11 +107,13 @@ Diatur di Admin > **Provider per kategori** (`/admin/provider-kategori`): tiap k
 
 - Toko menampilkan produk provider utama. Produk cadangan hanya tampil bila utamanya tidak punya produk yang bisa dibeli untuk kategori itu di layanan tersebut, atau sebagai pengganti produk yang sama persis yang sedang tutup.
 - Cadangan pesanan hanya pasangan barang yang sama, dan tidak pernah beda operator.
-- Provider di luar utama dan cadangan tidak dijual dan tidak dipakai, jadi dengan bawaan ini game AidiPay tidak tampil.
+- Provider di luar utama dan cadangan tidak dijual dan tidak dipakai.
 - Provider utama yang dimatikan atau belum diatur digantikan cadangannya. Dashboard admin memberi peringatan, juga bila saldo provider utama di bawah Rp50.000.
 - Pesanan yang sudah dikirim diselesaikan provider asalnya. Harga mengikuti produk yang dipakai, aturan margin tidak berubah.
 
 **Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
+
+**Pasangan game.** Game dipasangkan bila kedua produk ada di layanan game yang sama, brand-nya sama dengan layanan itu (bukan varian wilayah), dan namanya hanya memuat nama game, satu jumlah dan satu satuan ("4.680 Coins", "4680 Coin", "ZEPETO 4680 Coins (4680 + 0)"). Bonus, wilayah, voucher, PROMO dan nama lain tidak dipasangkan. Game berzona dari AidiPay tetap ditahan sampai dinyalakan per layanan.
 
 **Provider dimatikan.** Produk provider yang dimatikan di Admin > Provider disembunyikan dari toko (halaman, API, daftar harga, tagihan), kecuali punya pasangan di provider yang aktif. Pesanan tidak pernah dikirim ke provider yang dimatikan: pesanan lunas yang belum terkirim dipindah ke pasangannya, atau diulang beberapa kali lalu ditandai gagal. Kiriman yang hasilnya belum diketahui tetap ditanyakan ke provider yang sama.
 

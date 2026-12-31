@@ -224,6 +224,32 @@ func TestLayananTanpaUjiDanSosmedNyasar(t *testing.T) {
 	}
 }
 
+// Nominal game yang hanya beda titik ribuan tampil sekali, yang termurah.
+func TestNominalGameBedaTitik(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	for sku, v := range map[string]struct {
+		name  string
+		harga int64
+	}{"C1": {"4680 Coins", 15724}, "C2": {"4.680 Coins", 15890}, "Z1": {"4680 ZEMs", 90000}} {
+		p := s.diamond
+		p.ID, p.ProductName, p.BuyerSKUCode, p.SellingPrice = 0, v.name, sku, v.harga
+		if err := database.For[models.Product](e.app.DB).Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out struct{ Data []models.Product }
+	e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
+	var skus []string
+	for _, p := range out.Data {
+		skus = append(skus, p.BuyerSKUCode)
+	}
+	if got := strings.Join(skus, ","); got != "ML5,C1,ML86,Z1" {
+		t.Fatalf("tampil: %s", got)
+	}
+}
+
 func TestServicePageSEOAndSitemap(t *testing.T) {
 	e := setupToko(t)
 	e.seed(t)
