@@ -393,7 +393,7 @@ func (h TokoPages) servicePage(c *web.Context, pasca bool) error {
 		"BillOnly": billOnly, "Bills": bills, "OneBill": len(bills) == 1, "Region": region, "RegionSearch": "Cari " + strings.ToLower(region) + "...",
 		"BillClosed": hasBill && h.Svc.TagihanDitutup(),
 		"NickCheck":  nick && !pasca && !billOnly && (!nickZone || dual), "NickZone": nickZone, "TZ": h.Svc.Loc.String(),
-		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": pln, "IsPasca": pasca,
+		"Service": svc, "TileInitials": tileInitials(svc.Name), "Tone": tone(svc.Name), "CategoryName": catName, "IsPLN": pln, "IsPasca": pasca, "IsHP": toko.SemuaSeluler(products),
 		"Reviews": reviews, "Groups": groups, "ShowTabs": len(groups) > 1 || len(groups) == 1 && groups[0].Name != "UMUM" && groups[0].Name != "LAINNYA", "Regions": regionGroups(groups), "ProductCount": len(products), "HasBill": hasBill, "MethodGroups": groupMethods(methods),
 		"AppFee": toko.ApplicationFee(profil), "Desc": desc, "Action": path, "HowTo": deref(svc.HowToTopup),
 		"Notes": deref(svc.Notes), "Logo": deref(svc.Logo), "Icon": deref(svc.Icon), "Banner": deref(svc.Banner), "Example": deref(svc.ExampleFormat),

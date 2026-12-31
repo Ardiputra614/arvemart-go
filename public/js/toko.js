@@ -239,6 +239,7 @@
     if (!form) return;
     var appFee = Number(page.dataset.appFee) || 0, isPasca = page.dataset.pasca === "1", isPLN = page.dataset.pln === "1", dual = page.dataset.dual === "1";
     var billOnly = page.dataset.billOnly === "1", billClosed = page.dataset.billClosed === "1";
+    var isHP = page.dataset.hp === "1";
     var f1 = $('[data-field="1"]', form), f2 = $('[data-field="2"]', form);
     var qtyBox = $("[data-quantity]", form), qtyInput = $("[data-qty-input]", form);
     var vInput = $("[data-voucher-input]", form), vApply = $("[data-voucher-apply]", form), vRemove = $("[data-voucher-remove]", form);
@@ -402,6 +403,34 @@
       return Number(p.dataset.price) || 0;
     };
     var accountOk = function () { return !!(f1 && f1.value.trim()) && (!dual || !!(f2 && f2.value.trim())); };
+    // Pulsa dan paket data: nomor HP harus wajar (server memeriksa lagi).
+    var hpOk = function () {
+      if (!isHP) return true;
+      var d = clean(f1).replace(/[-.+]/g, "");
+      if (d.indexOf("62") === 0) d = "0" + d.slice(2);
+      return /^08\d{8,11}$/.test(d);
+    };
+    // Langkah berurutan: bagian yang belum boleh diisi diredupkan, tidak bisa
+    // diklik, dan menulis apa yang harus diisi dulu.
+    var lock = function (el, hint) {
+      if (!el) return;
+      var note = el.querySelector("[data-lock-hint]");
+      if (!note) {
+        note = document.createElement("p");
+        note.setAttribute("data-lock-hint", "");
+        note.setAttribute("role", "status");
+        note.className = "mb-4 text-center text-xs text-yellow-400";
+        el.insertBefore(note, el.firstElementChild.nextSibling);
+      }
+      note.textContent = hint;
+      note.hidden = !hint;
+      Array.prototype.forEach.call(el.children, function (c, i) {
+        if (i === 0 || c === note) return;
+        c.inert = !!hint;
+        c.style.opacity = hint ? "0.35" : "";
+        c.style.pointerEvents = hint ? "none" : "";
+      });
+    };
     var nameInput = $("[data-name-input]", form), waInput = $("[data-wa-input]", form), agree = $("[data-agree]", form);
 
     // Peringatan cut off sebelum bayar, memakai jam toko (bukan jam HP).
@@ -457,9 +486,18 @@
         var mi = el.closest("label").querySelector("input"), base = priceOf(p);
         el.textContent = unchecked || (billOnly && !p) ? "Total setelah cek tagihan" : "Total Rp" + Math.round(base + feeOf(mi, base)).toLocaleString("id-ID");
       });
+      var hint1 = !accountOk() ? "Isi " + (isPLN || billOnly ? "nomor pelanggan" : isHP ? "nomor HP" : "data akun") + " dulu"
+        : !hpOk() ? "Isi nomor HP yang benar dulu (diawali 08, 10 sampai 13 angka)"
+        : isPLN && !plnName ? "Cek nomor PLN dulu"
+        : billOnly && (!p || unchecked) ? "Cek tagihan dulu" : "";
+      var hint2 = hint1 || (!billOnly && (!p || unchecked) ? (!p ? (isPasca ? "Pilih tagihan dulu" : "Pilih nominal dulu") : "Cek tagihan dulu") : "");
+      lock($("#nominal", form), hint1);
+      lock($("#pembayaran", form), hint2);
+      lock($("#pembeli", form), hint2 || (!m ? "Pilih metode pembayaran dulu" : ""));
       // Tombol pesan mati sampai lengkap; tulis apa yang kurang supaya pembeli tidak bingung.
       var miss = [];
       if (!accountOk()) miss.push(isPLN ? "nomor pelanggan" : "data akun");
+      else if (!hpOk()) miss.push("nomor HP yang benar");
       else if (isPLN && !plnName) miss.push("cek nomor PLN");
       if (!p) miss.push(billOnly ? "kabupaten/kota atau layanan" : "nominal");
       else if (unchecked) miss.push("cek tagihan");

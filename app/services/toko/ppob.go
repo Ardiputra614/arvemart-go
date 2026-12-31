@@ -18,6 +18,7 @@ import (
 
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/aidipay"
+	"arvemart-go/app/services/wa"
 )
 
 // PPOB AidiPay: pulsa, paket data, token PLN prabayar, saldo e-wallet, tagihan
@@ -490,7 +491,16 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 		// Kecuali alasan kegagalannya, yang datang sesudah jawaban pertama.
 		if r.ExternalID == "" && res.Message != "" && deref(t.LastErrorCode) == codeAPFailed &&
 			res.ExternalID == apRefTerakhir(t.OrderID, r) {
-			return s.set(ctx, id, map[string]any{"status_message": TruncateStatusMessage(apAlasan(res.Message))})
+			alasan := apAlasan(res.Message)
+			if err := s.set(ctx, id, map[string]any{"status_message": TruncateStatusMessage(alasan)}); err != nil {
+				return err
+			}
+			// Jawaban pertama tanpa alasan: pembeli baru bisa diminta
+			// mengecek sekarang.
+			if wa.AsksBuyer(codeAPFailed, alasan) && AskBuyerBlock(t) == "" {
+				s.notifyCheckTarget(t)
+			}
+			return nil
 		}
 		return nil
 	}

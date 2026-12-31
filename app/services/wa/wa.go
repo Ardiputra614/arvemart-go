@@ -64,6 +64,24 @@ type Tx struct {
 	// Store dan Link hanya dipakai pesan sukses: nama toko di atas judul dan
 	// alamat riwayat pembelian.
 	Store, Link string
+	// Jenis menyesuaikan pesan cek tujuan: "game", "hp", "pln", "tagihan",
+	// atau kosong untuk lainnya.
+	Jenis string
+}
+
+// tujuan: apa yang diminta dicek, dan judul isiannya, menurut jenis produk.
+func tujuan(jenis string) (minta, label, benar string) {
+	switch jenis {
+	case "game":
+		return "ID akun (dan Zone/Server ID bila ada)", "ID akun", "ID/Server yang benar"
+	case "hp":
+		return "nomor HP tujuannya", "Nomor HP", "nomor HP yang benar"
+	case "pln":
+		return "nomor meter atau ID pelanggan PLN", "Nomor meter/ID", "nomor yang benar"
+	case "tagihan":
+		return "nomor atau ID pelanggannya", "ID pelanggan", "nomor yang benar"
+	}
+	return "data tujuannya", "Tujuan", "data yang benar"
 }
 
 func name(t Tx) string {
@@ -141,9 +159,9 @@ func SuccessText(t Tx, sn string) string {
 // diperiksa lebih dulu, supaya "layanan tidak ditemukan" tidak dianggap
 // nomor salah.
 var (
-	internalReason = regexp.MustCompile(`saldo|balance|request|limit|\bip\b|\bapi\b|\bkey\b|signature|whitelist|layanan|service|produk|product|stok|stock|gangguan|maintenance|perbaikan|cut ?off|koneksi|connection|timeout|sistem|system|internal`)
+	internalReason = regexp.MustCompile(`admin|duplikat|duplicate|saldo|balance|request|limit|\bip\b|\bapi\b|\bkey\b|signature|whitelist|layanan|service|produk|product|stok|stock|gangguan|maintenance|perbaikan|cut ?off|koneksi|connection|timeout|sistem|system|internal`)
 	targetReason   = regexp.MustCompile(`tujuan|nomor|\bno\b|target|user ?id|\bid\b|player|\bzone\b|zona|server ?id|username|msisdn|\blink\b|akun game`)
-	wrongReason    = regexp.MustCompile(`salah|keliru|invalid|wrong|tidak valid|tidak ditemukan|not found|tidak terdaftar|tidak dikenal|tidak sesuai|tidak aktif|kurang digit|bukan`)
+	wrongReason    = regexp.MustCompile(`salah|tidak benar|digit kurang|kurang atau lebih|keliru|invalid|wrong|tidak valid|tidak ditemukan|not found|tidak terdaftar|tidak dikenal|tidak sesuai|tidak aktif|kurang digit|bukan`)
 )
 
 // AsksBuyer memberi tahu apakah pembeli perlu diminta mengecek tujuannya:
@@ -167,18 +185,19 @@ func CheckTargetText(t Tx, contact string) string {
 	if t.Store != "" {
 		lines = append(lines, "*"+strings.ToUpper(t.Store)+"*")
 	}
+	minta, label, benar := tujuan(t.Jenis)
 	lines = append(lines,
 		"⚠️ *PESANAN BELUM BERHASIL*",
 		"",
 		"Halo *"+name(t)+"*!",
 		"",
-		"Pesanan Anda belum berhasil diproses. Mohon cek kembali nomor/ID tujuannya:",
+		"Pesanan Anda belum berhasil diproses. Mohon cek kembali "+minta+":",
 		"",
 		"Order ID: "+t.OrderID,
 		"Produk: "+dash(t.ProductName),
-		"Tujuan: "+t.CustomerNo,
+		label+": "+t.CustomerNo,
 		"",
-		"Kalau ada yang keliru, balas pesan ini dengan Order ID dan nomor/ID yang benar.",
+		"Kalau ada yang keliru, balas pesan ini dengan Order ID dan "+benar+".",
 		"Kalau sudah benar, balas saja \"sudah benar\" supaya kami periksa.",
 	)
 	if contact != "" {

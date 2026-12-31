@@ -13,8 +13,8 @@ import (
 	"arvemart-go/app/services/wa"
 )
 
-// WA "cek nomor" ke pembeli: dikirim otomatis saat VIP menolak karena tujuan
-// keliru (wa.AsksBuyer), atau lewat tombol admin. Sekali per pesanan; tercatat
+// WA "cek nomor" ke pembeli: dikirim otomatis saat provider menolak karena
+// tujuan keliru (wa.AsksBuyer), atau lewat tombol admin. Sekali per pesanan; tercatat
 // di audit log sehingga tombolnya tahu pesan sudah dikirim.
 
 // AuditTxAskBuyer adalah aksi audit log untuk WA cek nomor.
@@ -89,10 +89,36 @@ func (s *Service) sendCheckTarget(ctx context.Context, t models.Transaction) err
 	p := models.Profil(ctx)
 	info := txInfo(t)
 	info.Store = p.ApplicationName
+	info.Jenis = s.jenisTujuan(ctx, t)
 	return s.WA.Send(ctx, t.WaPembeli, wa.CheckTargetText(info, storeWALink(p.NoWa)), "arvemart:"+t.OrderID+":cek-tujuan")
 }
 
-// notifyCheckTarget adalah kiriman otomatis setelah VIP menolak.
+// jenisTujuan memilih kalimat pesan cek tujuan menurut jenis produknya.
+func (s *Service) jenisTujuan(ctx context.Context, t models.Transaction) string {
+	if t.ProductID == nil {
+		return ""
+	}
+	p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID)
+	if err != nil {
+		return ""
+	}
+	switch jenisProduk(p) {
+	case "game":
+		return "game"
+	case "pulsa", "data", "emoney":
+		return "hp"
+	case "pln":
+		return "pln"
+	case jenisTagihan:
+		if p.Category == "PLN Pascabayar" {
+			return "pln"
+		}
+		return "tagihan"
+	}
+	return ""
+}
+
+// notifyCheckTarget adalah kiriman otomatis setelah provider menolak.
 func (s *Service) notifyCheckTarget(t models.Transaction) {
 	if t.WaPembeli == "" {
 		return

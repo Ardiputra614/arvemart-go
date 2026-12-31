@@ -1,17 +1,6 @@
 {{- $d := .D -}}
 <span hidden data-state="{{$d.Status}}" data-digi-state="{{$d.Digi}}" data-terminal-state="{{if $d.Terminal}}1{{end}}"></span>
-<div class="mb-4 flex items-center justify-between">
-  <div class="text-sm text-gray-400">Order ID: {{$d.OrderID}}</div>
-  <div class="flex items-center gap-2">
-    {{if not $d.Terminal}}
-    <div class="pill"><span class="mr-2 h-3 w-3 animate-spin rounded-full border border-blue-400 border-t-transparent"></span><span class="text-xs text-blue-400" data-live-text>Polling Mode</span></div>
-    {{end}}
-    <div class="pill" data-live-badge>
-      <span class="hidden items-center" data-live-on>{{template "components/icon" dict "N" "wifi" "C" "mr-2 h-4 w-4 animate-pulse text-green-500"}}<span class="text-xs text-green-500">Live</span></span>
-      <span class="flex items-center" data-live-off>{{template "components/icon" dict "N" "wifi-off" "C" "mr-2 h-4 w-4 text-yellow-500"}}<span class="text-xs text-yellow-500">Polling</span></span>
-    </div>
-  </div>
-</div>
+<div class="mb-4 text-sm text-gray-400">Order ID: {{$d.OrderID}}</div>
 
 <div class="mb-6 rounded-xl bg-gray-800 p-6">
   <div class="flex items-center gap-4">

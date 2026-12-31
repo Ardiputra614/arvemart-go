@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -257,19 +258,48 @@ func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]mod
 	if err != nil {
 		return nil, err
 	}
-	// Provider per kategori dulu, lalu yang ditutup penyedia dibuang. Disaring
-	// sebelum kembaran dibuang, supaya pasangan yang providernya aktif tetap
-	// tampil.
-	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool {
-		return !p.SellerProductStatus || !p.BuyerProductStatus
-	})
-	rows = svc.Dijual(ctx, rows)
+	return tampilan(ctx, svc, rows), nil
+}
+
+// tampilan menyaring produk satu layanan (rows: yang aktif di admin, urut
+// harga). Dipakai halaman pesan, API dan daftar harga, supaya yang tampil dan
+// yang ditagih sama: hanya yang bisa dibeli, satu barang sekali, yang
+// termurah. Kalau yang termurah habis, berikutnya yang tampil.
+func tampilan(ctx context.Context, svc *toko.Service, rows []models.Product) []models.Product {
+	// Provider per kategori dulu (perlu juga baris yang ditutup), lalu yang
+	// tidak bisa dibeli dibuang, sebelum kembaran dibuang.
+	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool { return !toko.Sellable(p) })
+	rows = svc.Dijual(ctx, satuJenis(rows))
 	batas := models.Profil(ctx).BatasHargaModal
 	out := produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas))
 	// Pulsa reguler, pulsa transfer, lalu paket data; di tiap kelompok tetap
 	// dari yang termurah.
 	slices.SortStableFunc(out, func(a, b models.Product) int { return cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)) })
-	return out, nil
+	return out
+}
+
+// ikutSosmed: produk sosmed, termasuk yang dikirim katalog sebagai isi ulang
+// biasa ("Shopee Followers Indonesia").
+var ikutSosmed = regexp.MustCompile(`(?i)\b(followers?|subscribers?)\b`)
+
+// satuJenis menjaga satu layanan berisi satu jenis saja: produk sosmed
+// (followers, views) tidak dijual di layanan isi ulang bermerek sama, dan
+// sebaliknya. Yang dipertahankan jenis yang terbanyak; seri, yang bukan sosmed.
+func satuJenis(rows []models.Product) []models.Product {
+	sosial := func(p models.Product) bool {
+		return p.ProductType == toko.SyncSocialMedia || ikutSosmed.MatchString(p.ProductName)
+	}
+	n := 0
+	for _, p := range rows {
+		if sosial(p) {
+			n++
+		}
+	}
+	if n == 0 || n == len(rows) {
+		return rows
+	}
+	pertahankan := n > len(rows)-n
+	return slices.DeleteFunc(rows, func(p models.Product) bool { return sosial(p) != pertahankan })
 }
 
 // cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat
@@ -298,7 +328,7 @@ func cadanganKembar(rows []models.Product, batas int64) map[string]bool {
 }
 
 // produkUnik membuang produk di atas batas harga modal, cadangan kembar dan
-// nama kembar (yang pertama menang). seen mencatat nama yang sudah diambil.
+// barang kembar (yang pertama menang). seen mencatat yang sudah diambil.
 func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool) []models.Product {
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
@@ -307,13 +337,7 @@ func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool
 		if !toko.DalamBatasModal(p, batas) || (p.Provider == toko.ProviderAidiPay && kembar[p.BuyerSKUCode]) {
 			continue
 		}
-		key := ""
-		if p.NormalizedName != nil {
-			key = *p.NormalizedName
-		}
-		if key == "" {
-			key = p.BuyerSKUCode
-		}
+		key := toko.KunciTampil(p)
 		if seen[key] {
 			continue
 		}
