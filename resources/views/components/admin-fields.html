@@ -21,7 +21,7 @@
     {{else if eq .Type "editor"}}
     {{template "components/admin-editor" .}}
     {{else if eq .Type "file"}}
-    {{if .Img}}<div class="mb-2 flex items-center gap-3"><img src="{{.Img}}" alt="Gambar sekarang" class="h-16 w-auto rounded-lg border border-gray-200 object-contain" loading="lazy">{{if .Remove}}<label class="flex items-center gap-1 text-xs text-red-600"><input type="checkbox" name="{{.Remove}}" value="1"> Hapus gambar</label>{{end}}</div>{{end}}
+    {{if .Img}}<div class="mb-2 flex flex-wrap items-center gap-3"><img src="{{.Img}}" alt="Gambar sekarang" class="h-16 w-auto rounded-lg border border-gray-200 object-contain" loading="lazy">{{if .Remove}}<label class="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-red-600"><input type="checkbox" name="{{.Remove}}" value="1"> Hapus gambar</label>{{end}}</div>{{end}}
     <input id="f-{{.Name}}" type="file" name="{{.Name}}" accept="image/jpeg,image/png,image/webp,image/gif" class="adm-input">
     {{else}}
     <input id="f-{{.Name}}" type="{{if eq .Type "datetime"}}datetime-local{{else}}{{.Type}}{{end}}" name="{{.Name}}" value="{{.Value}}" class="adm-input" placeholder="{{.Placeholder}}"{{if .Step}} step="{{.Step}}"{{end}}{{if .Min}} min="{{.Min}}"{{end}}{{if .Required}} required{{end}}{{if eq .Type "password"}} autocomplete="new-password"{{end}}>
