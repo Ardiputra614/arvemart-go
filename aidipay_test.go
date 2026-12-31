@@ -312,6 +312,30 @@ func TestAidiPayPPOB(t *testing.T) {
 		t.Fatalf("ganda: %q", deref(tr.StatusMessage))
 	}
 
+	// Gagal tanpa alasan, alasan "nomor salah" menyusul lewat callback: pembeli
+	// diminta mengecek nomornya, sekali saja.
+	ap.mu.Lock()
+	ap.answer = "FAILED"
+	ap.mu.Unlock()
+	id, tr = order()
+	ap.mu.Lock()
+	ap.answer = "PENDING"
+	ap.mu.Unlock()
+	for range 2 {
+		e.apCallback(t, "", map[string]any{"event_type": "ppob.transaction.updated", "tx_uuid": "tx-" + id, "external_id": id,
+			"status": "FAILED", "status_message": "Nomor ponsel tidak benar, digit kurang atau lebih."}, apSecret).AssertOK()
+		e.svc.Wait()
+	}
+	var cek []string
+	for _, m := range e.wa.find("PESANAN BELUM BERHASIL") {
+		if m["ref"] == "arvemart:"+id+":cek-tujuan" {
+			cek = append(cek, m["text"])
+		}
+	}
+	if len(cek) != 1 || !strings.Contains(cek[0], "Nomor HP: "+tr.CustomerNo) || strings.Contains(cek[0], "digit") {
+		t.Fatalf("WA cek nomor susulan: %q", cek)
+	}
+
 	// Callback format AidiPay dan tanda tangan PPOB atas isi saja.
 	token, err := database.For[models.Product](db).Where("buyer_sku_code", "AP-PLN20").First(ctx)
 	if err != nil {

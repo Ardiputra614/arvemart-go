@@ -526,7 +526,7 @@ func TestWebhookVIPErrorTidakDiulang(t *testing.T) {
 	}
 	for _, m := range cek {
 		if m["ref"] != "arvemart:"+tr.OrderID+":cek-tujuan" || !strings.Contains(m["text"], tr.OrderID) ||
-			!strings.Contains(m["text"], "Tujuan: "+tr.CustomerNo) || strings.Contains(m["text"], "tidak ditemukan") {
+			!strings.Contains(m["text"], "ID akun: "+tr.CustomerNo) || strings.Contains(m["text"], "tidak ditemukan") {
 			t.Fatalf("pesan pembeli: %v", m)
 		}
 	}
