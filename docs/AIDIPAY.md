@@ -64,7 +64,9 @@ Urutan nominal: pulsa reguler, pulsa transfer, lalu paket data, masing-masing da
 
 - Checkout, Topup admin dan perbaiki data menolak nomor HP pulsa/data yang tidak diawali 08 atau panjangnya di luar 10 sampai 13 angka.
 - Alasan gagal dari AidiPay (dari callback) tampil di detail transaksi.
-- Ref kiriman pertama adalah nomor pesanan; kiriman ulang diberi penanda di depan (`R1-ORD-...`). Sebelumnya berakhiran `-1` dan ditolak "Duplikat transaksi". Penyebab pastinya belum diketahui (dokumentasi AidiPay tidak menyebut aturan duplikat), jadi perlu diuji.
+- Ref kiriman pertama adalah nomor pesanan. Tiap kiriman ulang sesudah pasti gagal mendapat ref acak baru (`AR` + 16 angka), disimpan di baris transaksi yang sama (**Request provider**: `external_id`, riwayatnya `refs`); nomor pesanan tidak berubah. Kiriman yang hasilnya belum diketahui memakai ref yang sama supaya tidak memesan dua kali.
+- Sebelumnya ref kiriman ulang berakhiran `-1` dan ditolak "Duplikat transaksi". Penyebab pastinya belum diketahui (dokumentasi AidiPay tidak menyebut aturan duplikat), jadi perlu diuji.
+- Callback gagal dari ref lama tidak mengubah kiriman baru. Sukses dari ref lama tetap dicatat; kalau sudah ada kiriman lain, admin diberi tahu (`RC GANDA`).
 - Ditolak "Duplikat transaksi" tidak dialihkan otomatis ke VIP. Cek dashboard AidiPay dulu, karena kiriman sebelumnya mungkin sukses.
 - Saldo untuk transaksi FAILED dikembalikan otomatis oleh AidiPay (menurut dokumentasinya).
 

@@ -262,7 +262,8 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan str
 
 // nilaiPindah adalah perubahan kolom saat pesanan dipindah ke provider rute r.
 // Kiriman lama dilupakan supaya kabarnya tidak mengubah kiriman baru, kecuali
-// nomor percobaan AidiPay: external_id yang sama berarti transaksi yang sama.
+// ref AidiPay: ref yang hasilnya belum pasti dipakai lagi (transaksi yang
+// sama), dan riwayatnya disimpan supaya sukses yang terlambat tetap dikenali.
 func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[string]any {
 	modal := float64(r.Price) * float64(max(t.Quantity, 1))
 	vals := map[string]any{
@@ -273,8 +274,8 @@ func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[st
 		"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
 		"status_message": pesan,
 	}
-	if a := apState(t).Attempt; a > 0 {
-		raw, _ := json.Marshal(apRequest{Attempt: a})
+	if a := apState(t); a.Attempt > 0 || len(a.Refs) > 0 {
+		raw, _ := json.Marshal(apRequest{Attempt: a.Attempt, ExternalID: a.ExternalID, Refs: a.Refs})
 		vals["digiflazz_request"] = string(raw)
 	}
 	return vals

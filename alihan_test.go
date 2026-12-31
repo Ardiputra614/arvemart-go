@@ -83,7 +83,7 @@ func TestGantiProviderManual(t *testing.T) {
 	before, _ := topups()
 	tr = ganti(tr, false)
 	n, ext := topups()
-	if tr.Provider != "aidipay" || tr.BuyerSKUCode != "AP-ML86" || deref(tr.ProviderFallback) != "vipreseller" || n != before+1 || ext != "R1-"+tr.OrderID {
+	if tr.Provider != "aidipay" || tr.BuyerSKUCode != "AP-ML86" || deref(tr.ProviderFallback) != "vipreseller" || n != before+1 || len(ext) != 18 {
 		t.Fatalf("lewat AidiPay: %d %q %+v", n-before, ext, tr)
 	}
 	// Kabar gagal percobaan lama tidak mengubah kiriman baru.

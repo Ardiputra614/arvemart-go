@@ -268,8 +268,9 @@ func TestAidiPayPPOB(t *testing.T) {
 	if _, ok, err := e.svc.ForceRetry(ctx, tr.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if _, ext := ap.last(); ext != "R1-"+id {
-		t.Fatal("external_id lama dipakai ulang", ext)
+	_, baru := ap.last()
+	if !strings.HasPrefix(baru, "AR") || len(baru) != 18 {
+		t.Fatal("external_id lama dipakai ulang", baru)
 	}
 	event(tr, id, "SUCCESS")
 	if tr = e.tx(t, id); tr.DigiflazzStatus != "success" {
@@ -292,8 +293,23 @@ func TestAidiPayPPOB(t *testing.T) {
 	if _, ok, err := e.svc.ForceRetry(ctx, tr.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if n, ext := ap.last(); n != sebelum+2 || ext != "R1-"+id {
+	if n, ext := ap.last(); n != sebelum+2 || !strings.HasPrefix(ext, "AR") || ext == baru {
 		t.Fatalf("external_id baru: %d %q", n, ext)
+	}
+	// Callback dengan ref acak ketemu pesanannya walau tx_uuid belum dikenal;
+	// sukses dari ref lama sesudahnya ditandai terisi dua kali.
+	_, acak := ap.last()
+	lain := func(ext, uuid string) {
+		e.apCallback(t, "", map[string]any{"event_type": "ppob.transaction.updated", "tx_uuid": uuid, "external_id": ext,
+			"status": "SUCCESS", "serial_number": "SN-9"}, apSecret).AssertOK()
+	}
+	lain(acak, "tx-acak")
+	if tr = e.tx(t, id); tr.DigiflazzStatus != "success" {
+		t.Fatalf("sukses ref acak: %+v", tr)
+	}
+	lain(id, "tx-lama")
+	if tr = e.tx(t, id); !strings.Contains(deref(tr.StatusMessage), "juga sukses") {
+		t.Fatalf("ganda: %q", deref(tr.StatusMessage))
 	}
 
 	// Callback format AidiPay dan tanda tangan PPOB atas isi saja.
