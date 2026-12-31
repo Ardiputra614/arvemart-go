@@ -173,6 +173,57 @@ func TestNominalSamaTampilSekali(t *testing.T) {
 	}
 }
 
+// Barang percobaan katalog tidak dijual, dan produk sosmed tidak tampil di
+// layanan isi ulang bermerek sama.
+func TestLayananTanpaUjiDanSosmedNyasar(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	for sku, v := range map[string]struct{ name, jenis string }{
+		"UJI": {"86 Diamonds Tested", s.diamond.ProductType}, "NYASAR": {"Followers Indonesia", toko.SyncSocialMedia}, "BIASA": {"Contest Pack", s.diamond.ProductType},
+	} {
+		p := s.diamond
+		p.ID, p.ProductName, p.BuyerSKUCode, p.ProductType, p.SellingPrice = 0, v.name, sku, v.jenis, 100
+		if err := database.For[models.Product](e.app.DB).Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out struct{ Data []models.Product }
+	e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
+	var skus []string
+	for _, p := range out.Data {
+		skus = append(skus, p.BuyerSKUCode)
+	}
+	if got := strings.Join(skus, ","); got != "BIASA,ML5,ML86" {
+		t.Fatalf("tampil: %s", got)
+	}
+
+	// "Buat otomatis" tidak memasukkan followers ke layanan saldo bermerek sama.
+	db := e.app.DB
+	svc := models.Service{Name: "Shopee Pay", Slug: "shopee", CategoryID: s.cat.ID, CustomerNoFormat: "satu_input", Field1Label: "Nomor", IsActive: true}
+	if err := database.For[models.Service](db).Create(ctx, &svc); err != nil {
+		t.Fatal(err)
+	}
+	produk := func(sku, jenis, brand, category, name, slug string) models.Product {
+		p := s.diamond
+		p.ID, p.BuyerSKUCode, p.ProductType, p.Brand, p.Category, p.ProductName, p.Slug = 0, sku, jenis, brand, category, name, slug
+		p.NormalizedName = nil
+		if err := database.For[models.Product](db).Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	produk("SP10", toko.SyncPrepaid, "SHOPEE", "E-Money", "Saldo Shopee 10K", "shopee")
+	f := produk("FOL", toko.SyncSocialMedia, "-", "Shopee Followers", "Shopee Followers Indonesia", toko.Slug("Shopee Followers Indonesia"))
+	if _, err := e.svc.AutoServices(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	f, err := database.For[models.Product](db).Where("id", f.ID).First(ctx)
+	if err != nil || f.Slug == "shopee" {
+		t.Fatalf("followers masuk layanan saldo: %q %v", f.Slug, err)
+	}
+}
+
 func TestServicePageSEOAndSitemap(t *testing.T) {
 	e := setupToko(t)
 	e.seed(t)

@@ -268,13 +268,30 @@ func tampilan(ctx context.Context, svc *toko.Service, rows []models.Product) []m
 	// Provider per kategori dulu (perlu juga baris yang ditutup), lalu yang
 	// tidak bisa dibeli dibuang, sebelum kembaran dibuang.
 	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool { return !toko.Sellable(p) })
-	rows = svc.Dijual(ctx, rows)
+	rows = svc.Dijual(ctx, satuJenis(rows))
 	batas := models.Profil(ctx).BatasHargaModal
 	out := produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas))
 	// Pulsa reguler, pulsa transfer, lalu paket data; di tiap kelompok tetap
 	// dari yang termurah.
 	slices.SortStableFunc(out, func(a, b models.Product) int { return cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)) })
 	return out
+}
+
+// satuJenis menjaga satu layanan berisi satu jenis saja: produk sosmed
+// (followers, views) tidak dijual di layanan isi ulang bermerek sama, dan
+// sebaliknya. Yang dipertahankan jenis yang terbanyak; seri, yang bukan sosmed.
+func satuJenis(rows []models.Product) []models.Product {
+	sosmed := 0
+	for _, p := range rows {
+		if p.ProductType == toko.SyncSocialMedia {
+			sosmed++
+		}
+	}
+	if sosmed == 0 || sosmed == len(rows) {
+		return rows
+	}
+	pertahankan := sosmed > len(rows)-sosmed
+	return slices.DeleteFunc(rows, func(p models.Product) bool { return (p.ProductType == toko.SyncSocialMedia) != pertahankan })
 }
 
 // cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat

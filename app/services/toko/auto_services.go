@@ -51,13 +51,22 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 
 	type group struct {
 		name    string
+		sosmed  bool
 		free    []models.Product // belum di layanan mana pun
 		targets []string         // layanan yang sudah dipakai produk sejenis
 	}
 	groups := map[string]*group{}
 	var keys []string
+	// isi mencatat jenis produk tiap layanan: sosmed atau isi ulang.
+	isi := map[string]map[bool]bool{}
 	for _, p := range products {
 		linked := isLive[p.Slug]
+		if linked {
+			if isi[p.Slug] == nil {
+				isi[p.Slug] = map[bool]bool{}
+			}
+			isi[p.Slug][p.ProductType == SyncSocialMedia] = true
+		}
 		if !linked && !autoSlug(p) {
 			continue // slug diatur admin, atau layanannya sudah dihapus
 		}
@@ -73,7 +82,7 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		key := base + "\x00" + strconv.FormatBool(p.ProductType == SyncSocialMedia)
 		g := groups[key]
 		if g == nil {
-			g = &group{name: name}
+			g = &group{name: name, sosmed: p.ProductType == SyncSocialMedia}
 			groups[key], keys = g, append(keys, key)
 		}
 		switch {
@@ -95,6 +104,15 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		if slices.Contains(reserved, slug) {
 			slug += "-top-up"
 		}
+		// Layanan isi ulang tidak diisi sosmed bermerek sama, dan sebaliknya.
+		cocok := func(s string) bool { return len(isi[s]) == 0 || isi[s][g.sosmed] }
+		if isLive[slug] && !cocok(slug) {
+			if g.sosmed {
+				slug += "-sosmed"
+			} else {
+				slug += "-top-up"
+			}
+		}
 		target := ""
 		switch {
 		case len(g.targets) == 1:
@@ -107,7 +125,7 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 		default:
 			for _, v := range live {
 				// Ejaan lain ("Shopee Pay" dan "ShopeePay") layanan yang sama.
-				if KunciMerek(v.Name) == base {
+				if KunciMerek(v.Name) == base && cocok(v.Slug) {
 					target = v.Slug
 					break
 				}
@@ -129,6 +147,7 @@ func (s *Service) AutoServices(ctx context.Context, reserved []string) (AutoServ
 				return res, err
 			}
 			isLive[slug], target = true, slug
+			isi[slug] = map[bool]bool{g.sosmed: true}
 			res.Created++
 		}
 		var ids []any

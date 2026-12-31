@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/mail"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -130,9 +131,14 @@ func ApplicationFee(p models.ProfilAplikasi) float64 {
 	return f
 }
 
-// Sellable memberi tahu apakah produk boleh dibeli.
+// produkUji mengenali barang percobaan dari katalog provider, misalnya
+// "Z - TEST API" atau "172 Diamonds Tested".
+var produkUji = regexp.MustCompile(`(?i)\btest(ed|ing)?\b|jangan (di ?)?order`)
+
+// Sellable memberi tahu apakah produk boleh dibeli. Barang percobaan tidak
+// pernah dijual.
 func Sellable(p models.Product) bool {
-	return p.BuyerProductStatus && p.SellerProductStatus && p.IsActive && !p.Gangguan
+	return p.BuyerProductStatus && p.SellerProductStatus && p.IsActive && !p.Gangguan && !produkUji.MatchString(p.ProductName)
 }
 
 // DalamBatasModal memberi tahu apakah harga modal produk masih di bawah batas
