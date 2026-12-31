@@ -68,6 +68,16 @@ func jenisProduk(p models.Product) string {
 	return "lain"
 }
 
+// SemuaSeluler: semua produknya pulsa atau paket data, jadi tujuannya nomor HP.
+func SemuaSeluler(products []models.Product) bool {
+	for _, p := range products {
+		if j := jenisProduk(p); j != "pulsa" && j != "data" {
+			return false
+		}
+	}
+	return len(products) > 0
+}
+
 // penyedia adalah provider sebuah produk; data lama selain AidiPay dikirim
 // lewat VIP.
 func penyedia(p models.Product) string {
