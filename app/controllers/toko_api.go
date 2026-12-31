@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -277,21 +278,28 @@ func tampilan(ctx context.Context, svc *toko.Service, rows []models.Product) []m
 	return out
 }
 
+// ikutSosmed: produk sosmed, termasuk yang dikirim katalog sebagai isi ulang
+// biasa ("Shopee Followers Indonesia").
+var ikutSosmed = regexp.MustCompile(`(?i)\b(followers?|subscribers?)\b`)
+
 // satuJenis menjaga satu layanan berisi satu jenis saja: produk sosmed
 // (followers, views) tidak dijual di layanan isi ulang bermerek sama, dan
 // sebaliknya. Yang dipertahankan jenis yang terbanyak; seri, yang bukan sosmed.
 func satuJenis(rows []models.Product) []models.Product {
-	sosmed := 0
+	sosial := func(p models.Product) bool {
+		return p.ProductType == toko.SyncSocialMedia || ikutSosmed.MatchString(p.ProductName)
+	}
+	n := 0
 	for _, p := range rows {
-		if p.ProductType == toko.SyncSocialMedia {
-			sosmed++
+		if sosial(p) {
+			n++
 		}
 	}
-	if sosmed == 0 || sosmed == len(rows) {
+	if n == 0 || n == len(rows) {
 		return rows
 	}
-	pertahankan := sosmed > len(rows)-sosmed
-	return slices.DeleteFunc(rows, func(p models.Product) bool { return (p.ProductType == toko.SyncSocialMedia) != pertahankan })
+	pertahankan := n > len(rows)-n
+	return slices.DeleteFunc(rows, func(p models.Product) bool { return sosial(p) != pertahankan })
 }
 
 // cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat

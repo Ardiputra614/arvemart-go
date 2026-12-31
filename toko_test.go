@@ -180,7 +180,7 @@ func TestLayananTanpaUjiDanSosmedNyasar(t *testing.T) {
 	s := e.seed(t)
 	ctx := context.Background()
 	for sku, v := range map[string]struct{ name, jenis string }{
-		"UJI": {"86 Diamonds Tested", s.diamond.ProductType}, "NYASAR": {"Followers Indonesia", toko.SyncSocialMedia}, "BIASA": {"Contest Pack", s.diamond.ProductType},
+		"UJI": {"86 Diamonds Tested", s.diamond.ProductType}, "IKUT": {"Shopee Followers Indonesia", s.diamond.ProductType}, "NYASAR": {"Followers Indonesia", toko.SyncSocialMedia}, "BIASA": {"Contest Pack", s.diamond.ProductType},
 	} {
 		p := s.diamond
 		p.ID, p.ProductName, p.BuyerSKUCode, p.ProductType, p.SellingPrice = 0, v.name, sku, v.jenis, 100
