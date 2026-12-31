@@ -421,9 +421,14 @@ func (a *Admin) ServicesPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	// Saklar zona hanya berarti bila game memakai AidiPay.
+	aturan, err := a.Svc.AturanKategori(c.Context())
+	if err != nil {
+		return err
+	}
 	apGame := map[string]bool{}
 	for _, p := range apRows {
-		apGame[p.Slug] = true
+		apGame[p.Slug] = aturan["game"].Utama == toko.ProviderAidiPay || aturan["game"].Cadangan == toko.ProviderAidiPay
 	}
 	status := c.Query("status")
 	plan, err := a.Svc.MergePlan(c.Context())

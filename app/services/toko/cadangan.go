@@ -88,7 +88,12 @@ func (s *Service) ruteProduk(ctx context.Context, p models.Product, qty int, sel
 	_, off := s.menuProvider(ctx)
 	// Admin yang menguji memilih produk AidiPay-nya sendiri.
 	tahan := s.zona(ctx).ditahan(p) && !(SedangUji(ctx) && p.Provider == ProviderAidiPay)
-	return slices.DeleteFunc(routes, func(r rute) bool { return off[r.Provider] || tahan && r.Provider == ProviderAidiPay })
+	// Hanya provider utama dan cadangan kategorinya.
+	pil, diatur := s.pilihan(ctx, jenisProduk(p), off)
+	return slices.DeleteFunc(routes, func(r rute) bool {
+		return off[r.Provider] || tahan && r.Provider == ProviderAidiPay ||
+			diatur && r.Provider != pil.Utama && r.Provider != pil.Cadangan
+	})
 }
 
 // semuaRute adalah ruteProduk sebelum provider yang dimatikan dibuang.
@@ -114,6 +119,8 @@ func (s *Service) semuaRute(ctx context.Context, p models.Product, qty int, sell
 	switch {
 	case err != nil:
 		s.Log.Warn("[CADANGAN] SKU cadangan tidak ada di daftar produk", "sku", p.BuyerSKUCode, "cadangan", sku)
+	case bedaOperator(p, b):
+		s.Log.Warn("[CADANGAN] cadangan milik operator lain, tidak dipakai", "sku", p.BuyerSKUCode, "cadangan", sku)
 	case !Sellable(b) || (b.ProductType != SyncPrepaid && b.ProductType != SyncGameFeature):
 		s.Log.Warn("[CADANGAN] produk cadangan sedang tidak aktif", "cadangan", sku)
 	case float64(b.Price)*float64(max(qty, 1)) > selling:
@@ -124,7 +131,15 @@ func (s *Service) semuaRute(ctx context.Context, p models.Product, qty int, sell
 	if len(routes) < 2 {
 		return routes
 	}
-	order, _ := s.menuProvider(ctx)
+	// Provider utama kategorinya lebih dulu, kecuali produknya punya prioritas.
+	_, off := s.menuProvider(ctx)
+	pil, _ := s.pilihan(ctx, jenisProduk(p), off)
+	utamaKategori := func(name string) int {
+		if name == pil.Utama {
+			return 0
+		}
+		return 1
+	}
 	slices.SortStableFunc(routes, func(a, b rute) int {
 		if want := p.PriorityProvider; want == a.Provider || want == b.Provider {
 			if want == a.Provider {
@@ -132,7 +147,7 @@ func (s *Service) semuaRute(ctx context.Context, p models.Product, qty int, sell
 			}
 			return 1
 		}
-		return order[a.Provider] - order[b.Provider]
+		return utamaKategori(a.Provider) - utamaKategori(b.Provider)
 	})
 	return routes
 }
@@ -247,7 +262,8 @@ func (s *Service) pindahCadangan(ctx context.Context, id int64, dari, alasan str
 
 // nilaiPindah adalah perubahan kolom saat pesanan dipindah ke provider rute r.
 // Kiriman lama dilupakan supaya kabarnya tidak mengubah kiriman baru, kecuali
-// nomor percobaan AidiPay: external_id yang sama berarti transaksi yang sama.
+// ref AidiPay: ref yang hasilnya belum pasti dipakai lagi (transaksi yang
+// sama), dan riwayatnya disimpan supaya sukses yang terlambat tetap dikenali.
 func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[string]any {
 	modal := float64(r.Price) * float64(max(t.Quantity, 1))
 	vals := map[string]any{
@@ -258,8 +274,8 @@ func (s *Service) nilaiPindah(t models.Transaction, r rute, pesan string) map[st
 		"next_retry_at":  s.Now().UTC().Add(SafetyRetry),
 		"status_message": pesan,
 	}
-	if a := apState(t).Attempt; a > 0 {
-		raw, _ := json.Marshal(apRequest{Attempt: a})
+	if a := apState(t); a.Attempt > 0 || len(a.Refs) > 0 {
+		raw, _ := json.Marshal(apRequest{Attempt: a.Attempt, ExternalID: a.ExternalID, Refs: a.Refs})
 		vals["digiflazz_request"] = string(raw)
 	}
 	return vals

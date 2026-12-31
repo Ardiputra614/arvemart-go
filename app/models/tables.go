@@ -400,6 +400,17 @@ type Provider struct {
 // TableName memakai nama tabel lama.
 func (Provider) TableName() string { return "providers" }
 
+// ProviderKategori: provider utama dan cadangan satu kategori produk.
+type ProviderKategori struct {
+	database.Model
+	Jenis    string `db:"jenis" json:"jenis"`
+	Utama    string `db:"utama" json:"utama"`
+	Cadangan string `db:"cadangan" json:"cadangan"`
+}
+
+// TableName tanpa akhiran jamak.
+func (ProviderKategori) TableName() string { return "provider_kategori" }
+
 // Transaction adalah baris tabel transactions.
 type Transaction struct {
 	database.Model

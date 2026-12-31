@@ -19,7 +19,7 @@ func (s *Service) SlugBisaDibeli(ctx context.Context) (map[string]bool, error) {
 	return cachedata.Remember(ctx, "layanan:bisa-dibeli", func() (map[string]bool, error) {
 		rows, err := database.For[models.Product](s.DB).
 			Select("slug", "price", "product_type", "provider", "buyer_sku_code", "alt_sku_code", "alt_provider", "priority_provider",
-				"selling_price", "brand", "category", "is_active", "buyer_product_status", "seller_product_status", "gangguan").
+				"selling_price", "brand", "category", "type", "product_name", "is_active", "buyer_product_status", "seller_product_status", "gangguan").
 			Where("is_active", true).Where("buyer_product_status", true).Where("seller_product_status", true).Get(ctx)
 		if err != nil {
 			return nil, err
@@ -30,6 +30,10 @@ func (s *Service) SlugBisaDibeli(ctx context.Context) (map[string]bool, error) {
 		ada := map[string]bool{}
 		for _, p := range rows {
 			if ada[p.Slug] || !Sellable(p) || !DalamBatasModal(p, batas) {
+				continue
+			}
+			// Produk provider di luar aturan kategorinya tidak dijual.
+			if pil, ok := s.pilihan(ctx, jenisProduk(p), off); ok && penyedia(p) != pil.Utama && penyedia(p) != pil.Cadangan {
 				continue
 			}
 			if !s.bisaDikirim(ctx, p, off, z) {

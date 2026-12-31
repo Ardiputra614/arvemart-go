@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Ardiputra614/arves-go/database"
+
 	"arvemart-go/app/models"
 )
 
@@ -90,6 +92,13 @@ func (s *Service) replaceNumber(ctx context.Context, id int64, customerNo string
 	}
 	if customerNo == "" {
 		return t, bad("Masukkan data tujuan")
+	}
+	if t.ProductID != nil {
+		if p, err := database.For[models.Product](s.DB).Find(ctx, *t.ProductID); err == nil {
+			if err := cekNomorSeluler(p, customerNo); err != nil {
+				return t, err
+			}
+		}
 	}
 	// next_retry_at adalah cadangan bila job antrean hilang saat restart.
 	// provider_trx_id lama dikosongkan supaya callback percobaan sebelumnya

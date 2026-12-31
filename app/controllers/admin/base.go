@@ -412,6 +412,7 @@ var navItems = []NavItem{
 	{"/admin/profil-aplikasi", "Profil Aplikasi", "user", false},
 	{"/admin/faq", "FAQ", "help", false},
 	{"/admin/providers", "Providers", "box", false},
+	{"/admin/provider-kategori", "Provider per kategori", "percent", false},
 	{"/admin/vouchers", "Voucher", "ticket", false},
 	{"/admin/reviews", "Ulasan", "chat", false},
 	{"/admin/topup", "Top up", "wallet", false},

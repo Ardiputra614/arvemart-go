@@ -6,6 +6,7 @@ import (
 
 	"github.com/Ardiputra614/arves-go/database"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 )
@@ -15,6 +16,7 @@ import (
 func TestProviderCadangan(t *testing.T) {
 	e, ap := setupAidiPayToko(t)
 	s := e.seed(t)
+	gameLewatAidiPay(t, e)
 	c := pembeli(t, e)
 	ctx := context.Background()
 	db := e.app.DB
@@ -72,17 +74,11 @@ func TestProviderCadangan(t *testing.T) {
 		t.Fatalf("tidak boleh ke VIP: %+v", tr)
 	}
 
-	// Menu Provider: VIP utama, AidiPay cadangan.
-	for name, urutan := range map[string]int{"vipreseller": 1, "aidipay": 2} {
-		rows := database.For[models.Provider](db)
-		n, err := rows.Where("name", name).Update(ctx, map[string]any{"priority": urutan, "is_active": true})
-		if err == nil && n == 0 {
-			err = database.For[models.Provider](db).Create(ctx, &models.Provider{Name: name, DisplayName: name, ApiURL: "https://x.example", IsActive: true, Priority: urutan})
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
+	// Provider per kategori: VIP utama, AidiPay cadangan.
+	if err := e.svc.SimpanAturanKategori(ctx, map[string]toko.PilihanProvider{"game": {Utama: "vipreseller", Cadangan: "aidipay"}}); err != nil {
+		t.Fatal(err)
 	}
+	cachedata.Bust()
 	answer(200)
 	e.vipAnswers(`{"result":false,"message":"Layanan sedang gangguan"}`)
 	saldo, before, vip := e.saldo(t), topups(), e.vip.orderCount()

@@ -267,6 +267,9 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err != nil {
 		return Order{}, err
 	}
+	if err := cekNomorSeluler(q.Product, customerNo); err != nil {
+		return Order{}, err
+	}
 	if q.Bill != nil && s.TagihanDitutup() {
 		return Order{}, bad("Pembayaran tagihan belum dibuka")
 	}
@@ -419,6 +422,9 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64, harga
 	}
 	p, err := s.findProduct(ctx, b)
 	if err != nil {
+		return models.Transaction{}, err
+	}
+	if err := cekNomorSeluler(p, b.Str("customer_no")); err != nil {
 		return models.Transaction{}, err
 	}
 	q := Quote{Product: p, Quantity: 1}

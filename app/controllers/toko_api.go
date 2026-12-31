@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"slices"
@@ -251,17 +252,24 @@ func ServiceProducts(ctx context.Context, svc *toko.Service, slug string) ([]mod
 }
 
 func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]models.Product, error) {
-	rows, err := database.For[models.Product](database.Default()).
-		Where("seller_product_status", true).Where("buyer_product_status", true).Where("is_active", true).
+	rows, err := database.For[models.Product](database.Default()).Where("is_active", true).
 		Where("slug", slug).OrderBy("selling_price").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	// Disaring sebelum kembaran dibuang, supaya pasangan yang providernya
-	// aktif tetap tampil.
+	// Provider per kategori dulu, lalu yang ditutup penyedia dibuang. Disaring
+	// sebelum kembaran dibuang, supaya pasangan yang providernya aktif tetap
+	// tampil.
+	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool {
+		return !p.SellerProductStatus || !p.BuyerProductStatus
+	})
 	rows = svc.Dijual(ctx, rows)
 	batas := models.Profil(ctx).BatasHargaModal
-	return produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas)), nil
+	out := produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas))
+	// Pulsa reguler, pulsa transfer, lalu paket data; di tiap kelompok tetap
+	// dari yang termurah.
+	slices.SortStableFunc(out, func(a, b models.Product) int { return cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)) })
+	return out, nil
 }
 
 // cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat

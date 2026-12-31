@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -153,6 +154,8 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 	var fresh, bills, games []models.Product
 	counts := map[string]int{}
 	seen := map[string]bool{}
+	// Operator yang digabung AidiPay, dan nama di dalamnya yang tidak jelas.
+	campur, takJelas := map[string]string{}, map[string]int{}
 	for _, r := range remote {
 		cat := aidipayCategories[strings.ToUpper(r.Category)]
 		name := clip255(strings.TrimSpace(r.Name))
@@ -176,6 +179,14 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 			continue
 		}
 		seen[r.Code] = true
+		if (cat == "Pulsa" || cat == "Data") && bill == "" {
+			if o, ok := operatorDariNama(name); !ok {
+				takJelas[KunciMerek(operator)]++
+			} else if KunciMerek(o) != KunciMerek(operator) {
+				campur[KunciMerek(operator)] = strings.ToUpper(strings.TrimSpace(operator))
+				operator = o
+			}
+		}
 		brand := strings.ToUpper(strings.TrimSpace(operator))
 		if brand == "" {
 			brand = "-"
@@ -239,6 +250,10 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 	if err := s.RefreshProviderCategories(ctx, ProviderAidiPay, counts); err != nil {
 		s.Log.Warn("[SYNC] gagal update provider_categories", "error", err)
 	}
+	moved, belum, err := s.pindahOperator(ctx, rules)
+	if err != nil {
+		s.Log.Warn("[SYNC] gagal memindahkan produk ke operatornya", "error", err)
+	}
 	linked, unknown, err := s.hubungkanGameAidiPay(ctx, rules)
 	if err != nil {
 		s.Log.Warn("[SYNC] gagal memasukkan game AidiPay ke layanan", "error", err)
@@ -255,8 +270,19 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 	if linked > 0 {
 		msg += fmt.Sprintf(", %d produk game masuk layanan", linked)
 	}
-	if unknown > 0 {
+	if aturan, _ := s.AturanKategori(ctx); unknown > 0 && (aturan["game"].Utama == ProviderAidiPay || aturan["game"].Cadangan == ProviderAidiPay) {
 		msg += fmt.Sprintf(", %d produk game belum dikenali (masukkan lewat tombol Produk di layanan)", unknown)
+	}
+	if moved > 0 {
+		msg += fmt.Sprintf(", %d produk dipindah ke operator yang benar", moved)
+	}
+	for _, o := range slices.Sorted(maps.Keys(belum)) {
+		msg += fmt.Sprintf(", %d produk %s belum punya layanan (tekan Buat otomatis dari produk di Services)", belum[o], o)
+	}
+	for _, k := range slices.Sorted(maps.Keys(campur)) {
+		if n := takJelas[k]; n > 0 {
+			msg += fmt.Sprintf(", %d nama tanpa operator tetap di %s", n, campur[k])
+		}
 	}
 	return done(true, msg)
 }
@@ -267,6 +293,9 @@ func (s *Service) syncAidiPay(ctx context.Context, res *SyncResult, done func(bo
 type apRequest struct {
 	Attempt    int    `json:"attempt"`
 	ExternalID string `json:"external_id,omitempty"`
+	// Semua ref yang pernah dikirim, dan ref yang berhasil.
+	Refs   []string `json:"refs,omitempty"`
+	Sukses string   `json:"sukses,omitempty"`
 	// Khusus tagihan: nominal yang dibayar pembeli, periodenya, dan
 	// inquiry_ref (untuk nomor No) dari permintaan yang sudah dikirim.
 	BillAmount int64  `json:"bill_amount,omitempty"`
@@ -283,11 +312,48 @@ func apState(t models.Transaction) apRequest {
 	return r
 }
 
-func apExternalID(orderID string, attempt int) string {
+// apRef adalah ref ke AidiPay untuk kiriman berikutnya. Ref yang tersimpan
+// dipakai lagi (hasilnya belum diketahui, ref baru bisa memesan dua kali).
+// Kiriman pertama memakai nomor pesanan; kiriman ulang mendapat ref acak baru,
+// karena ref berakhiran -1 ditolak "Duplikat transaksi".
+func apRef(t models.Transaction, r apRequest) string {
+	switch {
+	case r.ExternalID != "":
+		return r.ExternalID
+	case r.Attempt == 0 && len(r.Refs) == 0:
+		return t.OrderID
+	}
+	// Memuat ID baris transaksi supaya callback bisa dicari tanpa tergantung
+	// bentuk kolom JSON di tiap database.
+	return fmt.Sprintf("AR%08d", t.ID) + randomString(8, "0123456789")
+}
+
+// refTransaksi membaca ID transaksi dari ref kiriman ulang buatan apRef.
+func refTransaksi(ext string) (int64, bool) {
+	if len(ext) < 18 || !strings.HasPrefix(ext, "AR") || strings.Trim(ext[2:], "0123456789") != "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(ext[2:len(ext)-8], 10, 64)
+	return id, err == nil && id > 0
+}
+
+// apRefLama: bentuk ref sebelum ref acak (nomor pesanan, lalu ORD...-1).
+func apRefLama(orderID string, attempt int) string {
 	if attempt == 0 {
 		return orderID
 	}
 	return orderID + "-" + strconv.Itoa(attempt)
+}
+
+// apRefTerakhir adalah ref kiriman paling akhir.
+func apRefTerakhir(orderID string, r apRequest) string {
+	switch {
+	case len(r.Refs) > 0:
+		return r.Refs[len(r.Refs)-1]
+	case r.Attempt > 0:
+		return apRefLama(orderID, r.Attempt-1)
+	}
+	return ""
 }
 
 func (s *Service) apSend(ctx context.Context, t models.Transaction, r apRequest) (aidipay.Transaction, error) {
@@ -318,7 +384,7 @@ func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error 
 		return s.handleError(ctx, id, codeAPError, "AidiPay belum dikonfigurasi")
 	}
 	r := apState(t)
-	ext := apExternalID(t.OrderID, r.Attempt)
+	ext := apRef(t, r)
 	if strings.EqualFold(deref(t.ProductType), SyncPostpaid) && (r.Ref == "" || r.ExternalID != ext || r.No != t.CustomerNo) {
 		// Belum ada permintaan yang dikirim: minta inquiry_ref baru (yang lama
 		// hanya berlaku sebentar) dan pastikan tagihannya masih sama.
@@ -343,6 +409,9 @@ func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error 
 		r.BillAmount = amount
 	}
 	r.ExternalID = ext
+	if !slices.Contains(r.Refs, ext) {
+		r.Refs = append(r.Refs, ext)
+	}
 	raw, _ := json.Marshal(r)
 	if err := s.set(ctx, id, map[string]any{"provider": ProviderAidiPay, "provider_name": "AidiPay",
 		"last_error_code": CodeVIPCheck, "status_message": msgSending, "next_retry_at": nil,
@@ -351,9 +420,14 @@ func (s *Service) topupAidiPay(ctx context.Context, t models.Transaction) error 
 	}
 	res, err := s.apSend(ctx, t, r)
 	ctx = context.WithoutCancel(ctx)
-	// AidiPay pasti tidak membuat transaksi: inquiry_ref tidak dipakai lagi.
-	if r.Ref != "" && (aidipay.Rejected(err) || aidipay.NoBalance(err)) {
+	// AidiPay pasti tidak membuat transaksi: inquiry_ref tidak dipakai lagi,
+	// dan bila ditolak (tanpa pernah tak terjawab) kiriman berikutnya memakai
+	// ref baru.
+	if aidipay.Rejected(err) || aidipay.NoBalance(err) {
 		r.Ref = ""
+		if aidipay.Rejected(err) && deref(t.ProviderFallback) != fallbackUnsure {
+			r.ExternalID = ""
+		}
 		if err := s.apSave(ctx, id, r); err != nil {
 			return err
 		}
@@ -401,12 +475,23 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 		return nil // sudah dialihkan ke provider lain
 	}
 	status := strings.ToUpper(res.Status)
+	r := apState(t)
+	// Kiriman lain juga sukses sesudah pesanan selesai: pembeli terisi dua kali.
+	if t.DigiflazzStatus == "success" && status == "SUCCESS" && res.ExternalID != "" && r.Sukses != "" && res.ExternalID != r.Sukses {
+		s.laporGanda(t, "AidiPay")
+		return s.set(ctx, id, map[string]any{"status_message": "AidiPay: kiriman ref " + res.ExternalID + " juga sukses. Cek dashboard AidiPay, pembeli mungkin terisi dua kali."})
+	}
 	// Sudah selesai (misalnya callback mendahului jawaban TopUp): tidak diubah.
 	if t.DigiflazzStatus == "success" || (Done(t.DigiflazzStatus) && status != "SUCCESS") {
 		return nil
 	}
 	// Kabar pending atau gagal milik percobaan sebelumnya diabaikan.
-	if status != "SUCCESS" && res.ExternalID != "" && res.ExternalID != apExternalID(t.OrderID, apState(t).Attempt) {
+	if status != "SUCCESS" && res.ExternalID != "" && res.ExternalID != r.ExternalID {
+		// Kecuali alasan kegagalannya, yang datang sesudah jawaban pertama.
+		if r.ExternalID == "" && res.Message != "" && deref(t.LastErrorCode) == codeAPFailed &&
+			res.ExternalID == apRefTerakhir(t.OrderID, r) {
+			return s.set(ctx, id, map[string]any{"status_message": TruncateStatusMessage(apAlasan(res.Message))})
+		}
 		return nil
 	}
 	if status == "SUCCESS" && Done(t.DigiflazzStatus) {
@@ -423,19 +508,44 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 	msg := res.Message
 	switch status {
 	case "SUCCESS":
-		return s.markSuccess(ctx, id, res.Serial, res.UUID)
+		ref := res.ExternalID
+		if ref == "" {
+			ref = r.ExternalID
+		}
+		lama := ref != r.ExternalID && percobaanLama(t, ref)
+		r.Sukses = ref
+		if err := s.apSave(ctx, id, r); err != nil {
+			return err
+		}
+		if err := s.markSuccess(ctx, id, res.Serial, res.UUID); err != nil || !lama {
+			return err
+		}
+		if last := apRefTerakhir(t.OrderID, r); last != "" && last != ref {
+			s.laporGanda(t, "AidiPay")
+		}
+		return s.set(ctx, id, map[string]any{"status_message": "Transaksi berhasil (kiriman sebelumnya, ref " + ref + ")"})
 	case "FAILED", "REFUND":
-		r := apState(t)
+		ref := r.ExternalID
+		if ref != "" && !slices.Contains(r.Refs, ref) {
+			r.Refs = append(r.Refs, ref)
+		}
 		r.Attempt++
 		r.ExternalID, r.Ref = "", ""
 		if err := s.apSave(ctx, id, r); err != nil {
 			return err
 		}
+		duplikat := apDuplikat(msg)
 		if msg == "" {
-			msg = "Pesanan digagalkan AidiPay"
+			msg = "AidiPay menjawab " + status + " tanpa alasan. Cek di dashboard AidiPay, ref " + apRefTerakhir(t.OrderID, r)
+		} else {
+			msg = apAlasan(msg)
 		}
-		if ok, err := s.pindahCadangan(ctx, id, ProviderAidiPay, msg, true); ok || err != nil {
-			return err
+		// Duplikat berarti percobaan sebelumnya mungkin sudah masuk: jangan
+		// dikirim lagi lewat provider lain.
+		if !duplikat {
+			if ok, err := s.pindahCadangan(ctx, id, ProviderAidiPay, msg, true); ok || err != nil {
+				return err
+			}
 		}
 		return s.handleFailed(ctx, id, codeAPFailed, msg)
 	}
@@ -443,6 +553,33 @@ func (s *Service) applyAidiPay(ctx context.Context, id int64, res aidipay.Transa
 		msg = "Menunggu proses provider"
 	}
 	return s.handlePending(ctx, id, msg)
+}
+
+func apDuplikat(msg string) bool {
+	m := strings.ToLower(msg)
+	return strings.Contains(m, "duplikat") || strings.Contains(m, "duplicate")
+}
+
+// apAlasan adalah alasan gagal dari AidiPay untuk admin.
+func apAlasan(msg string) string {
+	if apDuplikat(msg) {
+		return "AidiPay: " + msg + ". Cek dulu di dashboard apakah percobaan sebelumnya sukses, baru proses ulang."
+	}
+	return "AidiPay: " + msg
+}
+
+// percobaanLama: ext adalah ref kiriman yang sudah lewat.
+func percobaanLama(t models.Transaction, ext string) bool {
+	r := apState(t)
+	if slices.Contains(r.Refs, ext) {
+		return ext != r.ExternalID
+	}
+	for i := range r.Attempt {
+		if ext == apRefLama(t.OrderID, i) {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrAidiPayUnknown berarti callback PPOB bukan milik pesanan yang dikenal.
@@ -464,10 +601,20 @@ func (s *Service) AidiPayCallback(ctx context.Context, raw []byte) error {
 		if i := strings.LastIndexByte(order, '-'); database.IsNotFound(err) && i > 0 {
 			t, err = s.LoadOrder(ctx, order[:i])
 		}
+		// Ref acak: ambil barisnya, lalu pastikan ref itu memang pernah dikirim.
+		if n, ok := refTransaksi(order); ok && database.IsNotFound(err) {
+			t, err = s.Transactions().Where("id", n).First(ctx)
+			if err == nil && !slices.Contains(apState(t).Refs, order) {
+				return ErrAidiPayUnknown
+			}
+		}
 		if err == nil && t.Provider != ProviderAidiPay && strings.EqualFold(cb.Status, "SUCCESS") && deref(t.ProviderFallback) == ProviderAidiPay {
 			s.laporGanda(t, "AidiPay")
 		}
-		if err == nil && (t.Provider != ProviderAidiPay || apState(t).ExternalID != cb.ExternalID) {
+		// Sukses dari percobaan yang lalu tetap dicatat: pembelinya sudah
+		// terisi, jadi pesanan tidak boleh dikirim lagi.
+		lama := err == nil && strings.EqualFold(cb.Status, "SUCCESS") && percobaanLama(t, cb.ExternalID)
+		if err == nil && (t.Provider != ProviderAidiPay || apState(t).ExternalID != cb.ExternalID && !lama) {
 			return ErrAidiPayUnknown
 		}
 	}

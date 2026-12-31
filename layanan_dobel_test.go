@@ -61,7 +61,8 @@ func TestLayananBedaEjaanSatu(t *testing.T) {
 	}
 	cachedata.Bust()
 	// Belum dipasangkan pun nominal yang sama hanya tampil sekali.
-	if got := tampil(); got != "SP20" {
+	// E-wallet: AidiPay utama.
+	if got := tampil(); got != "AP-SP20" {
 		t.Fatal(got)
 	}
 	// AidiPay produksi: keduanya dipasangkan.
@@ -78,7 +79,7 @@ func TestLayananBedaEjaanSatu(t *testing.T) {
 	c.Get("/admin/services").AssertSee("Gabungkan layanan sejenis (1)", "menjadi Shopee Pay")
 	c.Post("/admin/services/merge", nil).AssertRedirect("/admin/services")
 	cachedata.Bust()
-	if got := tampil(); got != "SP20,AP-SP50" {
+	if got := tampil(); got != "AP-SP20,AP-SP50" {
 		t.Fatal(got)
 	}
 }

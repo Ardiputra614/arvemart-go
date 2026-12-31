@@ -63,3 +63,20 @@ func NomorHP(p models.Product, no string) string {
 	}
 	return "0" + d[2:]
 }
+
+// cekNomorSeluler menolak nomor HP yang tidak wajar untuk pulsa dan paket
+// data: nomor salah ditolak penyedia, dan kiriman ulangnya bisa dianggap
+// duplikat.
+func cekNomorSeluler(p models.Product, no string) error {
+	if j := jenisProduk(p); j != "pulsa" && j != "data" {
+		return nil
+	}
+	d := strings.NewReplacer("-", "", ".", "", " ", "").Replace(strings.TrimPrefix(strings.TrimSpace(no), "+"))
+	if rest, ok := strings.CutPrefix(d, "62"); ok {
+		d = "0" + rest
+	}
+	if !strings.HasPrefix(d, "08") || len(d) < 10 || len(d) > 13 || strings.Trim(d, "0123456789") != "" {
+		return bad("Nomor HP tidak wajar: diawali 08 dan panjangnya 10 sampai 13 angka")
+	}
+	return nil
+}

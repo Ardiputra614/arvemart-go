@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -146,6 +147,7 @@ func (a *Admin) ServiceProductsPage(c *web.Context) error {
 	if err != nil {
 		return err
 	}
+	slices.SortStableFunc(members, func(a, b models.Product) int { return cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)) })
 
 	// Tanpa filter apa pun, cari dengan nama layanan supaya yang cocok langsung muncul.
 	query := c.Request.URL.Query()

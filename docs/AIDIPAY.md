@@ -54,13 +54,29 @@ Halaman layanan yang isinya **hanya tagihan** tidak memakai kartu produk:
 
 Saat pesanan lunas, tagihan dicek ulang (`inquiry_ref` hanya berlaku sebentar). Kalau nominalnya sudah berubah atau sudah dibayar orang lain, pesanan **tidak** dikirim dan berstatus `AP_FAILED`: admin memeriksa lalu mengembalikan uang pembeli atau memproses ulang.
 
+### Operator pulsa dan paket data
+
+AidiPay menggabungkan beberapa operator (Axis di bawah XL, by.U di bawah Telkomsel), jadi operator dibaca dari **nama produk** (AXIS dan Aigo menjadi Axis). Nama yang tidak jelas tetap di operatornya dan jumlahnya disebut di pesan sync. Sync memindahkan produk yang salah tempat ke layanan operatornya, kecuali yang kamu masukkan sendiri lewat tombol **Produk**. Kalau layanan operatornya belum ada, tekan **Buat otomatis dari produk** di Admin > Services.
+
+Urutan nominal: pulsa reguler, pulsa transfer, lalu paket data, masing-masing dari yang termurah.
+
+### Kiriman ulang dan nomor salah
+
+- Checkout, Topup admin dan perbaiki data menolak nomor HP pulsa/data yang tidak diawali 08 atau panjangnya di luar 10 sampai 13 angka.
+- Alasan gagal dari AidiPay (dari callback) tampil di detail transaksi.
+- Ref kiriman pertama adalah nomor pesanan. Tiap kiriman ulang sesudah pasti gagal mendapat ref acak baru (`AR` + ID baris transaksi 8 angka + 8 angka acak), disimpan di baris transaksi yang sama (**Request provider**: `external_id`, riwayatnya `refs`); nomor pesanan tidak berubah. Kiriman yang hasilnya belum diketahui memakai ref yang sama supaya tidak memesan dua kali.
+- Sebelumnya ref kiriman ulang berakhiran `-1` dan ditolak "Duplikat transaksi". Penyebab pastinya belum diketahui (dokumentasi AidiPay tidak menyebut aturan duplikat), jadi perlu diuji.
+- Callback gagal dari ref lama tidak mengubah kiriman baru. Sukses dari ref lama tetap dicatat; kalau sudah ada kiriman lain, admin diberi tahu (`RC GANDA`).
+- Ditolak "Duplikat transaksi" tidak dialihkan otomatis ke VIP. Cek dashboard AidiPay dulu, karena kiriman sebelumnya mungkin sukses.
+- Saldo untuk transaksi FAILED dikembalikan otomatis oleh AidiPay (menurut dokumentasinya).
+
 ### Game
 
 Produk kategori `GAME` tersinkron **aktif**, sama seperti produk AidiPay lain: dijual atau tidak mengikuti status di AidiPay (`is_active` dan `status`). Saklar **Is Active** di Admin > Product tetap milikmu dan tidak ditimpa sync. Game yang dulu masuk nonaktif diaktifkan sekali oleh migrasi, kecuali yang saklarnya pernah diubah lewat aplikasi admin (yang dimatikan lewat web tidak tercatat, jadi ikut aktif: matikan lagi bila perlu). Produk baru tampil di toko bila slug-nya punya layanan.
 
 **Game dan layanan.** AidiPay memberi operator `GAME` untuk banyak produk, jadi sync membaca gamenya dari awal nama produk (`MLBB`, `MOBILE LEGEND`, `FF`, `PUBG MOBILE`, `VALORANT`, dan lainnya) dan menyimpannya sebagai brand. Produk game yang belum punya layanan dimasukkan ke layanan yang sudah ada untuk game itu; layanan tidak dibuat atau diubah, dan slug yang kamu atur tidak dipindah. Nama yang tidak dikenali (termasuk voucher, gift, dan server negara tertentu) tetap berbrand `GAME`: jumlahnya disebut di pesan sync, masukkan lewat tombol **Produk** di halaman layanan. Kalau gamenya belum punya layanan, tekan **Buat otomatis dari produk**.
 
-Game AidiPay tidak dipasangkan otomatis dengan VIP, jadi nominal yang sama bisa tampil dua kali di satu layanan.
+Game AidiPay tidak dipasangkan otomatis dengan VIP. Bawaannya game lewat VIP, jadi game AidiPay baru tampil bila diatur di **Provider per kategori**.
 
 **Yang ditahan.** Nama tanpa nama game (`100000 Diamonds`, `Monthly Card`, `Kado ...`, `gold100`) dan game yang versinya tidak jelas (`Ragnarok`) tidak ditebak: tidak masuk layanan, jadi tidak tampil di toko.
 
@@ -79,9 +95,21 @@ Cek nickname sebelum bayar tetap lewat VIP Reseller, juga untuk game yang dikiri
 
 Saldo yang terpakai adalah saldo di AidiPay, jadi toko tidak bisa menolak pesanan sebelum dibayar kalau saldo itu habis: pesanan dicoba ulang, dan admin diberi tahu setelah batas retry.
 
-## Provider utama dan cadangan
+## Provider per kategori
 
-Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e-wallet dan game (bukan tagihan dan sosmed).
+Diatur di Admin > **Provider per kategori** (`/admin/provider-kategori`): tiap kategori punya provider utama dan cadangan (atau tanpa cadangan).
+
+| Kategori | Utama | Cadangan |
+|---|---|---|
+| Game dan voucher, sosmed, aplikasi premium dan lainnya | VIP Reseller | tidak ada |
+| Pulsa, paket data, token PLN, e-wallet | AidiPay | VIP Reseller |
+| Tagihan (tidak bisa diatur) | AidiPay | tidak ada |
+
+- Toko menampilkan produk provider utama. Produk cadangan hanya tampil bila utamanya tidak punya produk yang bisa dibeli untuk kategori itu di layanan tersebut, atau sebagai pengganti produk yang sama persis yang sedang tutup.
+- Cadangan pesanan hanya pasangan barang yang sama, dan tidak pernah beda operator.
+- Provider di luar utama dan cadangan tidak dijual dan tidak dipakai, jadi dengan bawaan ini game AidiPay tidak tampil.
+- Provider utama yang dimatikan atau belum diatur digantikan cadangannya. Dashboard admin memberi peringatan, juga bila saldo provider utama di bawah Rp50.000.
+- Pesanan yang sudah dikirim diselesaikan provider asalnya. Harga mengikuti produk yang dipakai, aturan margin tidak berubah.
 
 **Pasangan otomatis.** Setiap sync PPOB AidiPay memasangkan produk VIP dengan produk AidiPay yang sama: hanya pulsa, token PLN dan e-wallet dengan operator dan nominal yang sama persis. Cara menulisnya boleh beda: `SALDO SHOPEE PAY 100K` dan `SHOPEE PAY 100.000` adalah barang yang sama. Ejaan merek disamakan dulu (`Shopee Pay`, `SHOPEEPAY` dan `shopee-pay` sama). Pasangan yang sudah kamu isi tidak diubah. Paket data, game dan pulsa transfer tidak dipasangkan otomatis. Pemasangan hanya berjalan dengan kunci AidiPay produksi (bukan sandbox) dan selama provider `aidipay` aktif.
 
@@ -93,7 +121,7 @@ Bawaan: **AidiPay utama, VIP cadangan**. Berlaku untuk pulsa, data, token PLN, e
 
 **Pasang manual.** Admin > Product: pada produk yang dijual, isi **Provider cadangan** dan **SKU cadangan** (kode produk yang sama di provider lain; AidiPay diawali `AP-`). Cukup di salah satu dari dua produk, yaitu yang tampil di toko; hubungkan hanya satu ke layanan.
 
-**Urutan.** Admin > Provider, angka **Urutan** (1 = utama). Selama 0, AidiPay dulu lalu VIP. **Prioritas provider** di produk mengalahkan urutan menu. Untuk tetap memakai VIP dulu, isi VIP = 1 dan AidiPay = 2.
+**Urutan.** Ditentukan oleh **Provider per kategori**. **Prioritas provider** di produk mengalahkannya; angka Urutan di menu Provider tidak dipakai lagi.
 
 **Pengalihan otomatis** terjadi paling banyak sekali per pesanan, dan hanya bila provider pertama pasti menolak (saldo kurang, produk ditolak, status gagal). Kalau hasilnya belum jelas (pending, timeout, error server), pesanan ditunggu dan **tidak pernah** dikirim otomatis ke provider lain, supaya pembeli tidak terisi dua kali. Cadangan dilewati bila produknya tidak aktif, provider-nya dimatikan, modalnya lebih mahal dari harga jual, atau AidiPay masih sandbox. Kalau saldo VIP tidak cukup saat memesan dan cadangannya AidiPay, pesanan langsung lewat AidiPay.
 
