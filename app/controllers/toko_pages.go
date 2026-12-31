@@ -215,6 +215,9 @@ func groupProducts(ps []models.Product) []ProductGroup {
 			cat = "lainnya"
 		}
 		name := strings.ToUpper(cat)
+		if toko.UrutanSeluler(p) == 1 {
+			name = "PULSA TRANSFER"
+		}
 		i, ok := idx[name]
 		if !ok {
 			i = len(out)

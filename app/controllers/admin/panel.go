@@ -161,7 +161,7 @@ func (a *Admin) panelProvider(p *panel.Panel, n NavItem) {
 			panel.TextInput("display_name").Label("Nama tampilan").Required().Max(255),
 			panel.URLInput("api_url").Label("API URL").Required().Max(255),
 			panel.Textarea("config").Label("Config (JSON)").Default("{}").Rows(5).Help("Kunci API tetap di .env, bukan di sini.").Rule(jsonObject),
-			panel.NumberInput("priority").Label("Urutan").Default("0").Help("1 = utama, 2 = cadangan. Berlaku untuk produk yang punya Provider cadangan. 0 = bawaan (AidiPay dulu, lalu VIP)."),
+			panel.NumberInput("priority").Label("Urutan").Default("0").Help("Tidak dipakai untuk pesanan. Utama dan cadangan diatur di menu Provider per kategori."),
 			panel.Toggle("is_active").Label("Aktif").Default("1").Help("Sync otomatis hanya untuk provider yang aktif. Produk provider yang tidak aktif disembunyikan dari toko, kecuali punya pasangan di provider yang aktif."),
 		},
 		Check: func(_ context.Context, it *models.Provider) (validate.Errors, error) {

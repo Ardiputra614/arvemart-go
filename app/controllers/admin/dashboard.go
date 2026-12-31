@@ -193,7 +193,8 @@ func (a *Admin) DashboardPage(c *web.Context) error {
 		return err
 	}
 	return a.render(c, "admin/dashboard", "Dashboard", web.Map{
-		"S": s, "Rate": fmt.Sprintf("%.1f", s.SuccessRate), "RateInt": int(s.SuccessRate), "Recent": recent, "TwoFactorOff": !on,
+		"Peringatan": a.Svc.PeringatanProvider(c.Context()),
+		"S":          s, "Rate": fmt.Sprintf("%.1f", s.SuccessRate), "RateInt": int(s.SuccessRate), "Recent": recent, "TwoFactorOff": !on,
 		"Updated": now.Format("15.04"), "From": now.Format("2006-01") + "-01", "To": now.Format("2006-01-02"),
 	})
 }

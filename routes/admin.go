@@ -268,6 +268,8 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/keamanan/matikan", a.DisableTwoFactor)
 	g.Post("/keamanan/perangkat/{id}/cabut", a.RevokeDevice)
 
+	g.Get("/provider-kategori", a.ProviderKategoriPage)
+	g.Post("/provider-kategori", a.SaveProviderKategori)
 	g.Get("/topup", a.TopupPage).Name("admin.topup")
 	g.Get("/topup/{slug}", a.TopupForm)
 	g.Post("/topup/{slug}", a.Topup)

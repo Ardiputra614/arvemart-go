@@ -70,27 +70,36 @@ func TestProviderNonaktif(t *testing.T) {
 	}
 	c := pembeli(t, e)
 	cachedata.Bust() // data dibuat langsung di database, bukan lewat admin
-	if got := tampil(); got != "SP20" {
-		t.Fatal(got)
-	}
-	c.Get("/daftar-harga/layanan/shopee-pay").AssertOK().AssertSee("Shopee Pay 20.000")
-
-	// VIP mati, belum dipasangkan: kembarannya di AidiPay yang tampil.
-	toggle("vipreseller")
+	// E-wallet bawaan: AidiPay utama, VIP cadangan.
 	if got := tampil(); got != "AP-SP20" {
 		t.Fatal(got)
 	}
 	c.Get("/daftar-harga/layanan/shopee-pay").AssertOK().AssertSee("SALDO SHOPEE PAY 20K").AssertDontSee("Shopee Pay 20.000")
-	c.JSON("POST", "/api/create-transaction", beli(vip)).AssertStatus(400).AssertSee("tidak tersedia")
 
-	// Dipasangkan: baris VIP tetap tampil dan dikirim lewat AidiPay.
-	_, err := database.For[models.Product](db).Where("id", vip.ID).Update(ctx, map[string]any{"alt_provider": "aidipay", "alt_sku_code": "AP-SP20"})
-	must(err)
-	cachedata.Bust()
+	// AidiPay mati: VIP mengambil alih.
+	toggle("aidipay")
 	if got := tampil(); got != "SP20" {
 		t.Fatal(got)
 	}
+	c.Get("/daftar-harga/layanan/shopee-pay").AssertOK().AssertSee("Shopee Pay 20.000").AssertDontSee("SALDO SHOPEE PAY 20K")
 	var out map[string]any
+	c.JSON("POST", "/api/create-transaction", beli(vip)).AssertOK().AssertJSON(&out)
+	if tr := e.tx(t, out["order_id"].(string)); tr.Provider != "vipreseller" {
+		t.Fatalf("harus lewat VIP: %s", tr.Provider)
+	}
+	toggle("aidipay")
+
+	// VIP mati, belum dipasangkan: nominal VIP tidak bisa dibeli.
+	toggle("vipreseller")
+	if got := tampil(); got != "AP-SP20" {
+		t.Fatal(got)
+	}
+	c.JSON("POST", "/api/create-transaction", beli(vip)).AssertStatus(400).AssertSee("tidak tersedia")
+
+	// Dipasangkan: pesanan nominal VIP dikirim lewat AidiPay.
+	_, err := database.For[models.Product](db).Where("id", vip.ID).Update(ctx, map[string]any{"alt_provider": "aidipay", "alt_sku_code": "AP-SP20"})
+	must(err)
+	cachedata.Bust()
 	c.JSON("POST", "/api/create-transaction", beli(vip)).AssertOK().AssertJSON(&out)
 	if tr := e.tx(t, out["order_id"].(string)); tr.Provider != "aidipay" || tr.BuyerSKUCode != "AP-SP20" {
 		t.Fatalf("harus lewat AidiPay: %s %s", tr.Provider, tr.BuyerSKUCode)

@@ -14,6 +14,7 @@ import (
 func TestGantiProviderManual(t *testing.T) {
 	e, ap := setupAidiPayToko(t)
 	s := e.seed(t)
+	gameLewatAidiPay(t, e)
 	c := pembeli(t, e)
 	ctx := context.Background()
 	db := e.app.DB
@@ -82,7 +83,7 @@ func TestGantiProviderManual(t *testing.T) {
 	before, _ := topups()
 	tr = ganti(tr, false)
 	n, ext := topups()
-	if tr.Provider != "aidipay" || tr.BuyerSKUCode != "AP-ML86" || deref(tr.ProviderFallback) != "vipreseller" || n != before+1 || ext != tr.OrderID+"-1" {
+	if tr.Provider != "aidipay" || tr.BuyerSKUCode != "AP-ML86" || deref(tr.ProviderFallback) != "vipreseller" || n != before+1 || ext != "R1-"+tr.OrderID {
 		t.Fatalf("lewat AidiPay: %d %q %+v", n-before, ext, tr)
 	}
 	// Kabar gagal percobaan lama tidak mengubah kiriman baru.

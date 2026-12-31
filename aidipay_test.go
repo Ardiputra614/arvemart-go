@@ -247,6 +247,36 @@ func TestAidiPayPPOB(t *testing.T) {
 		t.Fatal("status sukses berubah")
 	}
 
+	// Jawaban pertama FAILED tanpa alasan; alasannya menyusul lewat callback.
+	ap.mu.Lock()
+	ap.answer = "FAILED"
+	ap.mu.Unlock()
+	id, tr = order()
+	if tr = e.tx(t, id); deref(tr.LastErrorCode) != "AP_FAILED" || !strings.Contains(deref(tr.StatusMessage), "tanpa alasan") {
+		t.Fatalf("tanpa alasan: %+v", tr)
+	}
+	e.apCallback(t, "", map[string]any{"event_type": "ppob.transaction.updated", "tx_uuid": "tx-" + id, "external_id": id,
+		"status": "FAILED", "status_message": "Duplikat transaksi"}, apSecret).AssertOK()
+	if tr = e.tx(t, id); !strings.Contains(deref(tr.StatusMessage), "Duplikat transaksi") {
+		t.Fatalf("alasan: %q", deref(tr.StatusMessage))
+	}
+	// Proses ulang memakai external_id baru; sukses dari percobaan lama tetap
+	// dicatat, jadi pesanan tidak dikirim lagi.
+	ap.mu.Lock()
+	ap.answer = "PENDING"
+	ap.mu.Unlock()
+	if _, ok, err := e.svc.ForceRetry(ctx, tr.ID); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, ext := ap.last(); ext != "R1-"+id {
+		t.Fatal("external_id lama dipakai ulang", ext)
+	}
+	event(tr, id, "SUCCESS")
+	if tr = e.tx(t, id); tr.DigiflazzStatus != "success" {
+		t.Fatalf("sukses percobaan lama: %+v", tr)
+	}
+	sebelum, _ := ap.last()
+
 	// Gagal lalu dikirim ulang admin: external_id harus baru.
 	id, tr = order()
 	event(tr, id, "FAILED")
@@ -256,13 +286,13 @@ func TestAidiPayPPOB(t *testing.T) {
 	if err := e.svc.ProcessTopup(ctx, tr.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := ap.last(); n != 2 {
+	if n, _ := ap.last(); n != sebelum+1 {
 		t.Fatal("pesanan gagal tidak boleh dikirim ulang sendiri")
 	}
 	if _, ok, err := e.svc.ForceRetry(ctx, tr.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if n, ext := ap.last(); n != 3 || ext != id+"-1" {
+	if n, ext := ap.last(); n != sebelum+2 || ext != "R1-"+id {
 		t.Fatalf("external_id baru: %d %q", n, ext)
 	}
 
@@ -500,6 +530,18 @@ func TestAidiPayGameNickname(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Bawaan: game dari VIP saja, nominal AidiPay tidak dijual.
+	admin, _ := adminClient(t, e)
+	c.Get("/" + s.svc.Slug).AssertOK().AssertDontSee("Mobile Legends 86 Diamonds")
+	admin.Get("/admin/topup/" + s.svc.Slug).AssertOK().AssertDontSee("Mobile Legends 86 Diamonds")
+	admin.Get("/admin/provider-kategori").AssertOK().AssertSee("Game dan voucher: utama")
+	form := arvestest.Form{}
+	for _, j := range toko.JenisProvider {
+		form[j.Kode+"_utama"], form[j.Kode+"_cadangan"] = "vipreseller", ""
+	}
+	form["game_utama"], form["game_cadangan"] = "aidipay", "vipreseller"
+	admin.Post("/admin/provider-kategori", form).AssertRedirect("/admin/provider-kategori")
+
 	// Zona belum diuji: nominal AidiPay tidak dijual ke pembeli.
 	c.Get("/" + s.svc.Slug).AssertOK().AssertDontSee("Mobile Legends 86 Diamonds")
 	c.JSON("POST", "/api/create-transaction", map[string]any{"product_id": g.ID, "product_name": g.ProductName,
@@ -507,7 +549,6 @@ func TestAidiPayGameNickname(t *testing.T) {
 		"customer_name": "Budi"}).AssertStatus(400).AssertSee("tidak tersedia")
 
 	// Admin mencoba satu pesanan lewat menu Topup, lalu menyalakannya.
-	admin, _ := adminClient(t, e)
 	admin.Get("/admin/services").AssertOK().AssertSee("AidiPay ditahan: zona belum diuji")
 	admin.Get("/admin/topup/" + s.svc.Slug).AssertOK().AssertSee("Mobile Legends 86 Diamonds")
 	admin.Post("/admin/topup/"+s.svc.Slug, arvestest.Form{"field1": "123", "field2": "456", "product_id": fmt.Sprint(g.ID),
@@ -635,4 +676,13 @@ func TestAidiPayGangguanGateway(t *testing.T) {
 	pembeli(t, e).JSON("POST", "/api/create-transaction", map[string]any{"product_id": s.diamond.ID, "product_name": "86",
 		"customer_no": "111", "payment_method_name": "DANA", "payment_method_id": dana.ID, "wa_pembeli": "081234567890"}).
 		AssertStatus(502).AssertSee("sedang gangguan")
+}
+
+// gameLewatAidiPay: game memakai AidiPay dengan cadangan VIP (bukan bawaan).
+func gameLewatAidiPay(t *testing.T, e *tokoEnv) {
+	t.Helper()
+	if err := e.svc.SimpanAturanKategori(context.Background(), map[string]toko.PilihanProvider{"game": {Utama: "aidipay", Cadangan: "vipreseller"}}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
 }

@@ -47,9 +47,13 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 	if err != nil {
 		return nil, err
 	}
+	perSlug := map[string][]models.Product{}
+	for _, p := range products {
+		perSlug[p.Slug] = append(perSlug[p.Slug], p)
+	}
 	bySlug := map[string][]models.Product{}
-	for _, p := range svc.Dijual(ctx, products) {
-		bySlug[p.Slug] = append(bySlug[p.Slug], p)
+	for slug, rows := range perSlug {
+		bySlug[slug] = svc.Dijual(ctx, svc.SesuaiKategori(ctx, rows))
 	}
 	batas := models.Profil(ctx).BatasHargaModal
 	var out []PriceCard
@@ -80,7 +84,9 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 			return kembar[p.BuyerSKUCode] || p.AltSKUCode != nil && tampil[*p.AltSKUCode]
 		})
 		ps = append(ps, produkUnik(mati, batas, seen, cadanganKembar(mati, batas))...)
-		slices.SortStableFunc(ps, func(a, b models.Product) int { return cmp.Compare(a.SellingPrice, b.SellingPrice) })
+		slices.SortStableFunc(ps, func(a, b models.Product) int {
+			return cmp.Or(cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)), cmp.Compare(a.SellingPrice, b.SellingPrice))
+		})
 
 		card := PriceCard{Name: s.Name, Slug: s.Slug, Category: cat.Name, Href: cardFor(s, cat.Name).Href}
 		for _, p := range ps {
