@@ -131,8 +131,17 @@ func (a *Admin) panelKategori(p *panel.Panel, n NavItem) {
 		Table: []*panel.Column{panel.Text("name").Label("Nama").Searchable().Sortable(), panel.Bool("is_active").Label("Aktif"),
 			panel.Computed("Layanan", hitung[models.Service](a.App.DB, "category_id")), panel.Date("created_at").Label("Dibuat").Sortable()},
 		Form: []*panel.Field{
-			panel.TextInput("name").Label("Nama kategori").Required().Max(255).Unique(),
+			panel.TextInput("name").Label("Nama kategori").Required().Max(255),
 			panel.Toggle("is_active").Label("Aktif").Default("1").Help("Kategori nonaktif tidak tampil di toko."),
+		},
+		// Bukan Unique(): itu ikut menghitung kategori yang sudah dihapus,
+		// sehingga kategori bernama sama tidak bisa diubah sama sekali.
+		Check: func(ctx context.Context, cat *models.Category) (validate.Errors, error) {
+			taken, err := a.namaKategoriDipakai(ctx, cat.ID, cat.Name)
+			if err != nil || !taken {
+				return nil, err
+			}
+			return validate.Errors{"name": {"sudah dipakai kategori lain"}}, nil
 		},
 	})
 }

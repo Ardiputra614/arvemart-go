@@ -53,6 +53,14 @@ func TestAdminCategoriesFaqVouchersCRUD(t *testing.T) {
 	c.Post(fmt.Sprintf("/admin/categories/%d/delete", pulsa.ID), nil).AssertRedirect("/admin/categories")
 	c.Get("/admin/categories?trashed=only").AssertSee("Pulsa &amp; Data", "Pulihkan")
 
+	// Kategori terhapus bernama sama tidak menghalangi yang baru diubah.
+	c.Post("/admin/categories", arvestest.Form{"name": "Pulsa & Data", "is_active": "1"}).AssertRedirect("/admin/categories")
+	baru, _ := database.For[models.Category](e.app.DB).Where("name", "Pulsa & Data").First(ctx)
+	c.Post(fmt.Sprintf("/admin/categories/%d", baru.ID), arvestest.Form{"name": "Pulsa & Data", "is_active": ""}).AssertRedirect("/admin/categories")
+	if baru, _ = database.For[models.Category](e.app.DB).Find(ctx, baru.ID); baru.IsActive {
+		t.Fatal("kategori tidak bisa dinonaktifkan")
+	}
+
 	// FAQ: validasi 422 dengan errors, urutan, hapus permanen.
 	c.JSON("POST", "/api/admin/faq", map[string]any{"question": ""}).AssertStatus(422).AssertSee(`"code":"VALIDATION_ERROR"`, `"question":"Pertanyaan wajib diisi"`, `"answer":"Jawaban wajib diisi"`)
 	f := jsonMap(t, c.JSON("POST", "/api/admin/faq", map[string]any{"question": "Berapa lama?", "answer": "<p>1 menit</p>", "order": 2}).AssertStatus(201))["data"].(map[string]any)

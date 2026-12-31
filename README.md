@@ -186,6 +186,7 @@ Env baru ada di `.env.example` (bagian gateway pembayaran, Tripay, Midtrans, iPa
 
 Masuk dengan akun `superadmin` lalu buka `/admin` (pengguna lain dan tamu ditolak: halaman dialihkan, API menjawab 401/403). Semua halaman admin `noindex` dan tidak di-cache.
 
+- **Kategori:** nama hanya ditolak bila dipakai kategori lain yang belum dihapus; nama yang tidak diubah selalu bisa disimpan (misalnya saat menonaktifkan).
 - **Menu** sama dengan Next: Dashboard (statistik, transaksi terbaru, laporan CSV per tanggal), Profil Aplikasi (logo, kebijakan, saldo VIP), Produk (filter, edit, prioritas, sync dari VIP), Margin (per kategori toko, aturan lanjutan per kategori VIP, hapus aturan kosong, hitung ulang harga), Layanan, Kategori, Provider, Metode Pembayaran, Pengguna, Transaksi (filter, detail, perbaiki data tujuan), Monitor Provider (job tertunda, retry, force retry), Top Up (transaksi cash admin), Voucher, Banner, FAQ, WhatsApp, Blog (artikel, kategori, komentar, story dan halamannya), Edit Profil.
 - **Margin:** di **Margin → Margin per Kategori**, pilih kategori toko (Pulsa, Games, Umum, PLN, E-Money, Sosial Media, dst.), jenis Rupiah atau Persen, isi nilainya, lalu **Simpan**. Harga langsung dihitung ulang. Pilihan **Default** mengatur margin `*`. Produk ikut kategori toko layanannya (`products.slug` = `services.slug` → `services.category_id`); produk baru hasil sync dan produk yang baru dipindah layanan ikut aturan yang sama. Urutan yang dipakai:
   1. margin kategori toko produk itu;

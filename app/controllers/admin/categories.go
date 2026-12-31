@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -52,7 +53,9 @@ func (a *Admin) updateCategory(c *web.Context, in *Input) (Out, error) {
 		if name == "" {
 			return Out{}, failOn(http.StatusBadRequest, "name", "Category name wajib diisi")
 		}
-		if n, _ := a.categories().Where("name", name).Where("id", "!=", id).Count(c.Context()); n > 0 {
+		if taken, err := a.namaKategoriDipakai(c.Context(), row.ID, name); err != nil {
+			return Out{}, err
+		} else if taken {
 			return Out{}, failOn(http.StatusBadRequest, "name", "Category dengan nama tersebut sudah ada")
 		}
 		vals["name"] = name
@@ -80,4 +83,16 @@ func (a *Admin) deleteCategory(c *web.Context, _ *Input) (Out, error) {
 		return Out{}, err
 	}
 	return Out{Message: "Category berhasil dihapus", NoData: true}, nil
+}
+
+// namaKategoriDipakai: nama dipakai kategori lain yang belum dihapus. Nama
+// yang tidak diubah selalu boleh disimpan, juga bila sudah ada kembarannya.
+func (a *Admin) namaKategoriDipakai(ctx context.Context, id int64, name string) (bool, error) {
+	if id != 0 {
+		now, err := a.categories().Find(ctx, id)
+		if err != nil || now.Name == name {
+			return false, err
+		}
+	}
+	return a.categories().Where("name", name).Where("id", "!=", id).Exists(ctx)
 }
