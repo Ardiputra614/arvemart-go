@@ -257,19 +257,24 @@ func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]mod
 	if err != nil {
 		return nil, err
 	}
-	// Provider per kategori dulu, lalu yang ditutup penyedia dibuang. Disaring
-	// sebelum kembaran dibuang, supaya pasangan yang providernya aktif tetap
-	// tampil.
-	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool {
-		return !p.SellerProductStatus || !p.BuyerProductStatus
-	})
+	return tampilan(ctx, svc, rows), nil
+}
+
+// tampilan menyaring produk satu layanan (rows: yang aktif di admin, urut
+// harga). Dipakai halaman pesan, API dan daftar harga, supaya yang tampil dan
+// yang ditagih sama: hanya yang bisa dibeli, satu barang sekali, yang
+// termurah. Kalau yang termurah habis, berikutnya yang tampil.
+func tampilan(ctx context.Context, svc *toko.Service, rows []models.Product) []models.Product {
+	// Provider per kategori dulu (perlu juga baris yang ditutup), lalu yang
+	// tidak bisa dibeli dibuang, sebelum kembaran dibuang.
+	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool { return !toko.Sellable(p) })
 	rows = svc.Dijual(ctx, rows)
 	batas := models.Profil(ctx).BatasHargaModal
 	out := produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas))
 	// Pulsa reguler, pulsa transfer, lalu paket data; di tiap kelompok tetap
 	// dari yang termurah.
 	slices.SortStableFunc(out, func(a, b models.Product) int { return cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)) })
-	return out, nil
+	return out
 }
 
 // cadanganKembar adalah SKU AidiPay yang barangnya sudah ditampilkan lewat
@@ -298,7 +303,7 @@ func cadanganKembar(rows []models.Product, batas int64) map[string]bool {
 }
 
 // produkUnik membuang produk di atas batas harga modal, cadangan kembar dan
-// nama kembar (yang pertama menang). seen mencatat nama yang sudah diambil.
+// barang kembar (yang pertama menang). seen mencatat yang sudah diambil.
 func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool) []models.Product {
 	out := make([]models.Product, 0, len(rows))
 	for _, p := range rows {
@@ -307,13 +312,7 @@ func produkUnik(rows []models.Product, batas int64, seen, kembar map[string]bool
 		if !toko.DalamBatasModal(p, batas) || (p.Provider == toko.ProviderAidiPay && kembar[p.BuyerSKUCode]) {
 			continue
 		}
-		key := ""
-		if p.NormalizedName != nil {
-			key = *p.NormalizedName
-		}
-		if key == "" {
-			key = p.BuyerSKUCode
-		}
+		key := toko.KunciTampil(p)
 		if seen[key] {
 			continue
 		}

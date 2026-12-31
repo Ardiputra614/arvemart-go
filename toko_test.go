@@ -17,6 +17,7 @@ import (
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/foundation"
 
+	"arvemart-go/app/cachedata"
 	"arvemart-go/app/models"
 	"arvemart-go/app/services/toko"
 )
@@ -119,8 +120,8 @@ func TestPriceListPage(t *testing.T) {
 		`data-src="/daftar-harga/layanan/mobile-legends"`, `data-src="/daftar-harga/saran"`, `href="/daftar-harga?layanan=mobile-legends#l-mobile-legends"`).
 		AssertDontSee("86 Diamonds", "Layanan Mati", `href="/daftar-harga"`)
 	e.c.Get("/daftar-harga/layanan/mobile-legends").AssertOK().AssertSee("86 Diamonds", "Rp 20.000",
-		">Tersedia<", ">Gangguan<", ">Tidak tersedia<", `href="/mobile-legends"`).
-		AssertDontSee("VIPayment", "ML86", "19.000", "<html")
+		">Tersedia<", `href="/mobile-legends"`).
+		AssertDontSee("5 Diamonds<", ">Habis<", ">Gangguan<", ">Tidak tersedia<", "VIPayment", "ML86", "19.000", "<html")
 	e.c.Get("/daftar-harga/layanan/instagram-followers").AssertOK().AssertSee("Rp 15 / item")
 	e.c.Get("/daftar-harga/layanan/layanan-mati").AssertStatus(404)
 	e.c.Get("/daftar-harga/saran?q=mobile").AssertOK().AssertSee(`data-saran="mobile-legends"`, `data-produk=""`).AssertDontSee("<html")
@@ -130,6 +131,46 @@ func TestPriceListPage(t *testing.T) {
 	// Tanpa JavaScript.
 	e.c.Get("/daftar-harga?layanan=mobile-legends").AssertOK().AssertSee("86 Diamonds")
 	e.c.Get("/daftar-harga?q=diamonds").AssertOK().AssertSee(`value="diamonds"`, "86 Diamonds")
+}
+
+// Barang yang sama tampil sekali (yang termurah dan bisa dibeli) di halaman
+// pesan dan daftar harga; PROMO tetap terpisah.
+func TestNominalSamaTampilSekali(t *testing.T) {
+	e := setupToko(t)
+	s := e.seed(t)
+	ctx := context.Background()
+	for sku, v := range map[string]struct {
+		name  string
+		harga int64
+		ada   bool
+	}{"MURAH": {"86 Diamonds (86 + 0) Instant", 19500, true}, "KOSONG": {"86 Diamonds (86 + 0)", 19100, false}, "PROMO": {"86 Diamonds PROMO", 19600, true}} {
+		p := s.diamond
+		p.ID, p.ProductName, p.BuyerSKUCode, p.SellingPrice, p.SellerProductStatus = 0, v.name, sku, v.harga, v.ada
+		if err := database.For[models.Product](e.app.DB).Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lihat := func() []string {
+		var out struct{ Data []models.Product }
+		e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
+		var skus []string
+		for _, p := range out.Data {
+			skus = append(skus, p.BuyerSKUCode)
+		}
+		return skus
+	}
+	if got := strings.Join(lihat(), ","); got != "ML5,MURAH,PROMO" {
+		t.Fatalf("tampil: %s", got)
+	}
+	e.c.Get("/daftar-harga/layanan/mobile-legends").AssertOK().AssertSee("Rp 19.500", "PROMO").AssertDontSee("Rp 20.000", "Rp 19.100")
+	// Yang termurah habis: berikutnya yang tampil.
+	if _, err := database.For[models.Product](e.app.DB).Where("buyer_sku_code", "MURAH").Update(ctx, map[string]any{"gangguan": true}); err != nil {
+		t.Fatal(err)
+	}
+	cachedata.Bust()
+	if got := strings.Join(lihat(), ","); got != "ML5,PROMO,ML86" {
+		t.Fatalf("sesudah habis: %s", got)
+	}
 }
 
 func TestServicePageSEOAndSitemap(t *testing.T) {

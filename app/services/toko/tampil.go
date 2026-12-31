@@ -2,6 +2,8 @@ package toko
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Ardiputra614/arves-go/database"
@@ -57,4 +59,33 @@ func (s *Service) SlugBisaDibeli(ctx context.Context) (map[string]bool, error) {
 		}
 		return ada, nil
 	})
+}
+
+var (
+	angkaRe = regexp.MustCompile(`\d[\d.,]*`)
+	nolRe   = regexp.MustCompile(`\(\s*(\d[\d.,]*)\s*\+\s*0\s*\)`)
+)
+
+// KunciTampil: produk berkunci sama adalah barang yang sama, jadi di toko
+// cukup tampil sekali (yang termurah). Hanya beda tulisan yang pasti tidak
+// berarti yang disamakan: bonus nol "(60 + 0)" dan kata "Instant". Voucher,
+// PROMO, membership, wilayah dan bonus lain tetap terpisah.
+func KunciTampil(p models.Product) string {
+	if p.NormalizedName != nil && *p.NormalizedName != "" {
+		return *p.NormalizedName
+	}
+	name := strings.ToLower(p.ProductName)
+	angka := func(s string) string { return strings.NewReplacer(".", "", ",", "").Replace(s) }
+	pertama := angka(angkaRe.FindString(name))
+	name = nolRe.ReplaceAllStringFunc(name, func(m string) string {
+		if angka(nolRe.FindStringSubmatch(m)[1]) == pertama && strings.Index(name, m) > 0 {
+			return " "
+		}
+		return m
+	})
+	words := slices.DeleteFunc(strings.Fields(name), func(w string) bool { return w == "instant" })
+	if len(words) == 0 {
+		return p.BuyerSKUCode
+	}
+	return strings.Join([]string{p.ProductType, strings.ToLower(p.Category), KunciMerek(p.Brand), strings.Join(words, " ")}, "|")
 }

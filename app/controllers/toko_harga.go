@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -16,17 +15,11 @@ import (
 	"arvemart-go/app/services/toko"
 )
 
-// Status produk di daftar harga.
-const (
-	statusTersedia = "Tersedia"
-	statusGangguan = "Gangguan"
-	statusKosong   = "Tidak tersedia" // dimatikan provider
-)
+// Daftar harga hanya memuat yang bisa dibeli.
+const statusTersedia = "Tersedia"
 
 // loadPriceList menyusun semua layanan yang tampil dengan layanan dan
-// produknya. Aturannya sama dengan halaman layanan (batas harga modal, nama
-// kembar), ditambah produk yang sedang dimatikan provider supaya statusnya
-// terlihat. Produk yang dinonaktifkan admin tidak ikut.
+// produknya, dengan aturan yang sama seperti halaman layanan (tampilan).
 func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) {
 	q, err := shownServices(ctx, svc)
 	if err != nil {
@@ -51,42 +44,14 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 	for _, p := range products {
 		perSlug[p.Slug] = append(perSlug[p.Slug], p)
 	}
-	bySlug := map[string][]models.Product{}
-	for slug, rows := range perSlug {
-		bySlug[slug] = svc.Dijual(ctx, svc.SesuaiKategori(ctx, rows))
-	}
-	batas := models.Profil(ctx).BatasHargaModal
 	var out []PriceCard
 	for _, s := range svcs {
 		cat, ok := cats[s.CategoryID]
 		if ok && !cat.IsActive {
 			continue
 		}
-		var hidup, mati []models.Product
-		for _, p := range bySlug[s.Slug] {
-			if p.BuyerProductStatus && p.SellerProductStatus {
-				hidup = append(hidup, p)
-			} else {
-				mati = append(mati, p)
-			}
-		}
-		// Yang hidup didahulukan, supaya kembaran yang mati tidak menutupinya.
-		seen := map[string]bool{}
-		kembar := cadanganKembar(hidup, batas)
-		ps := produkUnik(hidup, batas, seen, kembar)
-		tampil := map[string]bool{}
-		for _, p := range ps {
-			tampil[p.BuyerSKUCode] = true
-		}
-		// Yang mati tetapi barangnya masih dijual lewat pasangannya tidak
-		// diulang sebagai "Tidak tersedia".
-		mati = slices.DeleteFunc(mati, func(p models.Product) bool {
-			return kembar[p.BuyerSKUCode] || p.AltSKUCode != nil && tampil[*p.AltSKUCode]
-		})
-		ps = append(ps, produkUnik(mati, batas, seen, cadanganKembar(mati, batas))...)
-		slices.SortStableFunc(ps, func(a, b models.Product) int {
-			return cmp.Or(cmp.Compare(toko.UrutanSeluler(a), toko.UrutanSeluler(b)), cmp.Compare(a.SellingPrice, b.SellingPrice))
-		})
+		// Sama persis dengan yang tampil di halaman pesan.
+		ps := tampilan(ctx, svc, perSlug[s.Slug])
 
 		card := PriceCard{Name: s.Name, Slug: s.Slug, Category: cat.Name, Href: cardFor(s, cat.Name).Href}
 		for _, p := range ps {
@@ -94,15 +59,8 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 			if !bill && p.SellingPrice <= 0 {
 				continue
 			}
-			status := statusTersedia
-			switch {
-			case !p.BuyerProductStatus || !p.SellerProductStatus:
-				status = statusKosong
-			case p.Gangguan:
-				status = statusGangguan
-			}
 			card.Rows = append(card.Rows, PriceRow{Name: p.ProductName, Price: p.SellingPrice, Bill: bill,
-				Unit: p.ProductType == toko.SyncSocialMedia, Status: status})
+				Unit: p.ProductType == toko.SyncSocialMedia, Status: statusTersedia})
 		}
 		if len(card.Rows) > 0 {
 			out = append(out, card)
