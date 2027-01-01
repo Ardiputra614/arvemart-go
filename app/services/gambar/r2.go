@@ -55,6 +55,19 @@ var types = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png
 // Tipe adalah Content-Type gambar menurut ekstensinya, "" bila bukan gambar.
 func Tipe(name string) string { return types[strings.ToLower(path.Ext(name))] }
 
+// TipeIsi adalah Content-Type gambar menurut isinya: gambar yang sudah
+// diringankan tetap bernama .png atau .jpg tetapi isinya WebP. Bila isinya
+// tidak dikenali sebagai gambar (mis. SVG), dipakai ekstensinya.
+func TipeIsi(head []byte, name string) string {
+	typ := Tipe(name)
+	if typ != "" {
+		if t := http.DetectContentType(head); strings.HasPrefix(t, "image/") {
+			return t
+		}
+	}
+	return typ
+}
+
 // UploadDir: folder gambar di server (env UPLOAD_DIR, bawaan storage/uploads).
 func UploadDir() string {
 	if d := strings.TrimSpace(os.Getenv("UPLOAD_DIR")); d != "" {

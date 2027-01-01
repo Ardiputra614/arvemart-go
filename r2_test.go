@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -140,5 +141,40 @@ func TestPindahGambarKeR2(t *testing.T) {
 	out.Reset()
 	if err := gambar.Pindah(ctx, e.app.DB, gambar.R2(), dir, true, &out); err != nil || len(diambil) != 1 || !strings.Contains(out.String(), "0 disalin, 1 sudah ada") {
 		t.Fatalf("jalan kedua: %v\n%s", err, out.String())
+	}
+}
+
+// "Ringankan gambar lama" menimpa objek R2 dengan nama yang sama, disajikan
+// sebagai WebP walau namanya .png; salinan aslinya bisa diunduh dulu.
+func TestRingankanMenimpaDiR2(t *testing.T) {
+	stored := fakeR2(t)
+	t.Setenv("UPLOAD_DIR", t.TempDir())
+	t.Setenv("CLOUDINARY_CLOUD_NAME", "")
+	gambar.Jeda = 0
+	e := setupToko(t)
+	s := e.seed(t)
+	c, _ := adminClient(t, e)
+	besar := pngBesar(t, 2400, 800)
+	if err := gambar.R2().Put("services/lama.png", bytes.NewReader(besar)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.For[models.Service](e.app.DB).Where("id", s.svc.ID).Update(context.Background(),
+		map[string]any{"logo": "/uploads/services/lama.png"}); err != nil {
+		t.Fatal(err)
+	}
+	res := c.Get("/admin/profil-aplikasi/gambar/unduh").AssertOK()
+	if isiZip(t, res.Body)["services/lama.png"] != string(besar) {
+		t.Fatal("salinan tidak sama dengan aslinya")
+	}
+	if got := ringankan(t, c); got.Diperkecil != 1 || got.Gagal != 0 {
+		t.Fatalf("laporan: %+v", got)
+	}
+	baru := stored()["services/lama.png"]
+	if len(stored()) != 1 || len(baru) >= len(besar) || http.DetectContentType([]byte(baru)) != "image/webp" {
+		t.Fatal("objek tidak ditimpa", len(stored()), len(baru))
+	}
+	got := c.Get("/uploads/services/lama.png").AssertOK()
+	if got.Header.Get("Content-Type") != "image/webp" || got.Body != baru {
+		t.Fatal("sajian", got.Header.Get("Content-Type"), len(got.Body))
 	}
 }

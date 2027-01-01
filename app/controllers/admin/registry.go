@@ -35,7 +35,7 @@ func (a *Admin) ops() map[string]Op {
 		"switchProvider": a.switchProvider,
 		"createProfil":   a.createProfil, "updateProfil": a.updateProfil,
 		"syncSaldo": a.syncSaldo(false), "syncSaldoVIP": a.syncSaldo(true), "syncSaldoAidiPay": a.syncSaldoAidiPay,
-		"shrinkImages": a.shrinkImages, "restoreImages": a.restoreImages,
+		"shrinkImages":     a.shrinkImages,
 		"appToggleProduct": a.appToggleProduct,
 		"appUpdateMargin":  a.appUpdateMargin,
 		"createArticle":    a.createArticle, "updateArticle": a.updateArticle, "deleteArticle": a.deleteArticle, "toggleArticle": a.toggleArticle,

@@ -256,7 +256,7 @@ func adminPages(g *router.Router, a *admin.Admin) {
 	g.Post("/profil-aplikasi/saldo/sync-vip", act("syncSaldoVIP", "/admin/profil-aplikasi"))
 	g.Post("/profil-aplikasi/saldo/sync-aidipay", act("syncSaldoAidiPay", "/admin/profil-aplikasi"))
 	g.Post("/profil-aplikasi/gambar/ringankan", act("shrinkImages", "/admin/profil-aplikasi"))
-	g.Post("/profil-aplikasi/gambar/kembalikan", act("restoreImages", "/admin/profil-aplikasi"))
+	g.Get("/profil-aplikasi/gambar/unduh", a.DownloadImages)
 	g.Get("/profile", a.ProfilePage).Name("admin.profile")
 	g.Post("/profile", a.SaveProfile)
 	g.Get("/notifikasi-hp", a.PushPage).Name("admin.push")

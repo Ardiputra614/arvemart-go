@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -206,13 +207,16 @@ func (a *Admin) Uploads(c *web.Context) error {
 		var body io.ReadCloser
 		if body, remote = disk.Open(rel); remote == nil {
 			defer body.Close()
+			isi := bufio.NewReader(body)
+			head, _ := isi.Peek(512)
+			typ = gambar.TipeIsi(head, rel)
 			c.SetHeader("Cache-Control", "public, max-age=2592000")
 			c.SetHeader("Content-Type", typ)
 			c.SetHeader("X-Content-Type-Options", "nosniff")
 			if typ == "image/svg+xml" {
 				c.SetHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 			}
-			_, err := io.Copy(c.Response, body)
+			_, err := io.Copy(c.Response, isi)
 			return err
 		}
 		if !errors.Is(remote, os.ErrNotExist) {
@@ -234,6 +238,14 @@ func (a *Admin) Uploads(c *web.Context) error {
 		return web.Abort(http.StatusNotFound, "Not Found")
 	}
 	c.SetHeader("Cache-Control", "public, max-age=2592000")
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if typ := gambar.TipeIsi(head[:n], rel); typ != "" {
+		c.SetHeader("Content-Type", typ)
+	}
 	http.ServeContent(c.Response, c.Request, st.Name(), st.ModTime(), f)
 	return nil
 }
