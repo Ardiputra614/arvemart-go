@@ -469,7 +469,7 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64, harga
 			}
 			return models.Transaction{}, err
 		}
-		q.VoucherCode, q.Discount = v.Code, d
+		q.VoucherCode, q.Discount, q.voucherFound = v.Code, d, &v
 	}
 	q.Gross = math.Max(0, q.Gross-q.Discount)
 	t := s.newTransaction(b, q, NewOrderID(s.Now()), b.Int("user_id"))
@@ -486,6 +486,7 @@ func (s *Service) CheckoutCash(ctx context.Context, b Body, adminID int64, harga
 	safety := now.Add(SafetyRetry)
 	t.NextRetryAt = &safety
 	if err := s.simpanDenganTahanan(ctx, &t, now.Add(holdPaid)); err != nil {
+		s.returnVoucher(ctx, q)
 		return t, err
 	}
 	s.Publish(t)
@@ -506,6 +507,10 @@ func (s *Service) newTransaction(b Body, q Quote, orderID string, userID int64) 
 		VoucherCode: strPtr(q.VoucherCode), VoucherDiscount: q.Discount,
 	}
 	t.Provider, t.ProviderName = q.provider(), strPtr(namaProvider(q.provider()))
+	if q.VoucherCode != "" {
+		held := true
+		t.VoucherHeld = &held
+	}
 	if q.Rute != nil {
 		t.BuyerSKUCode, t.ProductType = q.Rute.SKU, strPtr(q.Rute.ProductType)
 	}
