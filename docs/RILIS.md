@@ -51,6 +51,40 @@ Opsional: `DB_MIGRATE_ON_START=false` bila migrasi dijalankan sendiri (bawaan `t
 5. Setelah masuk, setiap admin menyalakan verifikasi dua langkah di `/admin/keamanan` dan menyimpan kode cadangannya.
 6. Pengguna perlu masuk ulang sekali (cookie JWT lama tidak dipakai). Password lama tetap berlaku.
 
+### Database di Supabase
+
+ARVEMART membuka database langsung lewat `DB_DSN` dan tidak memakai API publik Supabase. Tutup API itu supaya tabel (akun, transaksi) tidak bisa dibaca dengan kunci `anon`:
+
+1. Matikan **Data API**: di dashboard Supabase buka `Integrations` > `Data API` > matikan **Enable Data API**.
+2. Sebagai lapis kedua, jalankan di **SQL Editor** (ulangi setelah memindahkan atau memulihkan data):
+
+```sql
+do $$
+declare t record;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t.tablename);
+  end loop;
+end $$;
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke all on all functions in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+```
+
+RLS tanpa aturan tidak mengganggu aplikasi, karena aplikasi masuk sebagai pemilik tabel (user `postgres`). Jangan jalankan ini bila ada aplikasi lain di projek Supabase yang sama yang memakai kunci `anon` atau `authenticated`.
+
+Cek hasilnya (harus 0 dan 0):
+
+```sql
+select
+  (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity) as tabel_tanpa_rls,
+  (select count(*) from information_schema.role_table_grants
+    where table_schema = 'public' and grantee in ('anon', 'authenticated')) as hak_anon;
+```
+
 ## 4. Jadwal dan antrean
 
 - Bawaan: jadwal (retry tiap menit, kedaluwarsa tiap menit, cek status VIP tiap 5 menit, sync produk tiap 10 menit, laporan ARVE Agent) dan antrean topup berjalan **di proses web**. Kunci jadwal di tabel `schedule_locks` membuat tiap jadwal hanya jalan di satu proses.

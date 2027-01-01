@@ -730,16 +730,12 @@ func (h TokoAPI) UpdateMe(c *web.Context) error {
 		}
 		vals["no_hp"] = hp
 	}
-	if e := strings.ToLower(b.Str("email")); e != "" && e != u.Email {
-		if _, err := mail.ParseAddress(e); err != nil || len(e) > 255 {
-			return fail(c, 400, "Format email tidak valid")
-		}
-		if n, _ := models.Users().WithTrashed().Where("email", e).Where("id", "!=", u.ID).Count(c.Context()); n > 0 {
-			return fail(c, 400, "Email sudah digunakan")
-		}
-		vals["email"], vals["email_verified"] = e, false
-	}
-	if np := b.Str("new_password"); np != "" {
+	np := b.Str("new_password")
+	e := strings.ToLower(b.Str("email"))
+	gantiEmail := e != "" && e != u.Email
+	// Email dipakai untuk reset password, jadi menggantinya sama sensitifnya
+	// dengan mengganti password: sesi yang dicuri tidak boleh cukup.
+	if np != "" || gantiEmail {
 		cur := b.Str("current_password")
 		if cur == "" {
 			return fail(c, 400, "Password saat ini wajib diisi")
@@ -751,6 +747,17 @@ func (h TokoAPI) UpdateMe(c *web.Context) error {
 			return fail(c, 400, "Password saat ini salah")
 		}
 		h.Guard.PassedUser(c)
+	}
+	if gantiEmail {
+		if a, err := mail.ParseAddress(e); err != nil || a.Address != e || len(e) > 255 {
+			return fail(c, 400, "Format email tidak valid")
+		}
+		if n, _ := models.Users().WithTrashed().Where("email", e).Where("id", "!=", u.ID).Count(c.Context()); n > 0 {
+			return fail(c, 400, "Email sudah digunakan")
+		}
+		vals["email"], vals["email_verified"] = e, false
+	}
+	if np != "" {
 		if msg := models.PasswordError(np); msg != "" {
 			return fail(c, 400, msg)
 		}

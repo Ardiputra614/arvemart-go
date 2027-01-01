@@ -12,7 +12,7 @@ import (
 )
 
 // Profil admin sendiri (app/admin/profile), aturannya sama dengan PUT
-// /api/me: ganti password butuh password lama, email baru harus
+// /api/me: ganti email atau password butuh password lama, email baru harus
 // diverifikasi ulang.
 
 func (a *Admin) profileForm(c *web.Context) Form {
@@ -21,7 +21,7 @@ func (a *Admin) profileForm(c *web.Context) Form {
 		{Name: "name", Label: "Nama", Type: "text", Required: true, Value: u.Name},
 		{Name: "email", Label: "Email", Type: "email", Required: true, Value: u.Email, Help: "Email baru harus diverifikasi ulang sebelum bisa login lagi"},
 		{Name: "no_hp", Label: "No HP", Type: "text", Value: u.NoHp},
-		{Name: "current_password", Label: "Password saat ini", Type: "password", Help: "Wajib jika mengganti password"},
+		{Name: "current_password", Label: "Password saat ini", Type: "password", Help: "Wajib jika mengganti email atau password"},
 		{Name: "new_password", Label: "Password baru", Type: "password", Help: "Kosongkan jika tidak diganti (minimal 8 karakter)"},
 	}}
 }
@@ -45,16 +45,12 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 			}
 			vals["no_hp"] = hp
 		}
-		if e := strings.ToLower(in.Str("email")); e != "" && e != u.Email {
-			if !validEmail(e) {
-				return invalid1("email", "Format email tidak valid")
-			}
-			if a.emailTaken(c, e, u.ID) {
-				return invalid1("email", "Email sudah digunakan")
-			}
-			vals["email"], vals["email_verified"] = e, false
-		}
-		if np := in.Raw("new_password"); np != "" {
+		e := strings.ToLower(in.Str("email"))
+		np := in.Raw("new_password")
+		gantiEmail := e != "" && e != u.Email
+		// Email dipakai untuk reset password, jadi menggantinya juga butuh
+		// password saat ini.
+		if gantiEmail || np != "" {
 			cur := in.Raw("current_password")
 			if cur == "" {
 				return invalid1("current_password", "Password saat ini wajib diisi")
@@ -66,6 +62,17 @@ func (a *Admin) SaveProfile(c *web.Context) error {
 				return invalid1("current_password", "Password saat ini salah")
 			}
 			a.Guard.PassedUser(c)
+		}
+		if gantiEmail {
+			if !validEmail(e) {
+				return invalid1("email", "Format email tidak valid")
+			}
+			if a.emailTaken(c, e, u.ID) {
+				return invalid1("email", "Email sudah digunakan")
+			}
+			vals["email"], vals["email_verified"] = e, false
+		}
+		if np != "" {
 			if msg := models.PasswordError(np); msg != "" {
 				return invalid1("new_password", msg)
 			}
