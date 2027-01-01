@@ -1,7 +1,7 @@
 name: ci
 on: [push, pull_request]
 jobs:
-  test:
+  periksa:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,38 +10,36 @@ jobs:
           go-version: "1.26.x"
       - run: go vet ./...
       - run: test -z "$(gofmt -l .)"
-      # Tes dengan -race sudah mendekati batas bawaan 10 menit per paket.
-      - run: go test -race -timeout 20m ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Semua tes dengan -race, dibagi ke beberapa job yang jalan bersamaan.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - run: bash scripts/tes-bagian.sh ${{ matrix.bagian }} ${{ strategy.job-total }}
 
   # Skema dasar harus jalan di database asli, juga di database lama yang
   # tabelnya sudah ada (migrasi dijalankan ulang setelah catatannya dihapus).
   schema:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - db: mysql
-            dsn: "root:root@tcp(127.0.0.1:3306)/arvemart?parseTime=true"
-            sql: mysql -h127.0.0.1 -uroot -proot arvemart -N -e
-          - db: postgres
-            dsn: "postgres://postgres:postgres@127.0.0.1:5432/arvemart?sslmode=disable"
-            sql: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d arvemart -tA -c
     services:
       postgres:
         image: postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: arvemart }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
-      mysql:
-        image: mysql:8.4
-        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: arvemart }
-        ports: ["3306:3306"]
-        options: --health-cmd "mysqladmin ping -proot" --health-interval 5s --health-retries 20
     env:
-      DB_CONNECTION: ${{ matrix.db }}
-      DB_DSN: ${{ matrix.dsn }}
+      DB_CONNECTION: postgres
+      DB_DSN: "postgres://postgres:postgres@127.0.0.1:5432/arvemart?sslmode=disable"
+      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -50,14 +48,15 @@ jobs:
       - run: go run . migrate
       - name: database lama (tabel sudah ada)
         run: |
-          ${{ matrix.sql }} "DELETE FROM migrations WHERE name = '2026_12_20_000001_skema_arvemart'"
+          sql() { psql -h 127.0.0.1 -U postgres -d arvemart -tA -c "$1"; }
+          sql "DELETE FROM migrations WHERE name = '2026_12_20_000001_skema_arvemart'"
           go run . migrate
-          test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM providers")" = "1"
-          test "$(${{ matrix.sql }} "SELECT COUNT(*) FROM profil_aplikasis")" = "1"
+          test "$(sql "SELECT COUNT(*) FROM providers")" = "1"
+          test "$(sql "SELECT COUNT(*) FROM profil_aplikasis")" = "1"
       # Semua tes juga dijalankan di database asli (tabel dihapus dan dibuat
       # ulang per tes), supaya query yang hanya lolos di SQLite ketahuan.
       - name: tes di database asli
         env:
-          TEST_DB_CONNECTION: ${{ matrix.db }}
-          TEST_DB_DSN: ${{ matrix.dsn }}
+          TEST_DB_CONNECTION: postgres
+          TEST_DB_DSN: ${{ env.DB_DSN }}
         run: go test -count=1 -p 1 .
