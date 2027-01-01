@@ -65,7 +65,7 @@ func txMap(t models.Transaction) map[string]any {
 
 // serviceMap adalah layanan dengan objek kategorinya (atau null).
 func serviceMap(s models.Service, cat *models.Category) map[string]any {
-	m := toMap(s)
+	m := layananPublik(s)
 	if cat != nil {
 		m["category"] = toMap(*cat)
 	} else {

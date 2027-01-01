@@ -216,6 +216,9 @@ func defaultsFor(name string, products []models.Product) serviceDefaults {
 	case "pulsa", "data", "emoney":
 		d.field1, d.hint1 = "Nomor HP", "08xxxxxxxxxx"
 		item = map[string]string{"pulsa": "pulsa", "data": "paket", "emoney": "saldo"}[kind]
+		if kind != "emoney" && len(products) > 0 && !slices.ContainsFunc(products, func(p models.Product) bool { return !operatorLuar(p) }) {
+			d.hint1 = "Nomor HP negara tujuan"
+		}
 	case "games":
 		d.field1, d.hint1 = "User ID", "Masukkan User ID"
 		item = "item"

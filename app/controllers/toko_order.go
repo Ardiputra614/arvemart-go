@@ -73,27 +73,6 @@ func owns(c *web.Context, u *models.User, t models.Transaction) bool {
 	return slices.Contains(sessionOrderList(c), t.OrderID)
 }
 
-// privateFields tidak dikirim ke pengunjung yang bukan pemilik transaksi.
-var privateFields = []string{
-	"user_id", "wa_pembeli", "email", "customer_name", "purchase_price", "profit", "profit_margin",
-	"serial_number", "ref_id", "provider_trx_id", "transaction_id", "signature", "admin_note",
-	"created_by", "created_by_role", "digiflazz_request", "digiflazz_response", "digiflazz_callback",
-	"ipaymu_response", "ipaymu_session_id", "midtrans_transaction_id", "midtrans_order_id", "midtrans_payment_type",
-	"midtrans_payment_url", "midtrans_snap_token", "midtrans_va", "midtrans_qr_string", "midtrans_expiry",
-	"midtrans_response", "provider_fallback", "tripay_reference", "tripay_response", "aidipay_reference", "aidipay_response", "retry_at", "saldo_debited_at", "deleted_at", "merchant_fee", "phone_number",
-}
-
-// publicTx adalah transaksi untuk pengunjung yang hanya tahu order id:
-// status, nominal dan cara bayar, tanpa data pribadi; nomor tujuan disamarkan.
-func publicTx(t models.Transaction) map[string]any {
-	m := txMap(t)
-	for _, k := range privateFields {
-		delete(m, k)
-	}
-	m["customer_no"] = toko.MaskCustomerNo(t.CustomerNo)
-	return m
-}
-
 // ---- API transaksi ----
 
 // CreateTransaction: POST /api/create-transaction. Harga dihitung ulang
@@ -166,13 +145,21 @@ func (h TokoAPI) Inquiry(c *web.Context) error {
 	}
 	res, err := client.InquiryPostpaid(c.Context(), sku, no)
 	if err != nil && len(res.Raw) == 0 {
-		return c.JSON(500, web.Map{"success": false, "message": err.Error()})
+		slog.Warn("[Inquiry] cek tagihan VIP gagal", "error", err)
+		return c.JSON(500, web.Map{"success": false, "message": "Gagal menghubungi server provider"})
 	}
+	data := toMapRaw(res.Data)
 	if !res.Result {
-		data := toMapRaw(res.Data)
-		return c.JSON(200, web.Map{"success": false, "message": res.Message, "rc": data["rc"]})
+		msg := strings.TrimSpace(alamatIP.ReplaceAllString(res.Message, "(alamat server)"))
+		return c.JSON(200, web.Map{"success": false, "message": msg, "rc": data["rc"]})
 	}
-	return c.JSON(200, web.Map{"success": true, "data": jsonValue(res.Data)})
+	// Hanya nama dan jumlah tagihan; rincian lain dari provider tidak dikirim.
+	account, _ := data["account"].(map[string]any)
+	price, _ := data["price"].(map[string]any)
+	return c.JSON(200, web.Map{"success": true, "data": web.Map{
+		"account": hanya(account, []string{"no", "name"}),
+		"price":   hanya(price, []string{"bill", "admin", "total"}),
+	}})
 }
 
 // samarkanNama menyisakan dua huruf tiap kata: "Budi Santoso" menjadi
@@ -227,7 +214,6 @@ type PLNInquiry struct {
 	Admin        any    `json:"admin,omitempty"`
 	Total        any    `json:"total,omitempty"`
 	Desc         any    `json:"desc,omitempty"`
-	Raw          any    `json:"raw,omitempty"`
 	status       int
 }
 
@@ -326,7 +312,7 @@ func (h TokoAPI) InquiryPLN(ctx context.Context, customerNo, sku string, pasca b
 		Success: true, Message: "Data pelanggan ditemukan", Name: name, CustomerNo: no, MeterNo: no,
 		SubscriberID: firstNonEmpty(data["subscriber_id"], ""), SegmentPower: firstNonEmpty(data["segment_power"], price["admin"], 0),
 		Bill: firstNonEmpty(price["bill"], 0), Admin: firstNonEmpty(price["admin"], 0), Total: firstNonEmpty(price["total"], 0),
-		Desc: firstNonEmpty(data["desc"], ""), Raw: data, status: 200,
+		Desc: firstNonEmpty(data["desc"], ""), status: 200,
 	}
 }
 
@@ -570,13 +556,14 @@ func (h TokoAPI) history(ctx context.Context, userID int64, f historyFilter) ([]
 	return rows, total, err
 }
 
-// historyRow memakai kolom yang sama dengan SELECT di /api/history Next.
+// historyRow memakai kolom SELECT /api/history Next, tanpa provider, kode SKU
+// dan pesan mentah provider.
 func historyRow(t models.Transaction) map[string]any {
 	m := txMap(t)
 	keep := map[string]bool{"id": true, "order_id": true, "product_name": true, "product_type": true, "customer_no": true,
-		"buyer_sku_code": true, "gross_amount": true, "selling_price": true, "fee": true, "application_fee": true,
+		"gross_amount": true, "selling_price": true, "fee": true, "application_fee": true,
 		"voucher_code": true, "voucher_discount": true, "payment_status": true, "digiflazz_status": true,
-		"status_message": true, "payment_type": true, "payment_method_name": true, "provider": true,
+		"payment_type": true, "payment_method_name": true,
 		"created_at": true, "updated_at": true}
 	for k := range m {
 		if !keep[k] {
@@ -605,7 +592,7 @@ func serviceForTx(ctx context.Context, t models.Transaction) *models.Service {
 	return nil
 }
 
-// HistoryDetail: GET /api/history/{order_id}. Pemilik mendapat data lengkap;
+// HistoryDetail: GET /api/history/{order_id}. Pemilik mendapat data pesanannya;
 // pengunjung lain hanya status dan cara bayar tanpa data pribadi.
 func (h TokoAPI) HistoryDetail(c *web.Context) error {
 	t, err := h.Svc.LoadOrder(c.Context(), c.Param("order_id"))
@@ -616,14 +603,14 @@ func (h TokoAPI) HistoryDetail(c *web.Context) error {
 		return fail(c, 500, "Gagal mengambil detail transaksi")
 	}
 	var data map[string]any
-	if owns(c, currentUser(c), t) {
-		data = txMap(t)
+	if u := currentUser(c); owns(c, u, t) {
+		data = pesananUntuk(u, t)
 	} else {
 		data = publicTx(t)
 	}
 	var svc any = web.Map{}
 	if s := serviceForTx(c.Context(), t); s != nil {
-		svc = s
+		svc = layananPublik(*s)
 	}
 	resp := web.Map{"message": "Berhasil", "data": data, "service": svc}
 	if code := deref(t.LastErrorCode); code != "" {
@@ -654,7 +641,7 @@ func (h TokoAPI) RetryWithNumber(c *web.Context) error {
 	} else if err != nil {
 		return err
 	}
-	return c.JSON(200, web.Map{"message": "Nomor tujuan diperbarui, transaksi akan diproses ulang", "data": txMap(fresh)})
+	return c.JSON(200, web.Map{"message": "Nomor tujuan diperbarui, transaksi akan diproses ulang", "data": pesananUntuk(currentUser(c), fresh)})
 }
 
 // retryCheck memeriksa hak dan status sebelum proses ulang. status 0 = boleh.

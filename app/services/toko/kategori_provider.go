@@ -68,10 +68,11 @@ func jenisProduk(p models.Product) string {
 	return "lain"
 }
 
-// SemuaSeluler: semua produknya pulsa atau paket data, jadi tujuannya nomor HP.
+// SemuaSeluler: semua produknya pulsa atau paket data operator Indonesia, jadi
+// tujuannya nomor HP berawalan 08 (halaman pesan memeriksanya).
 func SemuaSeluler(products []models.Product) bool {
 	for _, p := range products {
-		if j := jenisProduk(p); j != "pulsa" && j != "data" {
+		if j := jenisProduk(p); j != "pulsa" && j != "data" || operatorLuar(p) {
 			return false
 		}
 	}

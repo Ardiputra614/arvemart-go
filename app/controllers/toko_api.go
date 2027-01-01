@@ -19,8 +19,8 @@ import (
 	"arvemart-go/app/services/toko"
 )
 
-// TokoAPI melayani API publik katalog dan transaksi dengan path dan bentuk
-// JSON yang sama dengan app/api di arvemart-nextjs.
+// TokoAPI melayani API publik katalog dan transaksi dengan path yang sama
+// dengan app/api di arvemart-nextjs; isinya dibatasi (toko_publik.go).
 type TokoAPI struct {
 	App   *foundation.App
 	Svc   *toko.Service
@@ -169,7 +169,7 @@ func SearchServices(ctx context.Context, svc *toko.Service, text string) ([]map[
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, s := range rows {
-		m := toMap(s)
+		m := layananPublik(s)
 		if c, ok := all[s.CategoryID]; ok {
 			m["category_name"] = c.Name
 		} else {
@@ -353,7 +353,11 @@ func (h TokoAPI) Products(c *web.Context) error {
 	if err != nil {
 		return c.JSON(500, web.Map{"message": "Gagal mengambil data: " + errMessage(c, err)})
 	}
-	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+	data := make([]map[string]any, 0, len(rows))
+	for _, p := range rows {
+		data = append(data, hanya(toMap(p), kolomProduk))
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
 }
 
 // Pasca: GET /api/pasca/{slug}.
@@ -369,7 +373,11 @@ func (h TokoAPI) Pasca(c *web.Context) error {
 		}
 		return h.Svc.ProviderMati(c.Context(), provider)
 	})
-	return c.JSON(200, web.Map{"message": "Berhasil", "data": rows})
+	data := make([]map[string]any, 0, len(rows))
+	for _, p := range rows {
+		data = append(data, hanya(toMap(p), kolomPasca))
+	}
+	return c.JSON(200, web.Map{"message": "Berhasil", "data": data})
 }
 
 // ActivePaymentMethods adalah metode bayar aktif menurut sort_order.
