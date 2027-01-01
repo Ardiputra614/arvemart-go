@@ -35,6 +35,16 @@ type AuthController struct {
 
 const tokenTTL = time.Hour
 
+// jedaEmail: paling cepat satu email verifikasi atau reset per akun dalam
+// jeda ini, supaya kotak masuk orang lain tidak bisa dibanjiri dari banyak
+// alamat IP (batas rute hanya per IP).
+const jedaEmail = 2 * time.Minute
+
+// baruDikirim: token yang berlaku sampai expiredAt dibuat dalam jedaEmail.
+func baruDikirim(expiredAt time.Time) bool {
+	return time.Until(expiredAt) > tokenTTL-jedaEmail
+}
+
 type registerForm struct {
 	Name     string `form:"name" validate:"required,max=100"`
 	Email    string `form:"email" validate:"required,email,max=191"`
@@ -263,6 +273,12 @@ func (a AuthController) sendVerification(ctx context.Context, u models.User) err
 	if err != nil {
 		return err
 	}
+	lama, err := database.For[models.EmailVerification](a.App.DB).Where("user_id", u.ID).OrderBy("-id").First(ctx)
+	if err == nil && baruDikirim(lama.ExpiredAt) {
+		return nil
+	} else if err != nil && !database.IsNotFound(err) {
+		return err
+	}
 	q := database.For[models.EmailVerification](a.App.DB)
 	if _, err := q.Where("user_id", u.ID).Delete(ctx); err != nil {
 		return err
@@ -307,6 +323,12 @@ func (a AuthController) SendReset(c *web.Context) error {
 func (a AuthController) sendReset(ctx context.Context, u models.User) error {
 	token, err := newToken()
 	if err != nil {
+		return err
+	}
+	lama, err := database.For[models.PasswordReset](a.App.DB).Where("user_id", u.ID).OrderBy("-id").First(ctx)
+	if err == nil && baruDikirim(lama.ExpiredAt) {
+		return nil
+	} else if err != nil && !database.IsNotFound(err) {
 		return err
 	}
 	if _, err := database.For[models.PasswordReset](a.App.DB).Where("user_id", u.ID).Delete(ctx); err != nil {

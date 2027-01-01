@@ -276,6 +276,11 @@ func (s *Service) Checkout(ctx context.Context, b Body, userID int64, baseURL st
 	if err := cekNomorSeluler(q.Product, customerNo); err != nil {
 		return Order{}, err
 	}
+	// Produk tanpa harga jual (misalnya ditambah manual dan belum diberi
+	// harga) akan dikirim provider walau pembeli hanya membayar biaya.
+	if q.Bill == nil && q.Selling <= 0 {
+		return Order{}, bad("Produk sedang tidak tersedia")
+	}
 	if q.Bill != nil && s.TagihanDitutup() {
 		return Order{}, bad("Pembayaran tagihan belum dibuka")
 	}
