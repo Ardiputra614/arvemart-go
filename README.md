@@ -52,7 +52,9 @@ TEST_DB_CONNECTION=postgres TEST_DB_DSN="postgres://user:pass@localhost:5432/arv
 TEST_DB_CONNECTION=mysql TEST_DB_DSN="user:pass@tcp(127.0.0.1:3306)/arvemart_test?parseTime=true" go test -p 1 .
 ```
 
-CI menjalankan migrasi dan semua tes di MySQL 8.4 dan PostgreSQL 16 asli, termasuk skenario database lama yang tabelnya sudah ada.
+CI menjalankan `go vet`, `gofmt`, `govulncheck`, semua tes dengan `-race`, lalu migrasi dan tes paket utama di PostgreSQL 16 asli, termasuk skenario database lama yang tabelnya sudah ada. MySQL/MariaDB tetap didukung aplikasi tetapi tidak lagi diuji di CI; kalau mau memakainya, jalankan dulu perintah `TEST_DB_CONNECTION=mysql` di atas.
+
+Tes `-race` dibagi ke 5 job yang jalan bersamaan lewat `scripts/tes-bagian.sh`; tes baru otomatis masuk ke salah satu bagian. Untuk mengulang satu bagian yang gagal di komputer sendiri: `bash scripts/tes-bagian.sh 2 5`.
 
 Alat audit:
 
