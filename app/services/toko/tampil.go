@@ -19,6 +19,7 @@ import (
 // toko; services.is_active tidak diubah, jadi ia muncul lagi sendiri.
 func (s *Service) SlugBisaDibeli(ctx context.Context) (map[string]bool, error) {
 	return cachedata.Remember(ctx, "layanan:bisa-dibeli", func() (map[string]bool, error) {
+		ctx := SekaliBaca(ctx)
 		rows, err := database.For[models.Product](s.DB).
 			Select("slug", "price", "product_type", "provider", "buyer_sku_code", "alt_sku_code", "alt_provider", "priority_provider",
 				"selling_price", "brand", "category", "type", "product_name", "is_active", "buyer_product_status", "seller_product_status", "gangguan").
@@ -26,7 +27,8 @@ func (s *Service) SlugBisaDibeli(ctx context.Context) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		batas := models.Profil(ctx).BatasHargaModal
+		SiapkanCadangan(ctx, rows)
+		batas := BatasHargaModal(ctx)
 		_, off := s.menuProvider(ctx)
 		z := s.zona(ctx)
 		ada := map[string]bool{}

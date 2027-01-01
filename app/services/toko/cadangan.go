@@ -34,7 +34,12 @@ type rute struct {
 // urutanBawaan dipakai selama angka Urutan di menu Provider masih 0.
 var urutanBawaan = map[string]int{ProviderAidiPay: 1, providerVIP: 2}
 
+// Hasilnya tidak boleh diubah pemanggil (bisa dari memo, lihat SekaliBaca).
 func (s *Service) menuProvider(ctx context.Context) (order map[string]int, off map[string]bool) {
+	m := memoDari(ctx)
+	if m != nil && m.menu != nil {
+		return m.menu.order, m.menu.off
+	}
 	order, off = map[string]int{}, map[string]bool{}
 	for k, v := range urutanBawaan {
 		order[k] = v
@@ -49,7 +54,31 @@ func (s *Service) menuProvider(ctx context.Context) (order map[string]int, off m
 		}
 		off[p.Name] = !p.IsActive
 	}
+	if m != nil {
+		m.menu = &providerMenu{order, off}
+	}
 	return order, off
+}
+
+// produkSKU mencari produk sebuah provider menurut SKU-nya.
+func (s *Service) produkSKU(ctx context.Context, provider, sku string) (models.Product, bool) {
+	m, k := memoDari(ctx), kunciSKU{provider, sku}
+	if m != nil {
+		if p, ok := m.sku[k]; ok || m.lengkap {
+			if p == nil {
+				return models.Product{}, false
+			}
+			return *p, true
+		}
+	}
+	p, err := database.For[models.Product](s.DB).Where("buyer_sku_code", sku).Where("provider", provider).First(ctx)
+	// Galat selain "tidak ada" tidak diingat.
+	if m != nil && err == nil {
+		m.sku[k] = &p
+	} else if m != nil && database.IsNotFound(err) {
+		m.sku[k] = nil
+	}
+	return p, err == nil
 }
 
 func (s *Service) providerSiap(name string) bool {
@@ -115,9 +144,9 @@ func (s *Service) semuaRute(ctx context.Context, p models.Product, qty int, sell
 	if alt == ProviderAidiPay && !strings.HasPrefix(sku, aidipaySKU) {
 		sku = aidipaySKU + sku
 	}
-	b, err := database.For[models.Product](s.DB).Where("buyer_sku_code", sku).Where("provider", alt).First(ctx)
+	b, ada := s.produkSKU(ctx, alt, sku)
 	switch {
-	case err != nil:
+	case !ada:
 		s.Log.Warn("[CADANGAN] SKU cadangan tidak ada di daftar produk", "sku", p.BuyerSKUCode, "cadangan", sku)
 	case bedaOperator(p, b):
 		s.Log.Warn("[CADANGAN] cadangan milik operator lain, tidak dipakai", "sku", p.BuyerSKUCode, "cadangan", sku)
