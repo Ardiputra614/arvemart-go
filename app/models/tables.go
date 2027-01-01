@@ -502,6 +502,7 @@ type Transaction struct {
 	AidiPayResponse       *string    `db:"aidipay_response" json:"aidipay_response"`
 	VoucherCode           *string    `db:"voucher_code" json:"voucher_code"`
 	VoucherDiscount       float64    `db:"voucher_discount" json:"voucher_discount"`
+	VoucherHeld           *bool      `db:"voucher_held" json:"-"`
 	ReminderCount         int        `db:"reminder_count" json:"reminder_count"`
 	Signature             *string    `db:"signature" json:"signature"`
 	CallbackVerified      bool       `db:"callback_verified" json:"callback_verified"`

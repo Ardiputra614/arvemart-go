@@ -114,6 +114,7 @@ func Setup(app *foundation.App) *Service {
 	app.Schedule.UseLock(schedule.DatabaseLock{DB: app.DB})
 	app.Schedule.Call("toko:retry", s.RunDueRetries).EveryMinute().OnOneServer()
 	app.Schedule.Call("toko:kedaluwarsa", s.ExpireOverdue).EveryMinute().OnOneServer()
+	app.Schedule.Call("toko:kuota-voucher", s.RapikanKuotaVoucher).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-status", s.CheckPendingStatus).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-midtrans", s.ReconcileMidtrans).EveryFiveMinutes().OnOneServer()
 	app.Schedule.Call("toko:cek-tripay", s.ReconcileTripay).EveryFiveMinutes().OnOneServer()
