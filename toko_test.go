@@ -90,10 +90,10 @@ func TestCatalogAPIShapes(t *testing.T) {
 
 	var prods struct{ Data []models.Product }
 	c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&prods)
-	if len(prods.Data) != 2 || prods.Data[0].BuyerSKUCode != "ML5" || prods.Data[1].BuyerSKUCode != "ML86" {
+	if len(prods.Data) != 2 || prods.Data[0].ProductName != "5 Diamonds" || prods.Data[1].ProductName != "86 Diamonds" {
 		t.Fatalf("products = %+v", prods.Data)
 	}
-	c.Get("/api/products/mobile-legends").AssertSee(`"buyer_sku_code":"ML5"`, `"selling_price":1500`, `"min_quantity":1`)
+	c.Get("/api/products/mobile-legends").AssertSee(`"product_name":"5 Diamonds"`, `"selling_price":1500`, `"min_quantity":1`)
 
 	var pasca struct{ Data []map[string]any }
 	c.Get("/api/pasca/pln-pasca").AssertOK().AssertJSON(&pasca)
@@ -153,11 +153,7 @@ func TestNominalSamaTampilSekali(t *testing.T) {
 	lihat := func() []string {
 		var out struct{ Data []models.Product }
 		e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
-		var skus []string
-		for _, p := range out.Data {
-			skus = append(skus, p.BuyerSKUCode)
-		}
-		return skus
+		return kodeSKU(t, e, out.Data)
 	}
 	if got := strings.Join(lihat(), ","); got != "ML5,MURAH,PROMO" {
 		t.Fatalf("tampil: %s", got)
@@ -190,10 +186,7 @@ func TestLayananTanpaUjiDanSosmedNyasar(t *testing.T) {
 	}
 	var out struct{ Data []models.Product }
 	e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
-	var skus []string
-	for _, p := range out.Data {
-		skus = append(skus, p.BuyerSKUCode)
-	}
+	skus := kodeSKU(t, e, out.Data)
 	if got := strings.Join(skus, ","); got != "BIASA,ML5,ML86" {
 		t.Fatalf("tampil: %s", got)
 	}
@@ -241,10 +234,7 @@ func TestNominalGameBedaTitik(t *testing.T) {
 	}
 	var out struct{ Data []models.Product }
 	e.c.Get("/api/products/mobile-legends").AssertOK().AssertJSON(&out)
-	var skus []string
-	for _, p := range out.Data {
-		skus = append(skus, p.BuyerSKUCode)
-	}
+	skus := kodeSKU(t, e, out.Data)
 	if got := strings.Join(skus, ","); got != "ML5,C1,ML86,Z1" {
 		t.Fatalf("tampil: %s", got)
 	}
@@ -1004,7 +994,7 @@ func TestInquiryAPIs(t *testing.T) {
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{}).AssertStatus(400)
 	var pln map[string]any
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "5512"}).AssertOK().AssertJSON(&pln)
-	if pln["success"] != true || pln["name"] != "BUDI PLN" || pln["customer_no"] != "5512" || pln["meter_no"] != "5512" || pln["total"].(float64) != 52500 || pln["raw"] == nil {
+	if pln["success"] != true || pln["name"] != "BUDI PLN" || pln["customer_no"] != "5512" || pln["meter_no"] != "5512" || pln["total"].(float64) != 52500 || pln["raw"] != nil {
 		t.Fatalf("inquiry-pln = %+v", pln)
 	}
 	c.JSON("POST", "/api/inquiry-pln", map[string]any{"customer_no": "999"}).AssertOK().AssertSee(`"success":false`, "Nomor PLN tidak ditemukan")
@@ -1239,4 +1229,19 @@ func TestPaymentGroupsOpenOneAtATime(t *testing.T) {
 	if named := strings.Count(body, `<details class="acc" name="metode-bayar"`); named != all {
 		t.Errorf("kelompok bernama metode-bayar = %d dari %d", named, all)
 	}
+}
+
+// kodeSKU mencari kode SKU produk yang dikirim API publik (hanya id-nya yang
+// ikut dikirim).
+func kodeSKU(t *testing.T, e *tokoEnv, data []models.Product) []string {
+	t.Helper()
+	var out []string
+	for _, p := range data {
+		row, err := database.For[models.Product](e.app.DB).Find(context.Background(), p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, row.BuyerSKUCode)
+	}
+	return out
 }
