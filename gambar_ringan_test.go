@@ -80,7 +80,7 @@ func TestGambarRingan(t *testing.T) {
 	if _, err := database.For[models.Service](e.app.DB).Where("id", s.svc.ID).Update(ctx, map[string]any{"logo": "/uploads/services/lama.png"}); err != nil {
 		t.Fatal(err)
 	}
-	c.Get("/admin/profil-aplikasi").AssertOK().AssertSee("Ringankan gambar lama").AssertSee("Unduh salinan gambar")
+	c.Get("/admin/profil-aplikasi").AssertOK().AssertSee("Ringankan gambar lama").AssertSee("Unduh salinan semua file")
 
 	// Salinan diambil sebelum ditimpa: isinya file asli dengan nama yang sama.
 	res := c.Get("/admin/profil-aplikasi/gambar/unduh").AssertOK()
