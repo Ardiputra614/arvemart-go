@@ -3,12 +3,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +39,10 @@ func fakeR2(t *testing.T) func() map[string]string {
 			delete(files, key)
 			w.WriteHeader(204)
 		default:
+			if r.URL.Query().Get("list-type") == "2" {
+				daftarPalsu(w, r.URL.Query().Get("continuation-token"), files)
+				return
+			}
 			b, ok := files[key]
 			if !ok {
 				w.WriteHeader(404)
@@ -56,6 +64,89 @@ func fakeR2(t *testing.T) func() map[string]string {
 			out[k] = v
 		}
 		return out
+	}
+}
+
+// daftarPalsu menjawab ListObjectsV2, dua file per halaman.
+func daftarPalsu(w io.Writer, token string, files map[string]string) {
+	var keys []string
+	for k := range files {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	start, _ := strconv.Atoi(token)
+	end := min(start+2, len(keys))
+	_, _ = io.WriteString(w, "<ListBucketResult>")
+	for _, k := range keys[start:end] {
+		var name strings.Builder
+		_ = xml.EscapeText(&name, []byte(k))
+		fmt.Fprintf(w, "<Contents><Key>%s</Key><Size>%d</Size></Contents>", name.String(), len(files[k]))
+	}
+	fmt.Fprintf(w, "<IsTruncated>%t</IsTruncated><NextContinuationToken>%d</NextContinuationToken></ListBucketResult>", end < len(keys), end)
+}
+
+// Salinan berisi semua file di R2 (juga yang tidak dipakai di database) dan di
+// folder server.
+func TestUnduhSalinanSemuaFile(t *testing.T) {
+	stored := fakeR2(t)
+	dir := t.TempDir()
+	t.Setenv("UPLOAD_DIR", dir)
+	e := setupToko(t)
+	e.seed(t)
+	c, _ := adminClient(t, e)
+	disk := gambar.R2()
+	for name, isi := range map[string]string{"blog-image/foto kopi.webp": "satu", "services/a.png": "dua", "sama.txt": "sama"} {
+		if err := disk.Put(name, strings.NewReader(isi)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	// Penanda folder seperti buatan dashboard: tidak ikut masuk zip.
+	req, _ := http.NewRequest(http.MethodPut, os.Getenv("R2_ENDPOINT")+"/gambar/blog-image/", nil)
+	if res, err := http.DefaultClient.Do(req); err != nil {
+		t.Fatal(err)
+	} else {
+		res.Body.Close()
+	}
+	for name, isi := range map[string]string{"services/a.png": "versi lama", "sama.txt": "sama", "lokal/b.gif": "hanya di server",
+		".ringan-123": "sementara"} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(isi), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := c.Get("/admin/profil-aplikasi/gambar/unduh").AssertOK()
+	want := map[string]string{"blog-image/foto kopi.webp": "satu", "services/a.png": "dua", "sama.txt": "sama",
+		"versi-server/services/a.png": "versi lama", "lokal/b.gif": "hanya di server"}
+	if got := isiZip(t, res.Body); !maps.Equal(got, want) {
+		t.Fatalf("isi zip: %v (bucket %v)", got, stored())
+	}
+	e.c.Get("/admin/profil-aplikasi/gambar/unduh").AssertStatus(303)
+}
+
+// Yang tidak bisa disalin disebut di GAGAL.txt, dan daftar R2 yang gagal
+// dibaca tidak menghasilkan zip kosong.
+func TestUnduhSalinanMelaporkanGagal(t *testing.T) {
+	stored := fakeR2(t)
+	var zipBuf bytes.Buffer
+	if err := gambar.R2().Put("ada.txt", strings.NewReader("ada")); err != nil {
+		t.Fatal(err)
+	}
+	gagal, err := gambar.Salin(&zipBuf, gambar.R2(), t.TempDir(),
+		[]gambar.Objek{{Nama: "ada.txt", Ukuran: 3}, {Nama: "hilang.txt", Ukuran: 1}, {Nama: "ada.txt", Ukuran: 99}})
+	if err != nil || len(gagal) != 2 {
+		t.Fatal(gagal, err, stored())
+	}
+	isi := isiZip(t, zipBuf.String())
+	if len(isi) != 2 || isi["ada.txt"] != "ada" || !strings.Contains(isi["GAGAL.txt"], "hilang.txt") ||
+		!strings.Contains(isi["GAGAL.txt"], "3 dari 99") {
+		t.Fatal(isi)
+	}
+	t.Setenv("R2_ENDPOINT", "http://127.0.0.1:1")
+	if _, err := gambar.DaftarR2(gambar.R2()); err == nil {
+		t.Fatal("R2 mati harus galat, bukan daftar kosong")
 	}
 }
 

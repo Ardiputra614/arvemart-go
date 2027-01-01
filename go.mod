@@ -3,7 +3,7 @@ module arvemart-go
 go 1.26.0
 
 require (
-	github.com/Ardiputra614/arves-go v0.0.0-20261227042352-54bfa605a454
+	github.com/Ardiputra614/arves-go v0.0.0-20270101012933-f870f5e6ded2
 	github.com/Ardiputra614/arves-go/packages/fcm v0.0.0-20261227042352-54bfa605a454
 	github.com/Ardiputra614/arves-go/packages/wagateway v0.0.0-20261227042352-54bfa605a454
 	github.com/go-sql-driver/mysql v1.11.0

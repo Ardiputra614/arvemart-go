@@ -1,7 +1,6 @@
 package gambar
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
@@ -342,54 +341,4 @@ func ringankanSatu(ctx context.Context, db *database.DB, disk *storage.S3, uploa
 		changed = true
 	}
 	return before, after, changed, nil
-}
-
-// Salin menulis zip berisi semua gambar yang bisa ditimpa Ringankan, dengan
-// nama file yang sama seperti di tempat simpan. Gambar yang tidak bisa dibaca
-// dicatat di GAGAL.txt di dalam zip.
-func Salin(ctx context.Context, db *database.DB, disk *storage.S3, uploadDir string, w io.Writer) error {
-	urls, _, err := belumRingan(ctx, db)
-	if err != nil {
-		return err
-	}
-	z := zip.NewWriter(w)
-	var gagal []string
-	ada := map[string]bool{}
-	for _, u := range urls {
-		key, err := kunciFile(u)
-		if err != nil {
-			gagal = append(gagal, u+": "+err.Error())
-			continue
-		}
-		asli, lama := asliDari(key)
-		if ada[asli] {
-			continue
-		}
-		ada[asli] = true
-		data, _, err := baca(disk, uploadDir, asli)
-		if lama && errors.Is(err, os.ErrNotExist) {
-			data, _, err = baca(disk, uploadDir, key)
-		}
-		if err != nil {
-			gagal = append(gagal, u+": "+err.Error())
-			continue
-		}
-		f, err := z.CreateHeader(&zip.FileHeader{Name: asli, Method: zip.Store, Modified: time.Now()})
-		if err != nil {
-			return err
-		}
-		if _, err := f.Write(data); err != nil {
-			return err
-		}
-	}
-	if len(gagal) > 0 {
-		f, err := z.Create("GAGAL.txt")
-		if err != nil {
-			return err
-		}
-		if _, err := io.WriteString(f, strings.Join(gagal, "\n")+"\n"); err != nil {
-			return err
-		}
-	}
-	return z.Close()
 }
