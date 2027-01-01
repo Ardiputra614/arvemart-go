@@ -70,6 +70,10 @@ Kompresi gzip aktif untuk HTML, CSS, JS, JSON, XML dan SVG di atas 1 KB (`middle
 
 Gambar Cloudinary diminta sesuai ukuran tampil (`app/controllers/gambar.go`: kartu layanan 400 px, logo populer 112 px, banner selebar 1280 px tanpa dipotong). Sebelumnya file asli yang dikirim, karena parameter `?f_auto,...` di akhir URL tidak dikenali Cloudinary.
 
+## Menyusun daftar produk yang tampil
+
+Penyaring produk (provider, batas harga modal, SKU cadangan) dibaca sekali per penyusunan (`toko.SekaliBaca`), bukan sekali per layanan atau produk. Daftar harga yang belum ada di cache memakai jumlah kueri yang tetap (diuji `TestDaftarHargaKueriTetap`). Checkout tidak memakai memo ini.
+
 ## Cache tampilan
 
 - Disimpan di memori proses selama paling lama 1 menit (`cachedata.TTL`).

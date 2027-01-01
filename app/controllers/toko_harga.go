@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Ardiputra614/arves-go/database"
 	"github.com/Ardiputra614/arves-go/seo"
@@ -20,12 +21,13 @@ const statusTersedia = "Tersedia"
 
 // loadPriceList menyusun semua layanan yang tampil dengan layanan dan
 // produknya, dengan aturan yang sama seperti halaman layanan (tampilan).
+//
+// Layanan yang tidak punya produk untuk ditampilkan tidak ikut, jadi di sini
+// tidak perlu shownServices (yang membaca semua produk sekali lagi).
 func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) {
-	q, err := shownServices(ctx, svc)
-	if err != nil {
-		return nil, err
-	}
-	svcs, err := q.OrderBy("-display_priority").OrderBy("name").Get(ctx)
+	ctx = toko.SekaliBaca(ctx)
+	svcs, err := database.For[models.Service](database.Default()).Where("is_active", true).
+		OrderBy("-display_priority").OrderBy("name").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -40,6 +42,7 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 	if err != nil {
 		return nil, err
 	}
+	toko.SiapkanCadangan(ctx, products)
 	perSlug := map[string][]models.Product{}
 	for _, p := range products {
 		perSlug[p.Slug] = append(perSlug[p.Slug], p)
@@ -69,8 +72,14 @@ func loadPriceList(ctx context.Context, svc *toko.Service) ([]PriceCard, error) 
 	return out, nil
 }
 
+// muatHarga: saat cache habis, hanya satu permintaan yang menyusun ulang; yang
+// datang bersamaan menunggu hasilnya.
+var muatHarga sync.Mutex
+
 // daftarHarga adalah daftar lengkap dari cache (paling lama 1 menit).
 func (h TokoPages) daftarHarga(ctx context.Context) ([]PriceCard, error) {
+	muatHarga.Lock()
+	defer muatHarga.Unlock()
 	return cachedata.Remember(ctx, "daftar-harga", func() ([]PriceCard, error) { return loadPriceList(ctx, h.Svc) })
 }
 

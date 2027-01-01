@@ -258,7 +258,7 @@ func serviceProducts(ctx context.Context, svc *toko.Service, slug string) ([]mod
 	if err != nil {
 		return nil, err
 	}
-	return tampilan(ctx, svc, rows), nil
+	return tampilan(toko.SekaliBaca(ctx), svc, rows), nil
 }
 
 // tampilan menyaring produk satu layanan (rows: yang aktif di admin, urut
@@ -270,7 +270,7 @@ func tampilan(ctx context.Context, svc *toko.Service, rows []models.Product) []m
 	// tidak bisa dibeli dibuang, sebelum kembaran dibuang.
 	rows = slices.DeleteFunc(svc.SesuaiKategori(ctx, rows), func(p models.Product) bool { return !toko.Sellable(p) })
 	rows = svc.Dijual(ctx, satuJenis(rows))
-	batas := models.Profil(ctx).BatasHargaModal
+	batas := toko.BatasHargaModal(ctx)
 	out := produkUnik(rows, batas, map[string]bool{}, cadanganKembar(rows, batas))
 	// Pulsa reguler, pulsa transfer, lalu paket data; di tiap kelompok tetap
 	// dari yang termurah.
